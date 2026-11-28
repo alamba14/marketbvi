@@ -1,0 +1,159 @@
+// The data model for v1. Mirrors supabase/migrations/0001_init.sql.
+// Dates are ISO yyyy-mm-dd strings in America/Tortola; timestamps are ISO UTC.
+
+export type Area = "north_sound" | "valley";
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 = Sunday
+
+/** Where a vendor can leave boxes. */
+export type DropPoint = "speedys_road_town" | "trellis_bay_barge";
+
+/** How a property receives Speedy's boxes. */
+export type DeliveryPoint = "gun_creek" | "spanish_town_collect";
+
+export type Category = "produce" | "meat" | "seafood" | "dairy" | "dry" | "bakery" | "beverage" | "wine_spirits" | "frozen";
+
+export interface Property {
+  id: string;
+  name: string;
+  kind: "hotel" | "restaurant" | "beach_bar" | "caterer";
+  area: Area;
+  deliveryPoint: DeliveryPoint;
+  /** Days the property's own (or contracted) barge runs from Trellis Bay. Empty = no barge. */
+  bargeDays: Weekday[];
+}
+
+export interface Vendor {
+  id: string;
+  name: string;
+  short: string;
+  dropPoints: DropPoint[];
+  deliveryDays: Weekday[];
+  /** Minimum goods value per vendor order, USD. 0 = none. */
+  minimumOrder: number;
+  phone: string;
+}
+
+export interface Product {
+  id: string;
+  vendorId: string;
+  name: string;
+  sku: string;
+  category: Category;
+  /** e.g. "Case 40 lb", "Bottle 750 ml", "per lb" */
+  pack: string;
+  /** Selling unit shown on the stepper, e.g. "case", "lb", "bottle" */
+  unit: string;
+  price: number;
+  catchWeight: boolean;
+  heavy: boolean;
+  availability: "in" | "low" | "out";
+}
+
+export interface CartLine {
+  productId: string;
+  qty: number;
+}
+
+export interface Cart {
+  propertyId: string;
+  deliveryDate: string | null; // yyyy-mm-dd
+  lines: CartLine[];
+  notes: Record<string, string>; // vendorId → note
+}
+
+export type RouteKind = "speedys_gun_creek" | "speedys_spanish_town" | "barge";
+
+export interface PlannedShipment {
+  vendorId: string;
+  /** The day it actually arrives (may differ from the asked day). */
+  deliveryDate: string;
+  route: RouteKind;
+  dropPoint: DropPoint;
+  dropBy: string; // "10:00"
+  sailing: string | null; // "10:40" for Speedy's, null for barge
+  eta: string; // "11:45"
+  arrivesAt: string; // "Gun Creek" | "Spanish Town ferry dock" | "your dock"
+  estBoxes: number;
+  estHeavyBoxes: number;
+  goods: number;
+  /** Plain-English note when the planner moved or excluded something. */
+  note: string | null;
+  /** True when this vendor can't serve this property at all. */
+  excluded: boolean;
+}
+
+export interface Charges {
+  goods: number;
+  serviceRate: number;
+  serviceCharge: number;
+  gunCreek: number;
+  freight: number;
+  subtotal: number;
+  cardFee: number;
+  total: number;
+}
+
+export interface DayCharges {
+  deliveryDate: string;
+  charges: Charges;
+}
+
+export type VendorOrderStatus =
+  | "sent"
+  | "confirmed"
+  | "confirmed_with_changes"
+  | "dropped"
+  | "in_transit"
+  | "handed_over"
+  | "checked_in";
+
+export interface OrderLine {
+  id: string;
+  productId: string;
+  name: string;
+  pack: string;
+  unit: string;
+  qtyOrdered: number;
+  price: number; // vendor price at the time of ordering; locks at confirmation
+}
+
+export interface VendorOrder {
+  id: string; // MB-3001-RW
+  orderId: string;
+  vendorId: string;
+  propertyId: string;
+  status: VendorOrderStatus;
+  shipment: PlannedShipment;
+  lines: OrderLine[];
+  note: string;
+  confirmBy: string; // ISO timestamp (8 pm the evening before delivery)
+}
+
+export type OrderStatus = "ordered" | "confirmed" | "on_the_way" | "arrived" | "checked_in" | "closed";
+
+export interface OrderEvent {
+  at: string; // ISO timestamp
+  who: string;
+  onBehalfOf?: string;
+  text: string;
+}
+
+export interface Order {
+  id: string; // MB-3001
+  propertyId: string;
+  placedBy: string;
+  placedAt: string;
+  requestedDate: string;
+  status: OrderStatus;
+  vendorOrderIds: string[];
+  /** Estimated MarketBVI charges per delivery day; final charge happens at vendor confirmation (flow 5). */
+  estimatedCharges: DayCharges[];
+  events: OrderEvent[];
+}
+
+export interface Session {
+  kind: "buyer" | "vendor";
+  userName: string;
+  propertyId?: string;
+  vendorId?: string;
+}

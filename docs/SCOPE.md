@@ -1,0 +1,34 @@
+# MarketBVI v1 — scope (locked 28/11/2026)
+
+> One page. If it isn't on this page, it waits for v2. Changing this page is a founder decision, not a coding decision.
+
+## Who it's for
+Hotels, restaurants, beach bars and caterers in **North Sound and the Valley, Virgin Gorda**, who buy from Tortola wholesalers, markets, distributors and fishermen — and those **vendors**. Plus the **MarketBVI order desk** that keeps it all moving.
+Pilot: 3 kitchens on 1 March 2027, 10 by end of March; 6 vendors (RiteWay, Gourmet Foods, Caribbean Cellars, TICO, French Deli, Steakation).
+
+## The one job
+**A chef orders from every Tortola vendor in one cart, picks only the day, and the boxes arrive at Gun Creek or Spanish Town with no surprises — every change known the night before, every box counted, one clear record of who owes whom.**
+
+## The 5 core flows (v1)
+| # | Flow | Who | Done when |
+|---|---|---|---|
+| 1 | **Order** — shop all vendors, one cart, pick the delivery day, app plans the route (Speedy's or barge), see charges, Send | Chef / purchasing | One order becomes one vendor order per vendor, each with a route, drop deadline and ETA, and lands in each vendor's queue |
+| 2 | **Confirm** — vendor sees every line before 8 pm; confirms, shorts, swaps, changes a price or offers another day; enters boxes packed | Vendor | The buyer sees every change at once; unconfirmed vendors show up for the order desk at 8:15 pm |
+| 3 | **Answer changes** — chef answers by 9:30 pm, or the 9:30 rule applies | Chef | Every change has an answer the night before |
+| 4 | **Deliver and check in** — box count at drop, ferry/barge, Spanish Town, Gun Creek and check-in; mismatches become order-desk tasks; line-by-line check-in with photo credits | Vendor, order desk, driver, receiver | One box count, checked at every hand-over; any mismatch is a task |
+| 5 | **Settle** — card charged for MarketBVI's fees at confirmation; month statement per vendor; approver approves one bank file | Accounts | Statement matches the vendor's view to the cent |
+
+Money rules for v1 (all settings, not code): service charge 15% (12% on orders over $3,000), $10 minimum, Gun Creek $35 up to 3 boxes + $8/extra box, Speedy's $6/box, $15/heavy box, card fee 3.5%. Vendors pay 0%. Goods money goes buyer → vendor by bank; MarketBVI never holds it.
+
+## Waits for v2 (do not build)
+- AI voice/text order assistant (E13)
+- Charter yachts and villas (MarketBVI as seller, card checkout)
+- Several departments ordering and merging (E3-9), vendor multi-store (E2-8)
+- Pars / Fill to par, repeat & standing orders, approvals and budgets
+- Add-ons, extra-user billing, reporting, QuickBooks/Xero exports
+- Today's catch (fishermen posting), WhatsApp ordering
+- Native iOS/Android store apps (v1 is a mobile web app / PWA), offline queue beyond check-in
+- Marketing website, Tortola customers, Jost Van Dyke, Anegada, inventory, MICROS
+
+## Build order
+1 → 2 → 3 → 4 → 5, each working end to end on **dummy data** before the next starts. Then: real login and roles, row-level security, card processor, bank file formats, go-live.
