@@ -30,6 +30,32 @@ export const speedys = {
   normal: { dropBy: "10:00", sails: "10:40", spanishTown: "11:15", gunCreek: "11:45" },
 } as const;
 
+/**
+ * Speedy's published passenger timetable (source: BVI Tourist Board ferry schedules,
+ * bvitourism.com/ferry-schedules, read 29/11/2026; "subject to change"). Cargo cut-off
+ * times and freight rates still to confirm with Speedy's. Moves to the `sailings` admin
+ * table (E5-2) with Supabase, so a timetable change needs no developer.
+ * Days: 0 = Sunday … 6 = Saturday.
+ */
+export const speedysTimetable = [
+  // Road Town → Spanish Town. Monday–Thursday listed; Friday has an extra 6:00 pm.
+  // Friday/Saturday regular trips are not listed separately — confirm with Speedy's (brief Q6). No Sunday service.
+  { from: "Road Town", to: "Spanish Town", days: [1, 2, 3, 4], times: ["07:45", "09:00", "10:40", "13:30", "16:30"] },
+  { from: "Road Town", to: "Spanish Town", days: [5], times: ["18:00"], note: "Friday extra trip" },
+  // Trellis Bay (Beef Island) → Spanish Town: daily.
+  { from: "Trellis Bay", to: "Spanish Town", days: [0, 1, 2, 3, 4, 5, 6], times: ["06:30", "09:00", "13:00", "16:30", "18:30", "21:00"] },
+  { from: "Trellis Bay", to: "Spanish Town", days: [0, 6], times: ["11:30"], note: "Weekend extra trip" },
+  { from: "Trellis Bay", to: "Spanish Town", days: [0, 5, 6], times: ["23:15"], note: "Friday–Sunday late trip" },
+] as const;
+
+/** Sailings MarketBVI plans around (all exist in the published timetable above). */
+export const plannedSailings = {
+  normal: { from: "Road Town", sails: "10:40", dropBy: "10:00" }, // default for every Speedy's drop
+  early: { from: "Road Town", sails: "09:00", dropBy: "08:30" }, // cold-sensitive orders (not yet used by the planner)
+  backupRoadTown: { from: "Road Town", sails: "13:30", dropBy: "13:00" },
+  backupTrellisBay: { from: "Trellis Bay", sails: "13:00", dropBy: "12:30" },
+} as const;
+
 export const barge = { dropBy: "10:00", departs: "11:00", arrives: "14:00" } as const;
 
 export const deliverySettings = {

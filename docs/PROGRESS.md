@@ -40,12 +40,23 @@
   - Vendor Payments: "No commission", open statement per buyer, remittance advice when sent, Received
   - Order desk Pay day: approvals per property and month (Remind approver, late +N days), failed card charges (Retry), credits to decide (disputed or unanswered 48 h: Approve credit / No credit), weekly adjustments
 
+## Supabase — in progress (29/11)
+- [x] Business logic split from storage: `src/data/core/service.ts` (all rules) + `Store` interface; the demo runs on `localStore` with identical behaviour (all tests unchanged)
+- [x] Postgres store `src/data/supabase/pgStore.ts` + row mappings `rows.ts`: loads the working set, writes only changed rows in one transaction, appends new order events; round trip tested on a full month of data (changes, answers, new day, delivery, check-in, credits, charges, pay run)
+- [x] Migrations reviewed and fixed before first apply: `memberships` (Postgres rejects nullable primary-key columns → id + unique index + role/scope check), `orders.placed_by` (name) + `placed_by_user`, `vendor_orders.arrives_at` / `goods`, `recorded_by` instead of `by`
+- [x] `supabase/seed.sql` generated from the demo seed (`npm run db:seed-sql`)
+- [ ] **Needs approval:** dev dependency `@electric-sql/pglite` (Postgres in-process) to run all migrations and the whole test suite against a real Postgres in CI
+- [ ] **Needs approval:** runtime dependency `postgres` (server-side driver with transactions) for the API routes
+- [ ] **Needs the founder:** create the Supabase project (free tier is fine for the pilot) and put the keys in Vercel (`.env.example` lists them)
+- [ ] Then: API routes (server: auth → role check → service on pgStore) + `httpRepo` in the browser; Supabase Auth login (email/mobile + password, 2-step codes) replacing the demo sign-in; `getRepo()` switch on `NEXT_PUBLIC_DATA_SOURCE`
+- Known limits to fix before scale: pgStore loads everything (fine for the pilot, then load open orders + current month); two people editing the same vendor order at the same second → last write wins (add a version check)
+
 ## Before go-live (the real stuff)
 1. **Supabase**: connect `src/data/supabase` behind `getRepo()`; apply migrations 0001–0005; seed real catalog (1,749 products) via the import screen (E2-2)
 2. **Login and roles**: Supabase Auth (email/mobile + password, 2-step codes for accounts, purchasing, vendor admin, order desk, driver, admin); memberships; replace the demo sign-in
 3. **Permissions**: finish RLS policies for every table; API role checks on every write (approving a pay run needs accounts/purchasing + fresh 2-step code)
 4. **Scheduled jobs** server-side (replace `DueJobs`): 9:30 rule, card charges at 9:30 pm, retries, 48 h auto-accept, weekly adjustments, reminders
-5. **Payments**: pick the card processor (BVI merchant), hosted card page + tokens, charge / refund API; bank file formats from CIBC FirstCaribbean, FirstBank, Republic Bank; encrypted vendor bank details
+5. **Payments**: card processor decided later (founder, 29/11): a payment link per charge, or a processor on a US bank account. Either plugs into `core/cardProcessor.ts`. Then hosted card page / link + tokens, charge / refund API; bank file formats from CIBC FirstCaribbean, FirstBank, Republic Bank; encrypted vendor bank details
 6. **Offline + PWA** for drop / driver / check-in; photo upload to Supabase Storage (~300 KB)
 7. **Notifications**: push, email, SMS (ETAs to boat captains, failed charges, statement previews)
 8. **Security**: audit log viewer, error monitoring, backups, staging + production on Vercel, BVI Data Protection Act privacy policy
@@ -59,6 +70,11 @@
 
 ## Open questions for the founder
 - (none right now)
+
+## Speedy's timetable (29/11)
+- Published passenger timetable now in `src/domain/settings.ts` (`speedysTimetable`, source: BVI Tourist Board ferry schedules, read 29/11/2026, "subject to change"). Road Town → Spanish Town Mon–Thu 7:45, 9:00, **10:40**, 1:30 pm, 4:30 pm; Friday extra 6:00 pm; **no Sunday**. Trellis Bay → Spanish Town daily 6:30, 9:00, 1:00 pm, 4:30, 6:30, 9:00 pm (+ weekend 11:30 am, Fri–Sun 11:15 pm).
+- Our planned sailings all exist: 10:40 normal, 9:00 early, 1:30 pm and Trellis Bay 1:00 pm backups.
+- Still to confirm with Speedy's: Friday and Saturday regular Road Town trips (the board lists Mon–Thu only), cargo cut-off per sailing, freight rates, holiday schedule. Speedy's own site (speedysbvi.com) not read yet.
 
 ## Decisions (founder, 28/11/2026)
 - **Monday orders close on Saturday:** cutoff 6 pm, vendor confirmations 8 pm (call 8:15), chef answers 9:30 pm — all Saturday evening. No Sunday evening work. (`eveningBefore()` in dates.ts; the cart and placeOrder both enforce the cutoff.)

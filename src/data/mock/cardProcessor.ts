@@ -2,17 +2,12 @@
 // Real flow: the buyer enters the card on the processor's hosted page; we keep only a token
 // and charge / refund that token later. No card number ever touches our servers.
 import type { CardOnFile } from "@/domain/types";
-
-export interface ProcessorResult {
-  ok: boolean;
-  ref?: string;
-  reason?: string;
-}
+import type { CardProcessor } from "../core/cardProcessor";
 
 let n = 0;
-export const mockProcessor = {
+export const mockProcessor: CardProcessor = {
   /** amount > 0 charges, < 0 refunds. Demo: a token containing "decline" always fails. */
-  charge(card: CardOnFile | null, amount: number): ProcessorResult {
+  charge(card, amount) {
     if (!card) return { ok: false, reason: "No card on file" };
     if (card.token.includes("decline")) return { ok: false, reason: "Card declined" };
     return { ok: true, ref: `${amount < 0 ? "rf" : "ch"}_${Date.now().toString(36)}${n++}` };

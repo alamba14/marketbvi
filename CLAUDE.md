@@ -21,12 +21,16 @@ src/domain/                   pure business logic, no React, no I/O — fully un
   settings.ts                 fee + planner settings (values, never hard-coded elsewhere)
 src/data/                     the only place that reads or writes data
   repo.ts                     MarketRepo interface — UI talks to this, nothing else
-  mock/                       dummy-data implementation (seed.ts + localStorage)
-  supabase/                   real implementation (added after the flows work on dummy data)
+  core/service.ts             ALL business logic behind MarketRepo (one unit of work per command)
+  core/store.ts               Store interface: load snapshot → commit changed rows
+  core/cardProcessor.ts       card processor interface (processor not chosen yet)
+  mock/                       browser store + seed data + mock processor (the demo)
+  supabase/                   Postgres store (pgStore.ts) + row mappings (rows.ts, round-trip tested)
 src/state/                    client state: demo session, carts (zustand), useRepo hook
 src/components/               shared UI (ui.tsx primitives, BottomTabs, ProductIcon …)
 src/app/                      routes: / (demo sign-in), /buyer/*, /vendor/*, /team/* (later)
 supabase/migrations/          numbered SQL files, never edit an applied one — add a new one
+supabase/seed.sql             generated: npm run db:seed-sql (from src/data/mock/seed.ts)
 ```
 
 ## Rules the code must keep
@@ -34,7 +38,7 @@ supabase/migrations/          numbered SQL files, never edit an applied one — 
 2. **Fees are settings.** Every rate, minimum, threshold and per-box price lives in `settings.ts` (later the `fee_settings` table). Never type a fee number in a component.
 3. **Money math only in `money.ts`.** Round to the cent per order, then sum. Every change to it needs a test; `money.test.ts` must keep the brief's worked example ($2,000 → $505.08) passing.
 4. **No markups.** Buyers see the vendor's price. Nothing (including AI later) sets prices.
-5. **UI never imports from `src/data/mock` directly** — only through `getRepo()` in `src/data/repo.ts`, so mock → Supabase is a one-line swap.
+5. **UI never imports from `src/data/mock` directly** — only through `getRepo()` in `src/data/repo.ts`, so mock → Supabase is a one-line swap. New behaviour goes in `src/data/core/service.ts` (never in a store), so the demo and Supabase can't diverge.
 6. **Each customer sees only its own data.** Vendors see only their own orders. Enforce in the repo now, in RLS later.
 7. **Everything that changes an order is logged** (`OrderEvent`) — who, on whose behalf, when.
 8. **Dates:** America/Tortola (UTC−4, no DST), shown as weekday + dd/mm ("Tuesday 26/11"). Use `dates.ts`, never `toLocaleDateString` ad hoc.
@@ -51,7 +55,7 @@ supabase/migrations/          numbered SQL files, never edit an applied one — 
 - Order numbers `MB-####`, draft ids `D-###`.
 
 ## Do not touch
-- `supabase/migrations/*` already applied → add a new migration instead.
+- `supabase/migrations/*` already applied → add a new migration instead. (0001–0005 have NOT been applied anywhere yet; after the first apply to Supabase, they are frozen.)
 - `src/domain/money.ts` formulas without a matching test change and a note in the PR.
 - `docs/SCOPE.md` without the founder.
 - Never commit `.env*`, keys or real bank details. Never put card numbers anywhere — the card processor's hosted page handles them.

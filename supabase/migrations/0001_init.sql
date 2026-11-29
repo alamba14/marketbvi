@@ -45,13 +45,22 @@ create table products (
 
 -- ── People ───────────────────────────────────────────────────────────────────
 create table memberships (
+  id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references auth.users(id) on delete cascade,
   property_id text references properties(id),
   vendor_id   text references vendors(id),
-  role        text not null,                         -- chef, purchasing, accounts, vendor_admin, order_desk, admin …
-  primary key (user_id, role, property_id, vendor_id),
-  check ((property_id is null) <> (vendor_id is null) or role in ('order_desk','admin'))
+  role        text not null check (role in ('chef','purchasing','accounts','owner','receiver','vendor_admin','vendor_staff','order_desk','account_manager','driver','admin')),
+  departments text[] not null default '{}',
+  created_at  timestamptz not null default now(),
+  -- buyer roles belong to a property, vendor roles to a vendor, MarketBVI roles to neither
+  check (
+    (role in ('chef','purchasing','accounts','owner','receiver') and property_id is not null and vendor_id is null) or
+    (role in ('vendor_admin','vendor_staff') and vendor_id is not null and property_id is null) or
+    (role in ('order_desk','account_manager','driver','admin') and property_id is null and vendor_id is null)
+  )
 );
+create unique index memberships_unique on memberships (user_id, role, coalesce(property_id, ''), coalesce(vendor_id, ''));
+create index memberships_user on memberships (user_id);
 
 -- ── Orders ───────────────────────────────────────────────────────────────────
 create sequence order_no start 3001;
@@ -59,7 +68,8 @@ create sequence order_no start 3001;
 create table orders (
   id             text primary key default ('MB-' || nextval('order_no')),
   property_id    text not null references properties(id),
-  placed_by      uuid references auth.users(id),
+  placed_by      text not null,                       -- display name, as shown in the thread
+  placed_by_user uuid references auth.users(id),
   placed_at      timestamptz not null default now(),
   requested_date date not null,
   status         text not null default 'ordered',
@@ -78,6 +88,8 @@ create table vendor_orders (
   drop_by      time not null,
   sailing      time,
   eta          time not null,
+  arrives_at   text not null,                     -- "Gun Creek", "Spanish Town ferry dock", "your dock"
+  goods        numeric(12,2) not null default 0,  -- planned goods value at ordering
   est_boxes    int not null,
   est_heavy_boxes int not null default 0,
   boxes_packed int,

@@ -82,3 +82,13 @@ describe("vendor minimums", () => {
     expect(short[0].missing).toBe(74);
   });
 });
+
+describe("Speedy's published timetable", () => {
+  it("every sailing we plan around exists in the timetable", async () => {
+    const { plannedSailings, speedysTimetable, speedys } = await import("./settings");
+    const exists = (from: string, t: string) => speedysTimetable.some((s) => s.from === from && (s.times as readonly string[]).includes(t));
+    for (const s of Object.values(plannedSailings)) expect(exists(s.from, s.sails)).toBe(true);
+    expect(exists("Road Town", speedys.normal.sails)).toBe(true);
+    expect(speedysTimetable.filter((s) => s.from === "Road Town").some((s) => (s.days as readonly number[]).includes(0))).toBe(false); // no Sunday
+  });
+});

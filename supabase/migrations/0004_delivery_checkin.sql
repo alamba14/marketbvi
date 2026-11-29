@@ -6,7 +6,7 @@ create table box_checkpoints (
   stage           text not null check (stage in ('dropped','departed','collected','handed_over')),
   count           int  not null check (count between 0 and 999),
   at              timestamptz not null default now(),
-  by              text not null,
+  recorded_by     text not null,
   receiver        text,
   photo_path      text,               -- Supabase Storage object (~300 KB JPEG)
   temp_f          numeric(5,1),
@@ -16,7 +16,7 @@ create table box_checkpoints (
 create table check_ins (
   vendor_order_id text primary key references vendor_orders(id) on delete cascade,
   at        timestamptz not null default now(),
-  by        text not null,
+  recorded_by text not null,
   signed_by text not null,
   boxes     int  not null check (boxes between 0 and 999),
   temp_f    numeric(5,1),
