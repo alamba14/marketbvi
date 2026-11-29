@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockRepo } from "../data/mock/mockRepo";
 import { vendors } from "../data/mock/seed";
 import { applyConfirmation, confirmUrgency, changeCount, chargesForVendorOrders, confirmedGoods, describeChange, draftConfirmation, newDayOptions, validateConfirmation } from "./confirm";
@@ -9,7 +9,12 @@ const st = vendors.find((v) => v.id === "steakation")!;
 const at = "2026-11-30T23:00:00Z";
 
 let vo: VendorOrder;
+// Orders are placed on Thursday 26/11 midday, before every cutoff used here.
+vi.useFakeTimers({ toFake: ["Date"] });
+afterAll(() => vi.useRealTimers());
+
 beforeEach(async () => {
+  vi.setSystemTime(new Date("2026-11-26T16:00:00Z"));
   await mockRepo.resetDemo();
   // Leverick Bay, Tuesday 01/12: Gourmet Foods 3 × frozen mahi ($89), 10 lb lamb ($18.50)
   const { vendorOrders } = await mockRepo.placeOrder(

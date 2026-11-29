@@ -3,7 +3,7 @@
 // Used by the chef (order detail) and by the order desk answering with the chef.
 import { useState } from "react";
 import { getRepo, type Actor, type AnswerTarget } from "@/data/repo";
-import { answerDeadline, choicesFor, dayChoices, describeAnswer, describeDayAnswer, elsewhereOptions, finalGoods, lineToSend, missingQty } from "@/domain/answers";
+import { answerDeadline, choicesFor, dayChoices, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, elsewhereOptions, finalGoods, lineToSend, missingQty, sameDayVendorOrder } from "@/domain/answers";
 import { describeChange } from "@/domain/confirm";
 import { formatDay, friendlyTime } from "@/domain/dates";
 import { usd } from "@/domain/money";
@@ -71,6 +71,7 @@ export function OrderVendorCards({ vendorOrders, vendors, products, property, ac
                   canAnswer={!removed && !busy}
                   late={!open}
                   onAnswer={(t) => answer(vo, t)}
+                  allVendorOrders={vendorOrders}
                   addedForName={l.addedFor ? vendorOrders.flatMap((v) => v.lines).find((x) => x.id === l.addedFor)?.name : undefined}
                 />
               ))}
@@ -109,10 +110,10 @@ const answerBtn = (primary: boolean) =>
   cx("min-h-11 rounded-xl px-3 text-sm font-semibold disabled:opacity-40", primary ? "bg-palm text-white" : "border border-palm/25 bg-white text-palm");
 
 function LineView({
-  line, vo, property, vendors, products, canAnswer, late, onAnswer, addedForName,
+  line, vo, property, vendors, products, canAnswer, late, onAnswer, addedForName, allVendorOrders,
 }: {
   line: OrderLine; vo: VendorOrder; property: Property; vendors: Vendor[]; products: Product[];
-  canAnswer: boolean; late: boolean; onAnswer: (t: AnswerTarget) => void; addedForName?: string;
+  canAnswer: boolean; late: boolean; onAnswer: (t: AnswerTarget) => void; addedForName?: string; allVendorOrders: VendorOrder[];
 }) {
   const [finding, setFinding] = useState(false);
   const [qty, setQty] = useState<Record<string, number>>({});
@@ -160,6 +161,7 @@ function LineView({
                   qty={qty}
                   setQty={setQty}
                   disabled={!canAnswer}
+                  allVendorOrders={allVendorOrders}
                   onAdd={(productId, q) => onAnswer({ lineId: line.id, choice: "find_elsewhere", productId, qty: q })}
                 />
               )}
@@ -172,11 +174,11 @@ function LineView({
 }
 
 function FindElsewhere({
-  line, vo, property, vendors, products, qty, setQty, disabled, onAdd,
+  line, vo, property, vendors, products, qty, setQty, disabled, onAdd, allVendorOrders,
 }: {
   line: OrderLine; vo: VendorOrder; property: Property; vendors: Vendor[]; products: Product[];
   qty: Record<string, number>; setQty: (f: (q: Record<string, number>) => Record<string, number>) => void;
-  disabled: boolean; onAdd: (productId: string, qty: number) => void;
+  disabled: boolean; onAdd: (productId: string, qty: number) => void; allVendorOrders: VendorOrder[];
 }) {
   const options = elsewhereOptions(line, vo, property, vendors, products);
   if (!options.length) {
@@ -190,6 +192,8 @@ function FindElsewhere({
       <ul className="mt-1 divide-y divide-line">
         {options.map((o) => {
           const q = qty[o.product.id] ?? o.qty;
+          const existing = sameDayVendorOrder(allVendorOrders, vo.orderId, o.vendor.id, vo.shipment.deliveryDate);
+          const short = elsewhereMinimumShortfall(o.vendor, o.product, q, existing);
           return (
             <li key={o.product.id} className="flex items-center gap-2 py-2">
               <div className="min-w-0 flex-1 text-sm">
@@ -197,10 +201,16 @@ function FindElsewhere({
                 <p className="text-ink/60">
                   {o.vendor.name} · {o.product.pack} · {usd(o.product.price)}/{o.product.unit}
                 </p>
-                {!o.sameUnit && <p className="text-xs text-mango">Sold per {o.product.unit} — set how many</p>}
+                {!o.sameUnit && <p className="text-xs text-[#8a560f]">Sold per {o.product.unit} — set how many</p>}
+                {existing && <p className="text-xs text-ink/55">Joins your {o.vendor.name} order</p>}
+                {short > 0 && (
+                  <p className="text-xs font-semibold text-coral">
+                    {o.vendor.name}&rsquo;s minimum is {usd(o.vendor.minimumOrder)} — add {usd(short)} more
+                  </p>
+                )}
               </div>
               <Stepper zeroAsAdd={false} value={q} unit={o.product.unit} onChange={(n) => setQty((s) => ({ ...s, [o.product.id]: Math.max(1, n) }))} />
-              <button disabled={disabled} onClick={() => onAdd(o.product.id, q)} className="min-h-11 rounded-xl bg-palm px-3 text-sm font-semibold text-white disabled:opacity-40">
+              <button disabled={disabled || short > 0} onClick={() => onAdd(o.product.id, q)} className="min-h-11 rounded-xl bg-palm px-3 text-sm font-semibold text-white disabled:opacity-40">
                 Add
               </button>
             </li>

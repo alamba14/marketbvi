@@ -7,7 +7,7 @@ import { Card, Empty, Pill, Screen, Title, cx } from "@/components/ui";
 import { getRepo } from "@/data/repo";
 import { changeCount, confirmUrgency, confirmedGoods } from "@/domain/confirm";
 import { answerDeadline, answerUrgency, pendingCount } from "@/domain/answers";
-import { addDays, countdown, formatDay, friendlyTime, tortolaInstant } from "@/domain/dates";
+import { countdown, formatDay, friendlyTime, tortolaInstant, eveningBefore } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
 import type { VendorOrder } from "@/domain/types";
@@ -76,7 +76,7 @@ export default function TeamConfirmations() {
         {open.map((vo) => {
           const vendor = vendorOf(vo);
           const u = confirmUrgency(vo, now);
-          const due = tortolaInstant(addDays(vo.shipment.deliveryDate, -1), plannerSettings.vendorConfirmBy);
+          const due = tortolaInstant(eveningBefore(vo.shipment.deliveryDate), plannerSettings.vendorConfirmBy);
           return (
             <li key={vo.id}>
               <Card className={cx(u === "late" && "border-coral/50")}>
@@ -97,7 +97,7 @@ export default function TeamConfirmations() {
                   )}
                 </div>
                 <div className="mt-2 rounded-lg bg-sea px-3 py-2 text-sm">
-                  <span className="font-semibold">Time limit:</span> confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} {formatDay(addDays(vo.shipment.deliveryDate, -1))}.{" "}
+                  <span className="font-semibold">Time limit:</span> confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} {formatDay(eveningBefore(vo.shipment.deliveryDate))}.{" "}
                   <span className="text-ink/65">If missed: the chef doesn&rsquo;t know tonight what&rsquo;s coming.</span>
                 </div>
                 <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
@@ -149,7 +149,7 @@ export default function TeamConfirmations() {
                   )}
                 </div>
                 <div className="mt-2 rounded-lg bg-sea px-3 py-2 text-sm">
-                  <span className="font-semibold">Time limit:</span> {friendlyTime(plannerSettings.changesAnswerBy)} {formatDay(addDays(c.first.shipment.deliveryDate, -1))}.{" "}
+                  <span className="font-semibold">Time limit:</span> {friendlyTime(plannerSettings.changesAnswerBy)} {formatDay(eveningBefore(c.first.shipment.deliveryDate))}.{" "}
                   <span className="text-ink/65">If missed: the 9:30 rule — send what&rsquo;s available, decline swaps and price rises, accept a new day.</span>
                 </div>
                 <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">

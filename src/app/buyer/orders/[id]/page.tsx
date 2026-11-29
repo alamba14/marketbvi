@@ -8,7 +8,7 @@ import { orderSteps } from "@/components/status";
 import { Card, Empty, Row, Screen, Title, cx } from "@/components/ui";
 import { orderPendingCount } from "@/domain/answers";
 import { changeCount } from "@/domain/confirm";
-import { addDays, formatDay, friendlyTime } from "@/domain/dates";
+import { formatDay, friendlyTime, eveningBefore } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
 import { useNow } from "@/state/useNow";
@@ -50,7 +50,7 @@ function OrderDetail() {
         <Card className="mb-4 border-palm/30 bg-palm text-white">
           <p className="font-display text-xl font-bold">Sent to {vendorOrders.length} vendor{vendorOrders.length === 1 ? "" : "s"}</p>
           <p className="mt-1 text-white/85">
-            They confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} {formatDay(addDays(firstDelivery, -1))}. Any short, swap or price change shows up here the evening before — never at the dock.
+            They confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} {formatDay(eveningBefore(firstDelivery))}. Any short, swap or price change shows up here the evening before — never at the dock.
           </p>
         </Card>
       )}
@@ -58,7 +58,7 @@ function OrderDetail() {
       {pending > 0 && (
         <Card className="mb-4 border-l-4 border-coral/60 border-l-coral">
           <p className="font-display text-xl font-bold text-coral">
-            {pending} change{pending === 1 ? "" : "s"} to answer by {friendlyTime(plannerSettings.changesAnswerBy)} {formatDay(addDays(firstDelivery, -1))}
+            {pending} change{pending === 1 ? "" : "s"} to answer by {friendlyTime(plannerSettings.changesAnswerBy)} {formatDay(eveningBefore(firstDelivery))}
           </p>
           <p className="mt-1 text-[15px] text-ink/75">
             Answer each one below. Anything unanswered by then follows the 9:30 rule: we send what&rsquo;s available, decline swaps and price rises, and accept a new day.

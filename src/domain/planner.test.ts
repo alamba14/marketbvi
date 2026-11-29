@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deliveryDayOptions, earliestDeliveryDate, planOrder } from "./planner";
+import { deliveryDayOptions, earliestDeliveryDate, orderCutoff, planOrder, vendorConfirmBy } from "./planner";
 import { properties, products, vendors } from "../data/mock/seed";
 
 const prop = (id: string) => properties.find((p) => p.id === id)!;
@@ -13,10 +13,21 @@ describe("planner", () => {
     expect(earliestDeliveryDate(new Date("2026-11-25T23:00:00Z"))).toBe("2026-11-27");
   });
 
-  it("never offers Sunday", () => {
+  it("never offers Sunday; Monday orders close at 6 pm Saturday", () => {
+    // Saturday 28/11 17:00 Tortola (21:00 UTC) → Monday still open
+    expect(deliveryDayOptions(new Date("2026-11-28T21:00:00Z"))[0]).toBe("2026-11-30");
+    // Saturday 28/11 19:47 Tortola → Monday closed, next is Tuesday
     const days = deliveryDayOptions(new Date("2026-11-28T23:47:00Z"));
-    expect(days[0]).toBe("2026-11-30"); // Saturday evening → Monday
+    expect(days[0]).toBe("2026-12-01");
     expect(days).not.toContain("2026-11-29");
+    // Sunday any time → Tuesday
+    expect(earliestDeliveryDate(new Date("2026-11-29T15:00:00Z"))).toBe("2026-12-01");
+  });
+
+  it("Monday's cutoff, vendor confirmation and answers are on Saturday", () => {
+    expect(orderCutoff("2026-11-30").toISOString()).toBe("2026-11-28T22:00:00.000Z"); // Sat 6 pm
+    expect(vendorConfirmBy("2026-11-30").toISOString()).toBe("2026-11-29T00:00:00.000Z"); // Sat 8 pm
+    expect(vendorConfirmBy("2026-12-01").toISOString()).toBe("2026-12-01T00:00:00.000Z"); // Mon 8 pm for Tue
   });
 
   it("small order on a barge day still goes on Speedy's to Gun Creek", () => {

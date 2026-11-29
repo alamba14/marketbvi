@@ -1,9 +1,9 @@
 // Dummy-data implementation of MarketRepo. Orders live in the browser's
 // localStorage so the buyer and vendor screens share them in one demo.
-import { minimumShortfalls, planOrder, vendorConfirmBy } from "@/domain/planner";
+import { minimumShortfalls, orderCutoff, planOrder, vendorConfirmBy } from "@/domain/planner";
 import { usd } from "@/domain/money";
 import { applyConfirmation, changeCount, chargesForVendorOrders, describeChange } from "@/domain/confirm";
-import { answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, missingQty, nineThirtyDue } from "@/domain/answers";
+import { answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder } from "@/domain/answers";
 import type { OrderEvent } from "@/domain/types";
 import { formatDay } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
@@ -81,6 +81,7 @@ export const mockRepo: MarketRepo = {
     const property = properties.find((p) => p.id === cart.propertyId);
     if (!property) throw new Error("Unknown property");
     if (!cart.deliveryDate) throw new Error("Pick a delivery day");
+    if (new Date() >= orderCutoff(cart.deliveryDate)) throw new Error(`Orders for ${formatDay(cart.deliveryDate)} have closed — pick another day`);
     const lines = cart.lines.filter((l) => l.qty > 0);
     if (lines.length === 0) throw new Error("Your order is empty");
 
@@ -208,7 +209,10 @@ export const mockRepo: MarketRepo = {
       if (!sh || sh.excluded || sh.deliveryDate !== vo.shipment.deliveryDate) throw new Error("That vendor can't deliver on the same day");
 
       // Add to that vendor's order for this order and day, or open a new vendor order. Either way it needs (re)confirming.
-      const existing = vendorOrders.find((v) => v.orderId === vo.orderId && v.vendorId === product.vendorId && v.shipment.deliveryDate === vo.shipment.deliveryDate && v.status !== "removed");
+      const existing = sameDayVendorOrder(vendorOrders, vo.orderId, product.vendorId, vo.shipment.deliveryDate);
+      const otherVendor = vendors.find((v) => v.id === product.vendorId)!;
+      const short = elsewhereMinimumShortfall(otherVendor, product, target.qty, existing);
+      if (short > 0) throw new Error(`${otherVendor.name}'s minimum is ${usd(otherVendor.minimumOrder)} — add ${usd(short)} more, or pick another vendor`);
       const newLine = (voId: string, i: number) => ({
         id: `${voId}-${i}`, productId: product.id, name: product.name, pack: product.pack, unit: product.unit,
         qtyOrdered: target.qty, price: product.price, qtyConfirmed: null, change: null, answer: null, addedFor: line.id,

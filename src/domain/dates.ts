@@ -75,3 +75,12 @@ export function formatTimestamp(isoTs: string): string {
   const mm = d.getUTCMinutes();
   return `${formatDay(iso)}, ${friendlyTime(`${hh}:${String(mm).padStart(2, "0")}`)}`;
 }
+
+/**
+ * The evening when a delivery day's cutoff, vendor confirmations and chef answers happen:
+ * the day before — except Monday deliveries, which close on Saturday (no Sunday evening work).
+ */
+export function eveningBefore(deliveryDate: string): string {
+  const prev = addDays(deliveryDate, -1);
+  return weekdayOf(prev) === 0 ? addDays(prev, -1) : prev;
+}

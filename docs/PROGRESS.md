@@ -29,11 +29,11 @@
 - Kitchen check-in: count boxes, each line OK or Problem (short, damaged, wrong, expired, too warm) with photo; All good; credits requested
 
 ## Open questions for the founder
-- **Monday deliveries:** the 6 pm cutoff and the 8 pm vendor confirmation for a Monday fall on **Sunday evening**. Do vendors and the order desk work Sunday evenings, or should Monday orders close Saturday (cutoff 6 pm, confirm 8 pm Saturday)?
-
-- **Find elsewhere top-ups and vendor minimums:** a top-up added to another vendor is NOT held to that vendor's minimum (it's part of an order already going out). OK?
+- (none right now)
 
 ## Decisions (founder, 28/11/2026)
+- **Monday orders close on Saturday:** cutoff 6 pm, vendor confirmations 8 pm (call 8:15), chef answers 9:30 pm — all Saturday evening. No Sunday evening work. (`eveningBefore()` in dates.ts; the cart and placeOrder both enforce the cutoff.)
+- **Find elsewhere meets the other vendor's minimum:** the top-up plus whatever the kitchen already has with that vendor on the same order and day must reach its minimum; otherwise Add is disabled with "add $X more" (enforced in the repo too).
 - No Sunday deliveries in v1 (planner offers Mon–Sat).
 - Vendor minimums warn **and** block sending until met or the lines are removed (enforced in the cart and in placeOrder).
 - Heavy-box estimate before packing: 1 heavy box per heavy product line — approved.

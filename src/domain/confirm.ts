@@ -2,7 +2,7 @@
 // The vendor sees every line before confirming and can short, mark out,
 // swap, change a price or offer another day. Every change is shown to the
 // buyer at once and answered in flow 3 (by 9:30 pm, or the 9:30 rule).
-import { addDays, formatDay, tortolaInstant, weekdayOf } from "./dates";
+import { addDays, formatDay, tortolaInstant, weekdayOf, eveningBefore } from "./dates";
 import { plannerSettings } from "./settings";
 import { finalGoods } from "./answers";
 import { cents, computeCharges, usd } from "./money";
@@ -186,7 +186,7 @@ export type ConfirmUrgency = "waiting" | "due_now" | "late";
 
 /** Order desk view of an unconfirmed vendor order: before 8 pm waiting, 8–8:15 due now, after 8:15 late (call). */
 export function confirmUrgency(vo: VendorOrder, now: Date): ConfirmUrgency {
-  const day = addDays(vo.shipment.deliveryDate, -1);
+  const day = eveningBefore(vo.shipment.deliveryDate);
   if (now < tortolaInstant(day, plannerSettings.vendorConfirmBy)) return "waiting";
   if (now < tortolaInstant(day, plannerSettings.orderDeskCallAt)) return "due_now";
   return "late";

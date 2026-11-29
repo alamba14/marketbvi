@@ -1,7 +1,7 @@
 // Flow 3: the chef answers every change the evening before — by 9:30 pm.
 // Unanswered at 9:30 pm, the 9:30 rule decides: send what's available,
 // decline swaps and price rises, accept a new day. Pure rules — no I/O.
-import { addDays, tortolaInstant } from "./dates";
+import { tortolaInstant, eveningBefore } from "./dates";
 import { cents } from "./money";
 import { planOrder } from "./planner";
 import { plannerSettings } from "./settings";
@@ -41,7 +41,7 @@ export function nineThirtyChoice(line: OrderLine): AnswerChoice | null {
 
 /** The 9:30 pm deadline for a vendor order: the evening before its ORIGINAL delivery day. */
 export function answerDeadline(vo: VendorOrder, s = plannerSettings): Date {
-  return tortolaInstant(addDays(vo.shipment.deliveryDate, -1), s.changesAnswerBy);
+  return tortolaInstant(eveningBefore(vo.shipment.deliveryDate), s.changesAnswerBy);
 }
 
 /** Changes still waiting for the chef. */
@@ -179,8 +179,23 @@ export type AnswerUrgency = "waiting" | "call" | "rule";
 
 /** Order desk view: before 9 pm waiting, 9–9:30 call the chef, after 9:30 the rule applies. */
 export function answerUrgency(vo: VendorOrder, now: Date, s = plannerSettings): AnswerUrgency {
-  const day = addDays(vo.shipment.deliveryDate, -1);
+  const day = eveningBefore(vo.shipment.deliveryDate);
   if (now < tortolaInstant(day, s.chefCallAt)) return "waiting";
   if (now < tortolaInstant(day, s.changesAnswerBy)) return "call";
   return "rule";
+}
+
+/** The other vendor's order on this order and day, if the kitchen already buys from it. */
+export function sameDayVendorOrder(vos: VendorOrder[], orderId: string, vendorId: string, deliveryDate: string): VendorOrder | undefined {
+  return vos.find((v) => v.orderId === orderId && v.vendorId === vendorId && v.shipment.deliveryDate === deliveryDate && v.status !== "removed");
+}
+
+/**
+ * A find-elsewhere top-up must meet the other vendor's minimum, counting what the kitchen
+ * already has with that vendor on the same order and day. Returns the amount still missing (0 = OK).
+ */
+export function elsewhereMinimumShortfall(vendor: Vendor, product: Product, qty: number, existing?: VendorOrder): number {
+  if (vendor.minimumOrder <= 0) return 0;
+  const total = cents((existing ? finalGoods(existing) : 0) + product.price * qty);
+  return total >= vendor.minimumOrder ? 0 : cents(vendor.minimumOrder - total);
 }

@@ -1,18 +1,18 @@
 // The delivery planner. The buyer picks a day; this decides, per vendor,
 // which day it really arrives, how it travels and what it costs.
 // Rules: docs/SCOPE.md and the developer brief §2.4.
-import { addDays, formatDay, todayISO, tortolaInstant, weekdayOf } from "./dates";
+import { addDays, formatDay, todayISO, tortolaInstant, weekdayOf, eveningBefore } from "./dates";
 import { computeCharges, cents } from "./money";
 import { barge, plannerSettings, speedys } from "./settings";
 import type { CartLine, DayCharges, PlannedShipment, Product, Property, Vendor } from "./types";
 
 type Settings = typeof plannerSettings;
 
-/** First day the buyer can still order for: tomorrow before the 6 pm cutoff, else the day after. */
+/** First delivery day (never Sunday) whose 6 pm cutoff hasn't passed. Monday's cutoff is Saturday. */
 export function earliestDeliveryDate(now: Date = new Date(), s: Settings = plannerSettings): string {
-  const today = todayISO(now);
-  const cutoffToday = tortolaInstant(today, s.orderCutoff);
-  return addDays(today, now < cutoffToday ? 1 : 2);
+  let d = addDays(todayISO(now), 1);
+  while (weekdayOf(d) === 0 || now >= orderCutoff(d, s)) d = addDays(d, 1);
+  return d;
 }
 
 /** Delivery days offered as chips: Mon–Sat (Speedy's cargo days), starting at the earliest date. */
@@ -26,13 +26,13 @@ export function deliveryDayOptions(now: Date = new Date(), count = 6): string[] 
   return out;
 }
 
-/** Cutoff for a delivery day: 6 pm the evening before. */
+/** Cutoff for a delivery day: 6 pm the evening before (Saturday for Monday). */
 export function orderCutoff(deliveryDate: string, s: Settings = plannerSettings): Date {
-  return tortolaInstant(addDays(deliveryDate, -1), s.orderCutoff);
+  return tortolaInstant(eveningBefore(deliveryDate), s.orderCutoff);
 }
 
 export function vendorConfirmBy(deliveryDate: string, s: Settings = plannerSettings): Date {
-  return tortolaInstant(addDays(deliveryDate, -1), s.vendorConfirmBy);
+  return tortolaInstant(eveningBefore(deliveryDate), s.vendorConfirmBy);
 }
 
 export function estimateBoxes(goods: number, s: Settings = plannerSettings): number {

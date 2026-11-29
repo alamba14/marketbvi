@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockRepo } from "../data/mock/mockRepo";
 import { properties, products, vendors } from "../data/mock/seed";
 import { answerLine, applyNineThirtyRule, choicesFor, elsewhereOptions, finalGoods, nineThirtyDue, orderPendingCount, pendingCount } from "./answers";
@@ -21,7 +21,12 @@ async function confirmGfWithChanges() {
   gf = await mockRepo.confirmVendorOrder("gourmet-foods", gf.id, input, { who: "GF" });
 }
 
+// Orders are placed on Thursday 26/11 midday, before every cutoff used here.
+vi.useFakeTimers({ toFake: ["Date"] });
+afterAll(() => vi.useRealTimers());
+
 beforeEach(async () => {
+  vi.setSystemTime(new Date("2026-11-26T16:00:00Z"));
   await mockRepo.resetDemo();
   const r = await mockRepo.placeOrder(
     { propertyId: "saba-rock", deliveryDate: "2026-11-30", lines: [{ productId: "gf-mahi-frozen", qty: 2 }, { productId: "gf-lamb", qty: 6 }, { productId: "fd-croissant", qty: 3 }], notes: {} },
@@ -58,10 +63,10 @@ describe("choices and the 9:30 rule", () => {
     expect(after.lines.map((l) => l.answer?.choice)).toEqual(["decline", "accept"]);
   });
 
-  it("is due only after 9:30 pm the evening before", () => {
-    // 9:30 pm Sun 29/11 Tortola = 01:30 UTC Mon 30/11
-    expect(nineThirtyDue(gf, new Date("2026-11-30T01:29:00Z"))).toBe(false);
-    expect(nineThirtyDue(gf, new Date("2026-11-30T01:30:00Z"))).toBe(true);
+  it("is due only after 9:30 pm the evening before — Saturday for a Monday delivery", () => {
+    // 9:30 pm Sat 28/11 Tortola = 01:30 UTC Sun 29/11
+    expect(nineThirtyDue(gf, new Date("2026-11-29T01:29:00Z"))).toBe(false);
+    expect(nineThirtyDue(gf, new Date("2026-11-29T01:30:00Z"))).toBe(true);
   });
 
   it("rejects an answer that doesn't fit the change", () => {
@@ -93,6 +98,32 @@ describe("repo: chef answers", () => {
     expect((await mockRepo.listVendorOrders("riteway")).length).toBe(1);
   });
 
+  it("find elsewhere must meet the other vendor's minimum, counting what's already ordered there", async () => {
+    const { elsewhereMinimumShortfall } = await import("./answers");
+    const tico = vendors.find((v) => v.id === "tico")!; // min $150
+    const carib = products.find((p) => p.id === "ti-carib")!; // $38
+    expect(elsewhereMinimumShortfall(tico, carib, 2)).toBe(74);
+    const existing = { ...gf, vendorId: "tico", status: "sent" as const, lines: [{ ...gf.lines[0], qtyOrdered: 3, price: 38, qtyConfirmed: null, change: null }] }; // $114 already
+    expect(elsewhereMinimumShortfall(tico, carib, 1, existing)).toBe(0); // 114 + 38 = 152
+    // RiteWay has no minimum: the mahi top-up goes through
+    const rw = vendors.find((v) => v.id === "riteway")!;
+    expect(elsewhereMinimumShortfall(rw, products.find((p) => p.id === "rw-mahi")!, 1)).toBe(0);
+  });
+
+  it("the repo refuses a top-up below the other vendor's minimum", async () => {
+    // TICO (minimum $150) has nothing on this order yet: 1 case of Carib ($38) is $112 short
+    await expect(
+      mockRepo.answerChange("saba-rock", gf.id, { lineId: gf.lines[0].id, choice: "find_elsewhere", productId: "ti-carib", qty: 1 }, actor),
+    ).rejects.toThrow(/minimum is \$150\.00 — add \$112\.00 more/);
+  });
+
+  it("orders can't be placed after the cutoff", async () => {
+    vi.setSystemTime(new Date("2026-11-28T22:00:00Z")); // Sat 6 pm → Monday closed
+    await expect(
+      mockRepo.placeOrder({ propertyId: "saba-rock", deliveryDate: "2026-11-30", lines: [{ productId: "rw-limes", qty: 1 }], notes: {} }, "Chef"),
+    ).rejects.toThrow(/have closed/);
+  });
+
   it("removing a vendor after a new-day offer drops it from charges", async () => {
     const fd = (await mockRepo.listVendorOrders("french-deli"))[0];
     const input = draftConfirmation(fd);
@@ -105,8 +136,8 @@ describe("repo: chef answers", () => {
   });
 
   it("runDueJobs applies the 9:30 rule after the deadline only", async () => {
-    expect(await mockRepo.runDueJobs(new Date("2026-11-30T01:00:00Z"))).toBe(0);
-    expect(await mockRepo.runDueJobs(new Date("2026-11-30T01:31:00Z"))).toBe(1);
+    expect(await mockRepo.runDueJobs(new Date("2026-11-29T01:00:00Z"))).toBe(0);
+    expect(await mockRepo.runDueJobs(new Date("2026-11-29T01:31:00Z"))).toBe(1);
     const got = (await mockRepo.getOrder("saba-rock", orderId))!;
     expect(got.order.events.at(-1)).toMatchObject({ who: "MarketBVI · 9:30 rule" });
     expect(orderPendingCount(got.vendorOrders)).toBe(0);

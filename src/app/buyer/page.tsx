@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { Card, ButtonLink, Screen, Title } from "@/components/ui";
-import { addDays, countdown, formatDay, friendlyTime } from "@/domain/dates";
+import { countdown, formatDay, friendlyTime, eveningBefore } from "@/domain/dates";
 import { deliveryDayOptions, orderCutoff } from "@/domain/planner";
 import { plannerSettings } from "@/domain/settings";
 import { orderPendingCount as orderChangeCount } from "@/domain/answers";
@@ -46,7 +46,7 @@ export default function Home() {
         <p className="text-sm font-semibold text-white/75">Next delivery you can order for</p>
         <p className="font-display text-3xl font-bold">{formatDay(next)}</p>
         <p className="mt-1 text-white/85">
-          Order by {friendlyTime(plannerSettings.orderCutoff)} {formatDay(addDays(next, -1))} · {countdown(orderCutoff(next), now)}
+          Order by {friendlyTime(plannerSettings.orderCutoff)} {formatDay(eveningBefore(next))} · {countdown(orderCutoff(next), now)}
         </p>
         <ButtonLink href={cartLines ? "/buyer/cart" : "/buyer/shop"} variant="secondary" full className="mt-4 border-0">
           {cartLines ? `Finish your order (${cartLines} item${cartLines === 1 ? "" : "s"})` : "Start an order"}

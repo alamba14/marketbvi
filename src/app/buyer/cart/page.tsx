@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ProductIcon } from "@/components/ProductIcon";
 import { Button, ButtonLink, Card, Empty, Pill, Row, Screen, Stepper, Title, cx } from "@/components/ui";
 import { getRepo } from "@/data/repo";
-import { addDays, countdown, dayChip, formatDay, friendlyTime } from "@/domain/dates";
+import { countdown, dayChip, formatDay, friendlyTime, eveningBefore } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import { deliveryDayOptions, minimumShortfalls, orderCutoff, planOrder, routeLabel } from "@/domain/planner";
 import { feeSettings, plannerSettings } from "@/domain/settings";
@@ -116,7 +116,7 @@ export default function CartPage() {
           })}
         </div>
         <p className="mt-3 text-sm text-ink/65">
-          Order by {friendlyTime(plannerSettings.orderCutoff)} {formatDay(addDays(day, -1))} ·{" "}
+          Order by {friendlyTime(plannerSettings.orderCutoff)} {formatDay(eveningBefore(day))} ·{" "}
           <span className="font-semibold text-ink">{countdown(cutoff, now)}</span>
         </p>
 
