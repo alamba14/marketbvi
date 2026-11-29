@@ -40,4 +40,10 @@ export const deliverySettings = {
   gunCreekWaitMinutes: 30,
 };
 
+export const paySettings = {
+  retryFailedChargeHours: 24,
+  pauseOrdersAfterFailedDays: 3, // new orders pause when a card charge has failed this long
+  vendorCreditAnswerHours: 48, // after this the order desk decides from the photos
+};
+
 export type FeeSettings = typeof feeSettings;

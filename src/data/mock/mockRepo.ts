@@ -4,24 +4,35 @@ import { minimumShortfalls, orderCutoff, planOrder, vendorConfirmBy } from "@/do
 import { usd } from "@/domain/money";
 import { applyConfirmation, changeCount, chargesForVendorOrders, describeChange } from "@/domain/confirm";
 import { answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder } from "@/domain/answers";
-import type { OrderEvent, Problem } from "@/domain/types";
+import type { CardCharge, CardOnFile, OrderEvent, PaymentRun, Problem } from "@/domain/types";
+import { adjustmentsDue, buildPaymentRun, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
+import { paySettings } from "@/domain/settings";
+import { demoCards, mockProcessor } from "./cardProcessor";
 import { answerCredit, applyCheckIn, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel } from "@/domain/delivery";
 import { deliverySettings } from "@/domain/settings";
-import { formatDay } from "@/domain/dates";
+import { formatDay, todayISO } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
 import type { MarketRepo } from "../repo";
 import { products, properties, vendors } from "./seed";
 
-const KEY = "mbvi-dev-v4"; // bump when the stored shape changes
+const KEY = "mbvi-dev-v5"; // bump when the stored shape changes
 
 interface DB {
   nextOrderNo: number;
   orders: Order[];
   vendorOrders: VendorOrder[];
   problems: Problem[];
+  cards: Record<string, CardOnFile | null>;
+  cardCharges: CardCharge[];
+  payRuns: PaymentRun[];
 }
 
-const empty = (): DB => ({ nextOrderNo: 3001, orders: [], vendorOrders: [], problems: [] });
+// Demo: every property has a working card except CocoMaya, whose card declines (to show failed charges).
+const empty = (): DB => ({
+  nextOrderNo: 3001, orders: [], vendorOrders: [], problems: [],
+  cards: Object.fromEntries(properties.map((p) => [p.id, p.id === "cocomaya" ? demoCards.declining : demoCards.good])),
+  cardCharges: [], payRuns: [],
+});
 const listeners = new Set<() => void>();
 let memory: DB | null = null;
 
@@ -75,6 +86,48 @@ function refreshOrder(order: Order, vendorOrders: VendorOrder[], events: OrderEv
   };
 }
 
+const cardLabel = (c: CardOnFile | null) => (c ? `${c.brand} •••• ${c.last4}` : "no card");
+
+function attemptCharge(db: DB, ch: CardCharge, at: string): CardCharge {
+  const card = db.cards[ch.propertyId] ?? null;
+  const r = mockProcessor.charge(card, ch.amount);
+  return {
+    ...ch,
+    attempts: ch.attempts + 1,
+    lastAttemptAt: at,
+    card: cardLabel(card),
+    status: r.ok ? (ch.amount < 0 ? "refunded" : "charged") : "failed",
+    processorRef: r.ref,
+    failReason: r.ok ? undefined : r.reason,
+    firstFailedAt: r.ok ? ch.firstFailedAt : (ch.firstFailedAt ?? at),
+  };
+}
+
+function chargeText(c: CardCharge): string {
+  const parts = [`service ${usd(c.service)}`, c.gunCreek ? `Gun Creek ${usd(c.gunCreek)}` : "", c.freight ? `Speedy's freight ${usd(c.freight)}` : "", `card fee ${usd(c.cardFee)}`].filter(Boolean).join(", ");
+  if (c.status === "failed") return `Card charge of ${usd(c.amount)} failed (${c.failReason}). The order still goes out; we retry tomorrow and tell your approver.`;
+  return `${usd(c.amount)} charged to ${c.card} for ${c.deliveryDate ? formatDay(c.deliveryDate) : "this order"}: ${parts}`;
+}
+
+/** Charge every order-day that is due (all vendors confirmed, or 9:30 pm passed). Mutates and returns db. */
+function chargeDueOrderDays(db: DB, now: Date): { db: DB; n: number } {
+  const at = now.toISOString();
+  let n = 0;
+  for (const day of orderDays(db.vendorOrders)) {
+    if (db.cardCharges.some((c) => c.kind === "order" && c.orderId === day.orderId && c.deliveryDate === day.deliveryDate)) continue;
+    if (!chargeDue(day, now)) continue;
+    const base = orderDayCharge(day);
+    const ch = attemptCharge(db, { id: `CC-${day.orderId}-${day.deliveryDate}`, propertyId: day.propertyId, kind: "order", orderId: day.orderId, deliveryDate: day.deliveryDate, ...base, status: "pending", attempts: 0, lastAttemptAt: at }, at);
+    db = {
+      ...db,
+      cardCharges: [ch, ...db.cardCharges],
+      orders: db.orders.map((o) => (o.id === day.orderId ? { ...o, events: [...o.events, { at, who: "MarketBVI · card", text: chargeText(ch) }] } : o)),
+    };
+    n++;
+  }
+  return { db, n };
+}
+
 const vendorCode = (vendorId: string) => vendors.find((v) => v.id === vendorId)?.short ?? vendorId.slice(0, 2).toUpperCase();
 
 export const mockRepo: MarketRepo = {
@@ -98,6 +151,10 @@ export const mockRepo: MarketRepo = {
     if (new Date() >= orderCutoff(cart.deliveryDate)) throw new Error(`Orders for ${formatDay(cart.deliveryDate)} have closed — pick another day`);
     const lines = cart.lines.filter((l) => l.qty > 0);
     if (lines.length === 0) throw new Error("Your order is empty");
+    const failedLong = load().cardCharges.find(
+      (c) => c.propertyId === property.id && c.status === "failed" && Date.now() - Date.parse(c.firstFailedAt ?? c.lastAttemptAt) >= paySettings.pauseOrdersAfterFailedDays * 86_400_000,
+    );
+    if (failedLong) throw new Error("New orders are paused: a card charge has failed for 3 days. Update your card in Pay.");
 
     const plan = planOrder({ property, vendors, products, lines, requestedDate: cart.deliveryDate });
     const shipments = plan.shipments.filter((s) => !s.excluded);
@@ -194,7 +251,7 @@ export const mockRepo: MarketRepo = {
       ` · ${next.boxesPacked} box${next.boxesPacked === 1 ? "" : "es"} packed` +
       (next.vendorNote ? ` · “${next.vendorNote}”` : "");
     const updated = refreshOrder(order, vendorOrders, [{ at: now, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text }]);
-    save({ ...db, vendorOrders, orders: db.orders.map((o) => (o.id === order.id ? updated : o)) });
+    save(chargeDueOrderDays({ ...db, vendorOrders, orders: db.orders.map((o) => (o.id === order.id ? updated : o)) }, new Date()).db);
     return next;
   },
 
@@ -298,11 +355,27 @@ export const mockRepo: MarketRepo = {
     const due = [...new Set(db.vendorOrders.filter((v) => nineThirtyDue(v, now)).map((v) => v.orderId))];
     let n = 0;
     for (const orderId of due) n += await mockRepo.applyNineThirtyRule(orderId, { who: NINE_THIRTY });
+    // Card charges due at 9:30 pm for order-days where a vendor never confirmed; retry failed charges after 24 h.
+    {
+      let db2 = load();
+      const r = chargeDueOrderDays(db2, now);
+      db2 = r.db;
+      n += r.n;
+      const retry = db2.cardCharges.filter((c) => c.status === "failed" && now.getTime() - Date.parse(c.lastAttemptAt) >= paySettings.retryFailedChargeHours * 3600_000);
+      for (const c of retry) {
+        const next = attemptCharge(db2, c, now.toISOString());
+        db2 = { ...db2, cardCharges: db2.cardCharges.map((x) => (x.id === c.id ? next : x)) };
+        n++;
+      }
+      if (r.n || retry.length) save(db2);
+    }
     // 48 h rule: deliveries not checked in are accepted as delivered.
     for (const vo of load().vendorOrders.filter((v) => autoAcceptDue(v, now))) {
       await mockRepo.checkIn(vo.propertyId, vo.id, autoAcceptInput(vo), { who: "MarketBVI · 48 h rule" });
       n++;
     }
+    // Weekly adjustments, once the week is over.
+    if (adjustmentsDue(load().vendorOrders, load().cardCharges, todayISO(now)).length) n += await mockRepo.runAdjustments({ who: "MarketBVI · weekly adjustment" });
     return n;
   },
 
@@ -449,6 +522,114 @@ export const mockRepo: MarketRepo = {
     const db = load();
     const at = new Date().toISOString();
     save({ ...db, orders: db.orders.map((o) => (o.id === orderId ? { ...o, events: [...o.events, { at, ...actorFields(actor), text }] } : o)) });
+  },
+
+  async getCard(propertyId) {
+    return load().cards[propertyId] ?? null;
+  },
+
+  async setCard(propertyId, card, actor) {
+    const db = load();
+    void actor;
+    save({ ...db, cards: { ...db.cards, [propertyId]: card } });
+  },
+
+  async listCardCharges(propertyId) {
+    const all = load().cardCharges;
+    return propertyId ? all.filter((c) => c.propertyId === propertyId) : all;
+  },
+
+  async retryCharge(chargeId, actor) {
+    const db = load();
+    const c = db.cardCharges.find((x) => x.id === chargeId);
+    if (!c) throw new Error("Charge not found");
+    if (c.status !== "failed") throw new Error("Only failed charges can be retried");
+    const at = new Date().toISOString();
+    const next = attemptCharge(db, c, at);
+    save({
+      ...db,
+      cardCharges: db.cardCharges.map((x) => (x.id === chargeId ? next : x)),
+      orders: db.orders.map((o) => (o.id === c.orderId ? { ...o, events: [...o.events, { at, ...actorFields(actor), text: `Retry: ${chargeText(next)}` }] } : o)),
+    });
+    return next;
+  },
+
+  async runAdjustments(actor, force = false) {
+    let db = load();
+    const at = new Date().toISOString();
+    const drafts = adjustmentsDue(db.vendorOrders, db.cardCharges, todayISO(new Date()), force);
+    for (const d of drafts) {
+      const ch = attemptCharge(db, { id: `ADJ-${d.propertyId}-${d.weekOf}-${db.cardCharges.length}`, propertyId: d.propertyId, kind: "adjustment", weekOf: d.weekOf, covers: d.covers, service: d.service, gunCreek: 0, freight: 0, cardFee: d.cardFee, amount: d.amount, status: "pending", attempts: 0, lastAttemptAt: at }, at);
+      const text = `Weekly adjustment (week of ${formatDay(d.weekOf)}): ${d.amount < 0 ? `${usd(-d.amount)} refunded to` : `${usd(d.amount)} charged to`} ${ch.card} — service charge recalculated on what was delivered after credits`;
+      const orderIds = d.covers.map((c) => c.orderId);
+      db = {
+        ...db,
+        cardCharges: [ch, ...db.cardCharges],
+        orders: db.orders.map((o) => (orderIds.includes(o.id) ? { ...o, events: [...o.events, { at, ...actorFields(actor), text }] } : o)),
+      };
+    }
+    if (drafts.length) save(db);
+    return drafts.length;
+  },
+
+  async decideCredit(vendorOrderId, creditId, decision, actor) {
+    const db = load();
+    const vo = db.vendorOrders.find((v) => v.id === vendorOrderId);
+    if (!vo) throw new Error("Order not found");
+    const c = vo.credits.find((x) => x.id === creditId);
+    if (!c) throw new Error("Credit not found");
+    if (c.status === "approved" || c.status === "rejected") throw new Error("Already decided");
+    const at = new Date().toISOString();
+    const next = { ...vo, credits: vo.credits.map((x) => (x.id === creditId ? { ...x, status: decision, decidedAt: at, decidedBy: actor.who } : x)) };
+    const vendorOrders = db.vendorOrders.map((v) => (v.id === vo.id ? next : v));
+    const line = vo.lines.find((l) => l.id === c.lineId);
+    const text = `Order desk decided the credit for ${line?.name} (${usd(c.amount)}): ${decision === "approved" ? "credit approved" : "no credit — the vendor is paid in full"}`;
+    save({ ...db, vendorOrders, orders: db.orders.map((o) => (o.id === vo.orderId ? refreshOrder(o, vendorOrders, [{ at, ...actorFields(actor), text }]) : o)) });
+  },
+
+  async listPaymentRuns(propertyId) {
+    const all = load().payRuns;
+    return propertyId ? all.filter((r) => r.propertyId === propertyId) : all;
+  },
+
+  async listPaymentRunsForVendor(vendorId) {
+    return load()
+      .payRuns.filter((r) => r.lines.some((l) => l.vendorId === vendorId))
+      .map((r) => ({ ...r, lines: r.lines.filter((l) => l.vendorId === vendorId), total: r.lines.find((l) => l.vendorId === vendorId)!.total }));
+  },
+
+  async approvePaymentRun(propertyId, month, actor) {
+    const db = load();
+    const property = properties.find((p) => p.id === propertyId);
+    if (!property) throw new Error("Property not found");
+    const at = new Date().toISOString();
+    const run = buildPaymentRun(property, month, vendors, db.vendorOrders, db.payRuns.filter((r) => r.propertyId === propertyId), actor.who, at);
+    const orderIds = new Set(run.lines.flatMap((l) => l.invoices.map((i) => db.vendorOrders.find((v) => v.id === i.vendorOrderId)?.orderId)));
+    save({
+      ...db,
+      payRuns: [run, ...db.payRuns],
+      orders: db.orders.map((o) => (orderIds.has(o.id) ? { ...o, events: [...o.events, { at, ...actorFields(actor), text: `${monthLabel(month)} statement approved — ${usd(run.total)} to ${run.lines.length} vendor${run.lines.length === 1 ? "" : "s"} on ${formatDay(run.payDate)}` }] } : o)),
+    });
+    return run;
+  },
+
+  async markRunSent(propertyId, runId, actor) {
+    const db = load();
+    const run = db.payRuns.find((r) => r.id === runId && r.propertyId === propertyId);
+    if (!run) throw new Error("Payment run not found");
+    if (run.sentAt) throw new Error("Already sent");
+    save({ ...db, payRuns: db.payRuns.map((r) => (r.id === runId ? { ...r, sentAt: new Date().toISOString(), sentBy: actor.who } : r)) });
+  },
+
+  async markReceived(vendorId, runId, actor) {
+    const db = load();
+    const run = db.payRuns.find((r) => r.id === runId);
+    const line = run?.lines.find((l) => l.vendorId === vendorId);
+    if (!run || !line) throw new Error("Payment not found");
+    if (!run.sentAt) throw new Error("The buyer hasn't sent this payment yet");
+    if (line.receivedAt) throw new Error("Already marked received");
+    const at = new Date().toISOString();
+    save({ ...db, payRuns: db.payRuns.map((r) => (r.id === runId ? { ...r, lines: r.lines.map((l) => (l.vendorId === vendorId ? { ...l, receivedAt: at, receivedBy: actor.who } : l)) } : r)) });
   },
 
   async listAllOrders() {

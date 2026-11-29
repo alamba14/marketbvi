@@ -20,6 +20,11 @@ export interface Property {
   deliveryPoint: DeliveryPoint;
   /** Days the property's own (or contracted) barge runs from Trellis Bay. Empty = no barge. */
   bargeDays: Weekday[];
+  /** Month-end pay run: the day of the following month the property's bank pays vendors. */
+  payDayOfMonth: number;
+  approver: string;
+  backupApprover: string;
+  bank: string;
 }
 
 export interface Vendor {
@@ -31,6 +36,9 @@ export interface Vendor {
   /** Minimum goods value per vendor order, USD. 0 = none. */
   minimumOrder: number;
   phone: string;
+  /** Shown masked only. Demo values — real details are entered at the setup visit and stored encrypted. */
+  bankName: string;
+  accountMasked: string;
 }
 
 export interface Product {
@@ -198,11 +206,73 @@ export interface CreditRequest {
   amount: number;
   note?: string;
   photo?: string;
-  status: "requested" | "approved" | "disputed";
+  /** rejected = the order desk decided a disputed credit in the vendor's favour. */
+  status: "requested" | "approved" | "disputed" | "rejected";
   requestedAt: string;
   decidedAt?: string;
   decidedBy?: string;
   disputeReason?: string;
+}
+
+/** Card on file — a token from the card processor's hosted page. No card number ever reaches us. */
+export interface CardOnFile {
+  brand: string;
+  last4: string;
+  token: string;
+}
+
+/** One charge (or refund) on the buyer's card for MarketBVI's own charges (flow 5). */
+export interface CardCharge {
+  id: string;
+  propertyId: string;
+  kind: "order" | "adjustment";
+  /** For kind "order": the order and delivery day it covers. */
+  orderId?: string;
+  deliveryDate?: string;
+  /** For kind "adjustment": ISO week start (Monday) and the order-days it covers. */
+  weekOf?: string;
+  covers?: { orderId: string; deliveryDate: string; serviceDelta: number }[];
+  service: number;
+  gunCreek: number;
+  freight: number;
+  cardFee: number;
+  /** Negative = refund. */
+  amount: number;
+  status: "pending" | "charged" | "failed" | "refunded";
+  attempts: number;
+  lastAttemptAt: string;
+  card?: string; // "Visa •••• 4242"
+  processorRef?: string;
+  failReason?: string;
+  /** When it first failed (new orders pause after paySettings.pauseOrdersAfterFailedDays). */
+  firstFailedAt?: string;
+}
+
+/** What the buyer pays one vendor in a month-end run (snapshot at approval). */
+export interface PaymentLine {
+  vendorId: string;
+  invoices: { vendorOrderId: string; amount: number }[];
+  credits: { creditId: string; amount: number }[];
+  /** Credits still requested or disputed: held, not paid, until decided. */
+  held: { creditId: string; amount: number }[];
+  /** Held amounts from earlier runs released (credit rejected) — paid now. */
+  released: { creditId: string; amount: number }[];
+  total: number;
+  receivedAt?: string;
+  receivedBy?: string;
+}
+
+export interface PaymentRun {
+  id: string; // PR-saba-rock-2026-12
+  propertyId: string;
+  month: string; // "2026-12"
+  payDate: string;
+  approvedAt: string;
+  approvedBy: string;
+  sentAt?: string;
+  sentBy?: string;
+  lines: PaymentLine[];
+  total: number;
 }
 
 /** Order desk task raised automatically (flow 4). */

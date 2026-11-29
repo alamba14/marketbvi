@@ -1,6 +1,6 @@
 # Progress
 
-**Current flow: 5 — Settle (card charge at confirmation, month statement, bank file)**
+**All 5 flows work end to end on dummy data. Next: the real stuff — login, permissions, payments, security, going live (see "Before go-live").**
 
 ## Done
 - [x] Scope locked (`docs/SCOPE.md`), rules (`CLAUDE.md`), stack: Next.js 15 + Tailwind 4 + Supabase + Vercel
@@ -31,11 +31,25 @@
   - Kitchen check-in: count boxes from 0, cooler °F for cold lines, each line OK / Problem (short, damaged, wrong item, expired, too warm, invoiced not received) with qty, note, photo (required except short), All good, sign. Problems become credit requests (qty × price sent)
   - Vendor answers credits: Approve / Dispute with reason; buyer sees the status. 48 h after arrival the delivery is accepted automatically (scheduled job stand-in)
 
-## Next (flow 5)
-- Card charge at confirmation (service charge + Gun Creek + Speedy's freight + card fee) — receipts in Pay; failed charge handling
-- Weekly adjustment: one refund / top-up per buyer per week (catch weights, shorts after confirmation, approved credits)
-- Month statement per vendor (invoices − approved credits), preview 2 days before, approver + backup, one-tap approve, disputed lines held, bank bulk file + PDF summary; vendor remittance advice and Received
-- Buyer Pay tab; vendor Payments tab; order desk Pay day
+- [x] **Flow 5 — Settle**, on dummy data (`src/domain/settle.ts`, migration 0005):
+  - Card charge per order-day for MarketBVI only (service + Gun Creek + Speedy's freight + 3.5% card fee) as soon as every vendor has confirmed, or at 9:30 pm for those that did; receipt on the order and in Pay. Mock card processor (token only, no card numbers)
+  - Failed charge: order still goes out, retried every 24 h, Retry now (buyer and order desk), new orders pause after 3 days
+  - Weekly adjustment: one refund / top-up per buyer per week after the week ends (or "Run adjustments now"): service charge recalculated on delivered value after approved credits; logistics never adjusted. Brief's $60 → $9.32 example passes (rounding fixed for refunds)
+  - Month statement per vendor: checked-in invoices − approved credits; requested / disputed credits held (never block the rest); held credits rejected later are released onto the next month
+  - Buyer Pay: statement by vendor, pay date (5th of next month per property), preview, approver + backup, Approve once → bank file (generic CSV, masked accounts) → "I've sent it to the bank"; MarketBVI card charges and refunds; demo working / declining card
+  - Vendor Payments: "No commission", open statement per buyer, remittance advice when sent, Received
+  - Order desk Pay day: approvals per property and month (Remind approver, late +N days), failed card charges (Retry), credits to decide (disputed or unanswered 48 h: Approve credit / No credit), weekly adjustments
+
+## Before go-live (the real stuff)
+1. **Supabase**: connect `src/data/supabase` behind `getRepo()`; apply migrations 0001–0005; seed real catalog (1,749 products) via the import screen (E2-2)
+2. **Login and roles**: Supabase Auth (email/mobile + password, 2-step codes for accounts, purchasing, vendor admin, order desk, driver, admin); memberships; replace the demo sign-in
+3. **Permissions**: finish RLS policies for every table; API role checks on every write (approving a pay run needs accounts/purchasing + fresh 2-step code)
+4. **Scheduled jobs** server-side (replace `DueJobs`): 9:30 rule, card charges at 9:30 pm, retries, 48 h auto-accept, weekly adjustments, reminders
+5. **Payments**: pick the card processor (BVI merchant), hosted card page + tokens, charge / refund API; bank file formats from CIBC FirstCaribbean, FirstBank, Republic Bank; encrypted vendor bank details
+6. **Offline + PWA** for drop / driver / check-in; photo upload to Supabase Storage (~300 KB)
+7. **Notifications**: push, email, SMS (ETAs to boat captains, failed charges, statement previews)
+8. **Security**: audit log viewer, error monitoring, backups, staging + production on Vercel, BVI Data Protection Act privacy policy
+9. Not yet built from the brief: admin screens (E11), catalog import (E2-2), re-routing buttons, invoice PDF, vendor's own invoice number, catch-weight actual weights, late-payment ladder actions beyond the flag
 
 ## Not built yet (from the brief, flow 4 area)
 - Offline queue for drop / driver / check-in screens (rule 11) — comes with the PWA step before go-live

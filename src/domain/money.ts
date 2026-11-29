@@ -1,9 +1,11 @@
 import { feeSettings, type FeeSettings } from "./settings";
 import type { Charges } from "./types";
 
-/** Round to the cent (half away from zero). */
+/** Round to the cent, half away from zero — refunds round the same way as charges. */
 export function cents(n: number): number {
-  return Math.round((n + Number.EPSILON) * 100) / 100;
+  const sign = n < 0 ? -1 : 1;
+  const v = Math.round((Math.abs(n) + Number.EPSILON) * 100) / 100;
+  return v === 0 ? 0 : sign * v;
 }
 
 export function serviceRateFor(goods: number, s: FeeSettings = feeSettings): number {
@@ -58,4 +60,27 @@ export function computeCharges(input: ChargeInput, s: FeeSettings = feeSettings)
 
 export function usd(n: number): string {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
+
+export interface Adjustment {
+  /** Service charge the delivered value should have paid. */
+  serviceDue: number;
+  /** Service charge already charged (order charge + earlier adjustments). */
+  serviceCharged: number;
+  serviceDelta: number;
+  cardFee: number;
+  /** Negative = refund to the card, positive = top-up. */
+  total: number;
+}
+
+/**
+ * Weekly adjustment for one order-day (brief §3.4 / E9-4): recalculate the service charge on the
+ * delivered value after approved credits, minus what was already charged, plus its card fee.
+ * Logistics is never adjusted for shorts or credits.
+ */
+export function serviceAdjustment(deliveredGoods: number, serviceCharged: number, s: FeeSettings = feeSettings): Adjustment {
+  const serviceDue = serviceCharge(deliveredGoods, s);
+  const serviceDelta = cents(serviceDue - serviceCharged);
+  const cardFee = cents(serviceDelta * s.cardFeeRate);
+  return { serviceDue, serviceCharged, serviceDelta, cardFee, total: cents(serviceDelta + cardFee) };
 }

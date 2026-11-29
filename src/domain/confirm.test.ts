@@ -103,7 +103,8 @@ describe("repo: confirming updates the order", () => {
     expect(r.status).toBe("confirmed");
     const got = await mockRepo.getOrder("leverick-bay", vo.orderId);
     expect(got!.order.status).toBe("confirmed");
-    expect(got!.order.events.at(-1)!.text).toMatch(/Gourmet Foods confirmed/);
+    expect(got!.order.events.some((e) => /Gourmet Foods confirmed/.test(e.text))).toBe(true);
+    expect(got!.order.events.at(-1)!.text).toMatch(/charged to Visa •••• 4242/); // every vendor confirmed → card charged
   });
 
   it("a vendor can't confirm another vendor's order", async () => {
@@ -113,7 +114,7 @@ describe("repo: confirming updates the order", () => {
   it("order desk confirming on behalf is logged as such", async () => {
     await mockRepo.confirmVendorOrder("gourmet-foods", vo.id, draftConfirmation(vo), { who: "MarketBVI · Order desk", onBehalfOf: "Gourmet Foods" });
     const got = await mockRepo.getOrder("leverick-bay", vo.orderId);
-    expect(got!.order.events.at(-1)).toMatchObject({ who: "MarketBVI · Order desk", onBehalfOf: "Gourmet Foods" });
+    expect(got!.order.events.find((e) => /confirmed/.test(e.text))).toMatchObject({ who: "MarketBVI · Order desk", onBehalfOf: "Gourmet Foods" });
   });
 });
 

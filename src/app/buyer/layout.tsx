@@ -28,6 +28,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
           { href: "/buyer/shop", label: "Shop", icon: "🛒" },
           { href: "/buyer/cart", label: "Your order", icon: "🧾", badge: cartCount },
           { href: "/buyer/orders", label: "Orders", icon: "⛴" },
+          { href: "/buyer/pay", label: "Pay", icon: "💵" },
         ]}
       />
     </>

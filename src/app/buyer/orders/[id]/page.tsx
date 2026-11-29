@@ -25,6 +25,7 @@ function OrderDetail() {
   const { data: products = [] } = useRepo((r) => r.listProducts(propertyId), [propertyId]);
   const { data: property } = useRepo((r) => r.getProperty(propertyId), [propertyId]);
   const now = useNow();
+  const { data: charges = [] } = useRepo((r) => r.listCardCharges(propertyId), [propertyId]);
 
   if (loading || !property) return null;
   if (!data)
@@ -86,17 +87,26 @@ function OrderDetail() {
       <OrderVendorCards vendorOrders={vendorOrders} vendors={vendors} products={products} property={property} actor={{ who: session.userName }} now={now} checkInHref={(vo) => `/buyer/orders/${order.id}/check-in/${vo.id}`} />
 
       <Card className="mt-3">
-        <h2 className="mb-1 font-bold">MarketBVI charges {order.status === "ordered" ? "(estimate)" : "(from packed boxes and your answers)"}</h2>
-        {order.estimatedCharges.map((d) => (
-          <div key={d.deliveryDate} className="mb-2">
-            {order.estimatedCharges.length > 1 && <p className="text-sm font-semibold text-ink/60">{formatDay(d.deliveryDate)}</p>}
-            <Row label={`Service charge ${Math.round(d.charges.serviceRate * 100)}%`} value={usd(d.charges.serviceCharge)} />
-            {d.charges.gunCreek > 0 && <Row label="Gun Creek hand-over" value={usd(d.charges.gunCreek)} />}
-            {d.charges.freight > 0 && <Row label="Speedy's freight" value={usd(d.charges.freight)} />}
-            <Row label="Card fee" value={usd(d.charges.cardFee)} />
-            <Row strong label="To your card when vendors confirm" value={usd(d.charges.total)} />
-          </div>
-        ))}
+        <h2 className="mb-1 font-bold">MarketBVI charges</h2>
+        {order.estimatedCharges.map((d) => {
+          const ch = charges.find((c) => c.kind === "order" && c.orderId === order.id && c.deliveryDate === d.deliveryDate);
+          const rows = ch
+            ? { service: ch.service, gunCreek: ch.gunCreek, freight: ch.freight, cardFee: ch.cardFee, total: ch.amount, rate: d.charges.serviceRate }
+            : { service: d.charges.serviceCharge, gunCreek: d.charges.gunCreek, freight: d.charges.freight, cardFee: d.charges.cardFee, total: d.charges.total, rate: d.charges.serviceRate };
+          return (
+            <div key={d.deliveryDate} className="mb-2">
+              {order.estimatedCharges.length > 1 && <p className="text-sm font-semibold text-ink/60">{formatDay(d.deliveryDate)}</p>}
+              <Row label={`Service charge ${Math.round(rows.rate * 100)}%`} value={usd(rows.service)} />
+              {rows.gunCreek > 0 && <Row label="Gun Creek hand-over" value={usd(rows.gunCreek)} />}
+              {rows.freight > 0 && <Row label="Speedy's freight" value={usd(rows.freight)} />}
+              <Row label="Card fee 3.5%" value={usd(rows.cardFee)} />
+              {!ch && <Row strong label="To your card when vendors confirm (estimate)" value={usd(rows.total)} />}
+              {ch && ch.status !== "failed" && <Row strong label={`Charged to ${ch.card}`} value={usd(rows.total)} />}
+              {ch?.status === "failed" && <Row strong label={<span className="text-coral">Card charge failed — see Pay</span>} value={usd(rows.total)} />}
+            </div>
+          );
+        })}
+        <p className="text-xs text-ink/55">Shorts and approved credits adjust the service charge in one refund or top-up per week. Goods are paid to vendors by your bank at month end.</p>
       </Card>
 
       <OrderMessages events={order.events} />

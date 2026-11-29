@@ -3,20 +3,20 @@
 import type { Product, Property, Vendor } from "@/domain/types";
 
 export const properties: Property[] = [
-  { id: "saba-rock", name: "Saba Rock", kind: "hotel", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [2, 4, 6] },
-  { id: "oil-nut-bay", name: "Oil Nut Bay", kind: "hotel", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [1, 3, 5] },
-  { id: "leverick-bay", name: "Leverick Bay", kind: "hotel", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [] },
-  { id: "little-dix", name: "Rosewood Little Dix Bay", kind: "hotel", area: "valley", deliveryPoint: "spanish_town_collect", bargeDays: [3, 6] },
-  { id: "cocomaya", name: "CocoMaya", kind: "restaurant", area: "valley", deliveryPoint: "spanish_town_collect", bargeDays: [] },
+  { id: "saba-rock", name: "Saba Rock", kind: "hotel", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [2, 4, 6], payDayOfMonth: 5, approver: "Kim, accounts", backupApprover: "Purchasing, Dee", bank: "CIBC FirstCaribbean" },
+  { id: "oil-nut-bay", name: "Oil Nut Bay", kind: "hotel", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [1, 3, 5], payDayOfMonth: 5, approver: "Accounts, Rafael", backupApprover: "GM, Clare", bank: "FirstBank" },
+  { id: "leverick-bay", name: "Leverick Bay", kind: "hotel", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [], payDayOfMonth: 5, approver: "Accounts, Sonia", backupApprover: "Chef Dwayne", bank: "Republic Bank" },
+  { id: "little-dix", name: "Rosewood Little Dix Bay", kind: "hotel", area: "valley", deliveryPoint: "spanish_town_collect", bargeDays: [3, 6], payDayOfMonth: 5, approver: "Purchasing, Kim", backupApprover: "Finance, Paul", bank: "CIBC FirstCaribbean" },
+  { id: "cocomaya", name: "CocoMaya", kind: "restaurant", area: "valley", deliveryPoint: "spanish_town_collect", bargeDays: [], payDayOfMonth: 5, approver: "Owner, Maya", backupApprover: "Chef Luis", bank: "FirstBank" },
 ];
 
 export const vendors: Vendor[] = [
-  { id: "riteway", name: "RiteWay", short: "RW", dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "+1 284 340 9000" },
-  { id: "gourmet-foods", name: "Gourmet Foods", short: "GF", dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 100, phone: "+1 284 494 9567" },
-  { id: "caribbean-cellars", name: "Caribbean Cellars", short: "CC", dropPoints: ["trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 150, phone: "+1 284 393 4470" },
-  { id: "tico", name: "TICO", short: "TI", dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5], minimumOrder: 150, phone: "+1 284 494 2211" },
-  { id: "french-deli", name: "The French Deli", short: "FD", dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "+1 284 346 2195" },
-  { id: "steakation", name: "Steakation", short: "ST", dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [2, 4, 6], minimumOrder: 100, phone: "+1 284 394 1130" },
+  { id: "riteway", name: "RiteWay", short: "RW", dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "+1 284 340 9000", bankName: "Republic Bank", accountMasked: "•••• 1123" },
+  { id: "gourmet-foods", name: "Gourmet Foods", short: "GF", dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 100, phone: "+1 284 494 9567", bankName: "CIBC FirstCaribbean", accountMasked: "•••• 8841" },
+  { id: "caribbean-cellars", name: "Caribbean Cellars", short: "CC", dropPoints: ["trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 150, phone: "+1 284 393 4470", bankName: "FirstBank", accountMasked: "•••• 3307" },
+  { id: "tico", name: "TICO", short: "TI", dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5], minimumOrder: 150, phone: "+1 284 494 2211", bankName: "CIBC FirstCaribbean", accountMasked: "•••• 5520" },
+  { id: "french-deli", name: "The French Deli", short: "FD", dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "+1 284 346 2195", bankName: "FirstBank", accountMasked: "•••• 7719" },
+  { id: "steakation", name: "Steakation", short: "ST", dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [2, 4, 6], minimumOrder: 100, phone: "+1 284 394 1130", bankName: "Republic Bank", accountMasked: "•••• 2290" },
 ];
 
 const p = (

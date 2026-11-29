@@ -3,7 +3,7 @@
 // swap the implementation in getRepo() — the UI doesn't change.
 import type { ConfirmInput } from "@/domain/confirm";
 import type { CheckInInput } from "@/domain/delivery";
-import type { Cart, Order, Problem, Product, Property, Stage, Vendor, VendorOrder } from "@/domain/types";
+import type { CardCharge, CardOnFile, Cart, Order, PaymentRun, Problem, Product, Property, Stage, Vendor, VendorOrder } from "@/domain/types";
 import { mockRepo } from "./mock/mockRepo";
 
 export interface PlaceOrderResult {
@@ -71,6 +71,25 @@ export interface MarketRepo {
   sortProblem(problemId: string, resolution: string, actor: Actor): Promise<void>;
   /** Post a note to an order's messages (reminders, recount requests). */
   logOrderEvent(orderId: string, text: string, actor: Actor): Promise<void>;
+
+  // ── Flow 5: money ──
+  /** Card on file (a processor token). Demo: set directly; real: the processor's hosted page. */
+  getCard(propertyId: string): Promise<CardOnFile | null>;
+  setCard(propertyId: string, card: CardOnFile | null, actor: Actor): Promise<void>;
+  /** A buyer's card charges and refunds; omit propertyId for the order desk (all). */
+  listCardCharges(propertyId?: string): Promise<CardCharge[]>;
+  retryCharge(chargeId: string, actor: Actor): Promise<CardCharge>;
+  /** Weekly adjustments: refunds / top-ups for settled order-days. force = don't wait for the week to end. */
+  runAdjustments(actor: Actor, force?: boolean): Promise<number>;
+  /** Order desk decides a credit the vendor disputed or didn't answer in 48 h. */
+  decideCredit(vendorOrderId: string, creditId: string, decision: "approved" | "rejected", actor: Actor): Promise<void>;
+  /** Month-end pay runs for a property (buyer), or every run (order desk). */
+  listPaymentRuns(propertyId?: string): Promise<PaymentRun[]>;
+  /** Runs that pay this vendor, with only the vendor's own line. */
+  listPaymentRunsForVendor(vendorId: string): Promise<PaymentRun[]>;
+  approvePaymentRun(propertyId: string, month: string, actor: Actor): Promise<PaymentRun>;
+  markRunSent(propertyId: string, runId: string, actor: Actor): Promise<void>;
+  markReceived(vendorId: string, runId: string, actor: Actor): Promise<void>;
 
   /** Order desk only: every order (team screens). */
   listAllOrders(): Promise<Order[]>;

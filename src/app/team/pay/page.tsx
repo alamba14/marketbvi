@@ -1,0 +1,192 @@
+"use client";
+// Order desk Pay day: month-end approvals per property, failed card charges,
+// credits to decide (disputed or unanswered 48 h), weekly adjustments.
+import { useState } from "react";
+import { AccountMenu } from "@/components/AccountMenu";
+import { Card, Pill, Screen, Title } from "@/components/ui";
+import { getRepo } from "@/data/repo";
+import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
+import { reasonLabel } from "@/domain/delivery";
+import { usd } from "@/domain/money";
+import { daysLate, monthLabel, monthOf, payDateFor, runStatus, runStatusLabel, statementsFor } from "@/domain/settle";
+import { paySettings } from "@/domain/settings";
+import { useNow } from "@/state/useNow";
+import { useSession } from "@/state/stores";
+import { useRepo } from "@/state/useRepo";
+
+export default function TeamPay() {
+  const session = useSession((s) => s.session)!;
+  const actor = { who: `MarketBVI · ${session.userName}` };
+  const now = useNow();
+  const today = todayISO(now);
+  const { data: all = [] } = useRepo((r) => r.listAllVendorOrders(), []);
+  const { data: orders = [] } = useRepo((r) => r.listAllOrders(), []);
+  const { data: runs = [] } = useRepo((r) => r.listPaymentRuns(), []);
+  const { data: charges = [] } = useRepo((r) => r.listCardCharges(), []);
+  const { data: props = [] } = useRepo((r) => r.listProperties(), []);
+  const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const propName = (id: string) => props.find((p) => p.id === id)?.name ?? id;
+  const vendorName = (id: string) => vendors.find((v) => v.id === id)?.name ?? id;
+  const months = [...new Set(all.filter((v) => v.status !== "sent" && v.status !== "removed").map((v) => `${v.propertyId}|${monthOf(v.shipment.deliveryDate)}`))];
+  const runRows = months
+    .map((k) => {
+      const [pid, month] = k.split("|");
+      const property = props.find((p) => p.id === pid);
+      if (!property) return null;
+      const run = runs.find((r) => r.propertyId === pid && r.month === month);
+      const sts = statementsFor(property, month, vendors, all, runs.filter((r) => r.propertyId === pid && r.month !== month));
+      return { property, month, run, status: runStatus(property, month, run, today), total: run ? run.total : sts.reduce((n, s) => n + s.toPay, 0) };
+    })
+    .filter((x) => x !== null)
+    .sort((a, b) => a.month.localeCompare(b.month));
+  const failed = charges.filter((c) => c.status === "failed");
+  const decide = all.flatMap((vo) =>
+    vo.credits
+      .filter((c) => c.status === "disputed" || (c.status === "requested" && now.getTime() - Date.parse(c.requestedAt) >= paySettings.vendorCreditAnswerHours * 3600_000))
+      .map((c) => ({ vo, c })),
+  );
+  const adjustments = charges.filter((c) => c.kind === "adjustment");
+
+  async function act(f: () => Promise<unknown>, ok?: string) {
+    setMsg(null);
+    try {
+      const r = await f();
+      if (ok) setMsg(typeof r === "number" ? `${ok}: ${r}` : ok);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Something went wrong");
+    }
+  }
+
+  return (
+    <Screen>
+      <Title kicker="MarketBVI order desk" right={<AccountMenu />}>
+        Pay day
+      </Title>
+      {msg && <p className="mb-3 rounded-xl bg-white px-3 py-2 text-sm font-semibold">{msg}</p>}
+
+      <h2 className="text-xl font-bold">Month-end approvals</h2>
+      <p className="mb-2 text-sm text-ink/60">Preview 2 days before pay day · call approvers not done by noon · vendors see &ldquo;late&rdquo; from +3 days.</p>
+      {runRows.length === 0 && <p className="text-ink/55">No statements yet.</p>}
+      <ul className="space-y-2">
+        {runRows.map(({ property, month, run, status, total }) => {
+          const late = daysLate(payDateFor(property, month), today);
+          const lastOrder = orders.filter((o) => o.propertyId === property.id).sort((a, b) => b.placedAt.localeCompare(a.placedAt))[0];
+          return (
+            <li key={`${property.id}${month}`}>
+              <Card className={status === "late" ? "border-coral/50" : ""}>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold">{property.name}</p>
+                    <p className="text-sm text-ink/60">
+                      {monthLabel(month)} · pay date {formatDay(payDateFor(property, month))} · {property.approver} (backup {property.backupApprover})
+                    </p>
+                  </div>
+                  <span className="text-right">
+                    <span className="block font-semibold tabular-nums">{usd(total)}</span>
+                    <Pill tone={status === "late" ? "coral" : status === "paid" ? "palm" : status === "open" ? "grey" : "mango"}>
+                      {runStatusLabel[status]}
+                      {status === "late" && ` +${late} d`}
+                    </Pill>
+                  </span>
+                </div>
+                {run && (
+                  <p className="mt-1 text-sm text-ink/65">
+                    {run.lines.filter((l) => l.receivedAt).length} of {run.lines.length} vendors marked received
+                  </p>
+                )}
+                {(!run || !run.sentAt) && lastOrder && (
+                  <button onClick={() => act(() => getRepo().logOrderEvent(lastOrder.id, `Reminder to ${property.approver} and ${property.backupApprover}: approve ${monthLabel(month)} for vendors`, actor), "Reminder sent")} className="mt-2 min-h-10 rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm">
+                    Remind approver
+                  </button>
+                )}
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+
+      <h2 className="mt-8 text-xl font-bold">Failed card charges</h2>
+      {failed.length === 0 ? (
+        <p className="mt-1 text-ink/55">None.</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {failed.map((c) => (
+            <li key={c.id}>
+              <Card className="border-coral/50">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold">
+                      {propName(c.propertyId)} · {c.orderId ?? `week of ${c.weekOf}`}
+                    </p>
+                    <p className="text-sm text-ink/60">
+                      {c.failReason} · {c.card} · {c.attempts} attempt{c.attempts === 1 ? "" : "s"} · first {c.firstFailedAt && formatTimestamp(c.firstFailedAt)}
+                    </p>
+                  </div>
+                  <span className="font-semibold tabular-nums">{usd(c.amount)}</span>
+                </div>
+                <p className="mt-1 text-sm text-ink/65">Order still goes out. Approver and backup are told. New orders pause after {paySettings.pauseOrdersAfterFailedDays} days.</p>
+                <button onClick={() => act(() => getRepo().retryCharge(c.id, actor), "Retried")} className="mt-2 min-h-10 rounded-xl bg-coral px-3 text-sm font-semibold text-white">
+                  Retry now
+                </button>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2 className="mt-8 text-xl font-bold">Credits to decide</h2>
+      <p className="text-sm text-ink/60">Disputed by the vendor, or unanswered after {paySettings.vendorCreditAnswerHours} h. Decide from the photos. Never blocks the rest of the payment.</p>
+      {decide.length === 0 ? (
+        <p className="mt-1 text-ink/55">None.</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {decide.map(({ vo, c }) => (
+            <li key={c.id}>
+              <Card>
+                <p className="font-semibold">
+                  {propName(vo.propertyId)} ← {vendorName(vo.vendorId)}: {reasonLabel[c.reason]} {c.qty} × {vo.lines.find((l) => l.id === c.lineId)?.name}
+                </p>
+                <p className="text-sm text-ink/60">
+                  {usd(c.amount)} · {c.status === "disputed" ? `Disputed: ${c.disputeReason}` : "Vendor hasn't answered"}
+                  {c.note && ` · kitchen: “${c.note}”`}
+                </p>
+                {c.photo && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={c.photo} alt="Check-in photo" className="mt-2 h-28 rounded-lg object-cover" />
+                )}
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button onClick={() => act(() => getRepo().decideCredit(vo.id, c.id, "approved", actor), "Credit approved")} className="min-h-11 rounded-xl bg-palm text-sm font-semibold text-white">
+                    Approve credit
+                  </button>
+                  <button onClick={() => act(() => getRepo().decideCredit(vo.id, c.id, "rejected", actor), "No credit — vendor paid in full")} className="min-h-11 rounded-xl border border-palm/25 text-sm font-semibold text-palm">
+                    No credit
+                  </button>
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2 className="mt-8 text-xl font-bold">Weekly adjustments</h2>
+      <p className="text-sm text-ink/60">One card refund or top-up per buyer per week: service charge recalculated on what was delivered after credits. Runs every Monday.</p>
+      <button onClick={() => act(() => getRepo().runAdjustments(actor, true), "Adjustments made")} className="mt-2 min-h-11 rounded-xl border border-palm/25 px-4 text-sm font-semibold text-palm">
+        Run adjustments now
+      </button>
+      <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-white">
+        {adjustments.length === 0 && <li className="px-4 py-3 text-ink/55">None yet.</li>}
+        {adjustments.map((c) => (
+          <li key={c.id} className="flex justify-between gap-2 px-4 py-3 text-[15px]">
+            <span>
+              {propName(c.propertyId)} · week of {c.weekOf && formatDay(c.weekOf)}
+              <span className="block text-sm text-ink/60">{c.covers?.map((x) => x.orderId).join(", ")}</span>
+            </span>
+            <span className="tabular-nums">{c.amount < 0 ? `− ${usd(-c.amount)}` : usd(c.amount)}</span>
+          </li>
+        ))}
+      </ul>
+    </Screen>
+  );
+}
