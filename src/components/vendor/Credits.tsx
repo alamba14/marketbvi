@@ -1,0 +1,81 @@
+"use client";
+// Vendor answers credit requests from check-in (Approve / Dispute), within 48 h.
+import { useState } from "react";
+import { getRepo, type Actor } from "@/data/repo";
+import { formatTimestamp } from "@/domain/dates";
+import { reasonLabel } from "@/domain/delivery";
+import { usd } from "@/domain/money";
+import type { VendorOrder } from "@/domain/types";
+import { Card, Pill } from "../ui";
+
+export function Credits({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
+  const [disputing, setDisputing] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  if (!vo.credits.length) return null;
+
+  async function answer(id: string, decision: "approved" | "disputed") {
+    setError(null);
+    try {
+      await getRepo().answerCredit(vo.vendorId, vo.id, id, decision, actor, decision === "disputed" ? reason : undefined);
+      setDisputing(null);
+      setReason("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+    }
+  }
+
+  return (
+    <Card className="mt-3">
+      <h2 className="text-lg font-bold">Credits requested</h2>
+      <p className="text-sm text-ink/60">Answer within 48 h. After that the order desk decides from the photos.</p>
+      <ul className="mt-2 divide-y divide-line">
+        {vo.credits.map((c) => {
+          const line = vo.lines.find((l) => l.id === c.lineId);
+          return (
+            <li key={c.id} className="py-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-semibold">
+                    {reasonLabel[c.reason]}: {c.qty} × {line?.name}
+                  </p>
+                  <p className="text-sm text-ink/60">
+                    {usd(c.amount)} · {formatTimestamp(c.requestedAt)}
+                  </p>
+                  {c.note && <p className="text-sm">&ldquo;{c.note}&rdquo;</p>}
+                </div>
+                <Pill tone={c.status === "requested" ? "mango" : c.status === "approved" ? "palm" : "coral"}>
+                  {c.status === "requested" ? "To answer" : c.status === "approved" ? "Approved" : "Disputed"}
+                </Pill>
+              </div>
+              {c.photo && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={c.photo} alt="Photo from check-in" className="mt-2 h-28 rounded-lg object-cover" />
+              )}
+              {c.status === "requested" && disputing !== c.id && (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button onClick={() => answer(c.id, "approved")} className="min-h-11 rounded-xl bg-palm text-sm font-semibold text-white">
+                    Approve credit
+                  </button>
+                  <button onClick={() => setDisputing(c.id)} className="min-h-11 rounded-xl border border-palm/25 text-sm font-semibold text-palm">
+                    Dispute
+                  </button>
+                </div>
+              )}
+              {disputing === c.id && (
+                <div className="mt-2 flex gap-2">
+                  <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why?" className="h-11 flex-1 rounded-xl border border-line px-3" />
+                  <button onClick={() => answer(c.id, "disputed")} className="min-h-11 rounded-xl bg-coral px-3 text-sm font-semibold text-white">
+                    Send
+                  </button>
+                </div>
+              )}
+              {c.status === "disputed" && <p className="mt-1 text-sm text-coral">Disputed: {c.disputeReason}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      {error && <p className="mt-2 text-sm font-semibold text-coral">{error}</p>}
+    </Card>
+  );
+}

@@ -83,7 +83,7 @@ function OrderDetail() {
         </ol>
       </Card>
 
-      <OrderVendorCards vendorOrders={vendorOrders} vendors={vendors} products={products} property={property} actor={{ who: session.userName }} now={now} />
+      <OrderVendorCards vendorOrders={vendorOrders} vendors={vendors} products={products} property={property} actor={{ who: session.userName }} now={now} checkInHref={(vo) => `/buyer/orders/${order.id}/check-in/${vo.id}`} />
 
       <Card className="mt-3">
         <h2 className="mb-1 font-bold">MarketBVI charges {order.status === "ordered" ? "(estimate)" : "(from packed boxes and your answers)"}</h2>

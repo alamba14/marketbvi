@@ -9,6 +9,9 @@ import { formatDay, friendlyTime } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import { routeLabel } from "@/domain/planner";
 import type { OrderLine, Product, Property, Vendor, VendorOrder } from "@/domain/types";
+import { creditTotal, readyToCheckIn, reasonLabel } from "@/domain/delivery";
+import Link from "next/link";
+import { BoxChain } from "./BoxChain";
 import { vendorStatusLabel } from "./status";
 import { Card, Pill, Row, Stepper, cx } from "./ui";
 
@@ -19,9 +22,11 @@ interface Props {
   property: Property;
   actor: Actor;
   now: Date;
+  /** Buyer only: where the "Check in" button goes. */
+  checkInHref?: (vo: VendorOrder) => string;
 }
 
-export function OrderVendorCards({ vendorOrders, vendors, products, property, actor, now }: Props) {
+export function OrderVendorCards({ vendorOrders, vendors, products, property, actor, now, checkInHref }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const vendorName = (id: string) => vendors.find((v) => v.id === id)?.name ?? id;
@@ -96,7 +101,30 @@ export function OrderVendorCards({ vendorOrders, vendors, products, property, ac
               </div>
             )}
 
+            {!removed && vo.boxesPacked !== null && <BoxChain vo={vo} />}
+            {checkInHref && readyToCheckIn(vo) && (
+              <Link href={checkInHref(vo)} className="mt-3 flex min-h-12 items-center justify-center rounded-xl bg-palm font-semibold text-white">
+                Check in {vendorName(vo.vendorId)}
+              </Link>
+            )}
+            {vo.checkIn && (
+              <p className="mt-2 text-sm font-semibold text-palm">
+                ✓ Checked in by {vo.checkIn.signedBy} · {vo.checkIn.boxes} box{vo.checkIn.boxes === 1 ? "" : "es"}
+                {vo.checkIn.tempF !== undefined && ` · ${vo.checkIn.tempF}°F`}
+              </p>
+            )}
+            {vo.credits.length > 0 && (
+              <ul className="mt-1 text-sm">
+                {vo.credits.map((c) => (
+                  <li key={c.id} className={c.status === "disputed" ? "text-coral" : c.status === "approved" ? "text-palm" : "text-ink/70"}>
+                    Credit {usd(c.amount)} · {reasonLabel[c.reason]} {c.qty} × {vo.lines.find((l) => l.id === c.lineId)?.name} —{" "}
+                    {c.status === "requested" ? "waiting for the vendor (48 h)" : c.status === "approved" ? "approved" : `disputed: ${c.disputeReason}`}
+                  </li>
+                ))}
+              </ul>
+            )}
             {!removed && <Row strong label={vo.status === "sent" ? "Goods" : "Goods to be sent"} value={usd(finalGoods(vo))} />}
+            {creditTotal(vo, "approved") > 0 && <Row label="Approved credits" value={`− ${usd(creditTotal(vo, "approved"))}`} />}
             {vo.boxesPacked !== null && !removed && <p className="text-sm text-ink/60">{vo.boxesPacked} box{vo.boxesPacked === 1 ? "" : "es"} packed</p>}
             {vo.vendorNote && <p className="mt-1 rounded-lg bg-sand/60 px-3 py-2 text-sm">{vendorName(vo.vendorId)}: {vo.vendorNote}</p>}
           </Card>

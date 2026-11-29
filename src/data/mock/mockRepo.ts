@@ -4,21 +4,24 @@ import { minimumShortfalls, orderCutoff, planOrder, vendorConfirmBy } from "@/do
 import { usd } from "@/domain/money";
 import { applyConfirmation, changeCount, chargesForVendorOrders, describeChange } from "@/domain/confirm";
 import { answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder } from "@/domain/answers";
-import type { OrderEvent } from "@/domain/types";
+import type { OrderEvent, Problem } from "@/domain/types";
+import { answerCredit, applyCheckIn, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel } from "@/domain/delivery";
+import { deliverySettings } from "@/domain/settings";
 import { formatDay } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
 import type { MarketRepo } from "../repo";
 import { products, properties, vendors } from "./seed";
 
-const KEY = "mbvi-dev-v3"; // bump when the stored shape changes
+const KEY = "mbvi-dev-v4"; // bump when the stored shape changes
 
 interface DB {
   nextOrderNo: number;
   orders: Order[];
   vendorOrders: VendorOrder[];
+  problems: Problem[];
 }
 
-const empty = (): DB => ({ nextOrderNo: 3001, orders: [], vendorOrders: [] });
+const empty = (): DB => ({ nextOrderNo: 3001, orders: [], vendorOrders: [], problems: [] });
 const listeners = new Set<() => void>();
 let memory: DB | null = null;
 
@@ -48,6 +51,17 @@ if (typeof window !== "undefined") {
 
 const NINE_THIRTY = "MarketBVI · 9:30 rule";
 
+function orderStatus(live: VendorOrder[]): Order["status"] {
+  if (live.length === 0) return "ordered";
+  if (live.every((v) => v.status === "checked_in")) return "checked_in";
+  if (live.every((v) => v.status === "handed_over" || v.status === "checked_in")) return "arrived";
+  if (live.some((v) => ["dropped", "in_transit", "handed_over", "checked_in"].includes(v.status))) return "on_the_way";
+  if (live.every((v) => v.status !== "sent")) return "confirmed";
+  return "ordered";
+}
+
+const actorFields = (actor: { who: string; onBehalfOf?: string }) => ({ who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}) });
+
 /** Recalculate an order after any vendor-order change: charges and status. */
 function refreshOrder(order: Order, vendorOrders: VendorOrder[], events: OrderEvent[]): Order {
   const mine = vendorOrders.filter((v) => v.orderId === order.id);
@@ -55,7 +69,7 @@ function refreshOrder(order: Order, vendorOrders: VendorOrder[], events: OrderEv
   return {
     ...order,
     vendorOrderIds: mine.map((v) => v.id),
-    status: live.length > 0 && live.every((v) => v.status !== "sent") ? "confirmed" : "ordered",
+    status: orderStatus(live),
     estimatedCharges: chargesForVendorOrders(mine),
     events: [...order.events, ...events],
   };
@@ -119,6 +133,9 @@ export const mockRepo: MarketRepo = {
         newDayAnswer: null,
         vendorNote: "",
         reminders: 0,
+        checkpoints: [],
+        checkIn: null,
+        credits: [],
       };
     });
 
@@ -137,7 +154,7 @@ export const mockRepo: MarketRepo = {
       ],
     };
 
-    save({ nextOrderNo: db.nextOrderNo + 1, orders: [order, ...db.orders], vendorOrders: [...vendorOrders, ...db.vendorOrders] });
+    save({ ...db, nextOrderNo: db.nextOrderNo + 1, orders: [order, ...db.orders], vendorOrders: [...vendorOrders, ...db.vendorOrders] });
     return { order, vendorOrders };
   },
 
@@ -232,6 +249,7 @@ export const mockRepo: MarketRepo = {
             lines: [newLine(targetId, 1)], note: `Instead of ${line.name} short at ${vendor.name}`,
             confirmBy: vendorConfirmBy(sh.deliveryDate).toISOString(), confirmedAt: null, confirmedBy: null,
             boxesPacked: null, heavyBoxesPacked: null, newDayOffer: null, newDayAnswer: null, vendorNote: "", reminders: 0,
+            checkpoints: [], checkIn: null, credits: [],
           },
           ...vendorOrders,
         ];
@@ -280,7 +298,157 @@ export const mockRepo: MarketRepo = {
     const due = [...new Set(db.vendorOrders.filter((v) => nineThirtyDue(v, now)).map((v) => v.orderId))];
     let n = 0;
     for (const orderId of due) n += await mockRepo.applyNineThirtyRule(orderId, { who: NINE_THIRTY });
+    // 48 h rule: deliveries not checked in are accepted as delivered.
+    for (const vo of load().vendorOrders.filter((v) => autoAcceptDue(v, now))) {
+      await mockRepo.checkIn(vo.propertyId, vo.id, autoAcceptInput(vo), { who: "MarketBVI · 48 h rule" });
+      n++;
+    }
     return n;
+  },
+
+  async recordCheckpoints(entries, actor, scope = {}) {
+    const db = load();
+    const at = new Date().toISOString();
+    let vendorOrders = db.vendorOrders;
+    const problems = [...db.problems];
+    const eventsByOrder = new Map<string, OrderEvent[]>();
+    const push = (orderId: string, text: string) => eventsByOrder.set(orderId, [...(eventsByOrder.get(orderId) ?? []), { at, ...actorFields(actor), text }]);
+    let mismatches = 0;
+    const departedByOrderProperty = new Map<string, VendorOrder[]>();
+
+    for (const e of entries) {
+      const vo = vendorOrders.find((v) => v.id === e.vendorOrderId);
+      if (!vo) throw new Error("Order not found");
+      if (scope.vendorId && vo.vendorId !== scope.vendorId) throw new Error("Order not found");
+      const { vo: next, mismatch } = recordCheckpoint(vo, { stage: e.stage, count: e.count, at, by: actor.who, receiver: e.receiver?.trim() || undefined, photo: e.photo, tempF: e.tempF });
+      vendorOrders = vendorOrders.map((v) => (v.id === next.id ? next : v));
+      const vendor = vendors.find((v) => v.id === vo.vendorId)!;
+      const property = properties.find((p) => p.id === vo.propertyId)!;
+      const label = stageLabel(e.stage, vo.shipment.route);
+      const n = `${e.count} box${e.count === 1 ? "" : "es"}`;
+      const to = e.receiver?.trim() ? ` to ${e.receiver.trim()}` : "";
+      const text: Record<typeof e.stage, string> = {
+        dropped: `${vendor.name} dropped ${n} at ${vo.shipment.route === "barge" ? "Trellis Bay" : "Speedy's Road Town"}${to}`,
+        departed: `${vendor.name}: ${n} ${vo.shipment.route === "barge" ? "left on the barge" : `left on Speedy's ${vo.shipment.sailing} sailing`}`,
+        collected: `${vendor.name}: driver collected ${n} at Spanish Town`,
+        handed_over: `${vendor.name}: ${n} handed over at Gun Creek${to}`,
+      };
+      push(vo.orderId, text[e.stage]);
+      if (e.stage === "departed") {
+        const k = `${vo.orderId}|${vo.propertyId}`;
+        departedByOrderProperty.set(k, [...(departedByOrderProperty.get(k) ?? []), next]);
+      }
+      if (mismatch) {
+        mismatches++;
+        const expected = lastCount(vo);
+        problems.unshift({
+          id: `P-${Date.now().toString(36)}-${problems.length}`,
+          kind: "count_off", orderId: vo.orderId, vendorOrderId: vo.id, propertyId: vo.propertyId, stage: e.stage,
+          expected, got: e.count,
+          text: `${vendor.name} → ${property.name}: ${e.count} of ${expected} boxes at "${label}" (packed ${packedCount(vo)})`,
+          createdAt: at, dueBy: new Date(Date.parse(at) + deliverySettings.problemFixHours * 3600_000).toISOString(), status: "open",
+        });
+        push(vo.orderId, `Box count off at ${label}: ${e.count} of ${expected}. The order desk is on it.`);
+      }
+    }
+    for (const [k, vos] of departedByOrderProperty) {
+      const [orderId, propertyId] = k.split("|");
+      push(orderId, `ETA sent — ${etaMessage(properties.find((p) => p.id === propertyId)!.name, vos)}`);
+    }
+    save({
+      ...db,
+      vendorOrders,
+      problems,
+      orders: db.orders.map((o) => (eventsByOrder.has(o.id) ? refreshOrder(o, vendorOrders, eventsByOrder.get(o.id)!) : o)),
+    });
+    return { mismatches };
+  },
+
+  async reportNoBoat(propertyId, deliveryDate, actor) {
+    const db = load();
+    const at = new Date().toISOString();
+    const vos = db.vendorOrders.filter((v) => v.propertyId === propertyId && v.shipment.deliveryDate === deliveryDate && v.shipment.route === "speedys_gun_creek" && v.status !== "removed");
+    if (!vos.length) throw new Error("Nothing for this property today");
+    const property = properties.find((p) => p.id === propertyId)!;
+    const orderIds = [...new Set(vos.map((v) => v.orderId))];
+    const problem: Problem = {
+      id: `P-NB-${Date.now().toString(36)}`, kind: "no_boat", orderId: orderIds[0], vendorOrderId: null, propertyId,
+      stage: "handed_over", expected: null, got: null,
+      text: `No boat from ${property.name} at Gun Creek — call the property. Driver waits ${deliverySettings.gunCreekWaitMinutes} min.`,
+      createdAt: at, dueBy: new Date(Date.parse(at) + deliverySettings.gunCreekWaitMinutes * 60_000).toISOString(), status: "open",
+    };
+    save({
+      ...db,
+      problems: [problem, ...db.problems],
+      orders: db.orders.map((o) => (orderIds.includes(o.id) ? { ...o, events: [...o.events, { at, ...actorFields(actor), text: "Driver at Gun Creek: no boat yet. The order desk is calling you." }] } : o)),
+    });
+  },
+
+  async checkIn(propertyId, vendorOrderId, input, actor) {
+    const db = load();
+    const vo = db.vendorOrders.find((v) => v.id === vendorOrderId && v.propertyId === propertyId);
+    if (!vo) throw new Error("Order not found");
+    const at = new Date().toISOString();
+    const next = applyCheckIn(vo, input, actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : actor.who, at);
+    const vendor = vendors.find((v) => v.id === vo.vendorId)!;
+    const property = properties.find((p) => p.id === propertyId)!;
+    const vendorOrders = db.vendorOrders.map((v) => (v.id === next.id ? next : v));
+    const newCredits = next.credits.slice(vo.credits.length);
+    const events: OrderEvent[] = [
+      {
+        at, ...actorFields(actor),
+        text: `${vendor.name} checked in by ${next.checkIn!.signedBy}: ${input.boxes} box${input.boxes === 1 ? "" : "es"}` +
+          (newCredits.length ? `, ${newCredits.length} problem${newCredits.length === 1 ? "" : "s"} — credit requested: ` + newCredits.map((c) => `${reasonLabel[c.reason]} ${c.qty} × ${vo.lines.find((l) => l.id === c.lineId)?.name} (${usd(c.amount)})`).join("; ") : ", all good"),
+      },
+    ];
+    const problems = [...db.problems];
+    if (input.boxes !== lastCount(vo)) {
+      problems.unshift({
+        id: `P-CI-${Date.now().toString(36)}`, kind: "count_off", orderId: vo.orderId, vendorOrderId: vo.id, propertyId, stage: "checked_in",
+        expected: lastCount(vo), got: input.boxes, text: `${vendor.name} → ${property.name}: ${input.boxes} of ${lastCount(vo)} boxes at check-in (packed ${packedCount(vo)})`,
+        createdAt: at, dueBy: new Date(Date.parse(at) + deliverySettings.problemFixHours * 3600_000).toISOString(), status: "open",
+      });
+      events.push({ at, ...actorFields(actor), text: `Box count off at check-in: ${input.boxes} of ${lastCount(vo)}. The order desk is on it.` });
+    }
+    save({ ...db, vendorOrders, problems, orders: db.orders.map((o) => (o.id === vo.orderId ? refreshOrder(o, vendorOrders, events) : o)) });
+    return next;
+  },
+
+  async answerCredit(vendorId, vendorOrderId, creditId, decision, actor, disputeReason) {
+    const db = load();
+    const vo = db.vendorOrders.find((v) => v.id === vendorOrderId && v.vendorId === vendorId);
+    if (!vo) throw new Error("Order not found");
+    const at = new Date().toISOString();
+    const next = answerCredit(vo, creditId, decision, actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : actor.who, at, disputeReason);
+    const c = next.credits.find((x) => x.id === creditId)!;
+    const line = vo.lines.find((l) => l.id === c.lineId);
+    const vendor = vendors.find((v) => v.id === vendorId)!;
+    const vendorOrders = db.vendorOrders.map((v) => (v.id === next.id ? next : v));
+    const text = `${vendor.name} ${decision === "approved" ? "approved" : "disputed"} the credit for ${line?.name} (${usd(c.amount)})${decision === "disputed" ? `: ${c.disputeReason}` : ""}`;
+    save({ ...db, vendorOrders, orders: db.orders.map((o) => (o.id === vo.orderId ? refreshOrder(o, vendorOrders, [{ at, ...actorFields(actor), text }]) : o)) });
+  },
+
+  async listProblems() {
+    return load().problems;
+  },
+
+  async sortProblem(problemId, resolution, actor) {
+    const db = load();
+    const p = db.problems.find((x) => x.id === problemId);
+    if (!p) throw new Error("Problem not found");
+    if (!resolution.trim()) throw new Error("Say how it was sorted");
+    const at = new Date().toISOString();
+    save({
+      ...db,
+      problems: db.problems.map((x) => (x.id === problemId ? { ...x, status: "sorted", sortedBy: actor.who, sortedAt: at, resolution: resolution.trim() } : x)),
+      orders: db.orders.map((o) => (o.id === p.orderId ? { ...o, events: [...o.events, { at, ...actorFields(actor), text: `Sorted out: ${p.text} — ${resolution.trim()}` }] } : o)),
+    });
+  },
+
+  async logOrderEvent(orderId, text, actor) {
+    const db = load();
+    const at = new Date().toISOString();
+    save({ ...db, orders: db.orders.map((o) => (o.id === orderId ? { ...o, events: [...o.events, { at, ...actorFields(actor), text }] } : o)) });
   },
 
   async listAllOrders() {

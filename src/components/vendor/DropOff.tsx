@@ -1,0 +1,92 @@
+"use client";
+// Vendor, delivery morning: drop the boxes and count them AGAIN (counter starts at 0).
+import { useState } from "react";
+import { getRepo, type Actor } from "@/data/repo";
+import { pendingCount } from "@/domain/answers";
+import { formatDay, friendlyTime } from "@/domain/dates";
+import { canDrop, nextStage } from "@/domain/delivery";
+import { plannerSettings } from "@/domain/settings";
+import type { VendorOrder } from "@/domain/types";
+import { BigCounter } from "../BigCounter";
+import { BoxChain } from "../BoxChain";
+import { PhotoInput } from "../PhotoInput";
+import { Button, Card } from "../ui";
+
+const dropPlace = { speedys_road_town: "Speedy's Road Town", trellis_bay_barge: "Trellis Bay barge dock" } as const;
+
+export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState(0);
+  const [receiver, setReceiver] = useState("");
+  const [photo, setPhoto] = useState<string>();
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const packed = vo.boxesPacked ?? 0;
+  const barge = vo.shipment.route === "barge";
+  const dropped = vo.checkpoints.some((c) => c.stage === "dropped");
+
+  if (vo.status === "removed" || vo.status === "sent") return null;
+  if (pendingCount(vo) > 0) {
+    return (
+      <Card className="mt-3 text-[15px] text-ink/70">
+        Drop off opens once the kitchen has answered your changes (by {friendlyTime(plannerSettings.changesAnswerBy)}, then the 9:30 rule).
+      </Card>
+    );
+  }
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    try {
+      if (!receiver.trim()) throw new Error(barge ? "Name of the barge receiver who countersigns" : "Name of the Speedy's clerk");
+      if (!photo) throw new Error("Take a photo of the boxes at the drop");
+      await getRepo().recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count, receiver, photo }], actor, { vendorId: vo.vendorId });
+      setOpen(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card className="mt-3">
+      <h2 className="text-lg font-bold">Drop off</h2>
+      <p className="text-[15px]">
+        <span className="font-semibold">{dropPlace[vo.shipment.dropPoint]}</span> by <span className="font-semibold">{vo.shipment.dropBy}</span>, {formatDay(vo.shipment.deliveryDate)}
+        {vo.shipment.sailing && ` · ${vo.shipment.sailing} sailing`}
+      </p>
+      <p className="text-sm text-ink/60">
+        You packed {packed} box{packed === 1 ? "" : "es"}. Label: {vo.orderId} · {vo.shipment.arrivesAt} · 1 of {packed}…
+      </p>
+      <BoxChain vo={vo} />
+
+      {dropped ? (
+        <p className="mt-3 text-sm font-semibold text-palm">✓ Dropped. Follow it in On the way.</p>
+      ) : !open ? (
+        <Button full className="mt-4" disabled={!canDrop(vo)} onClick={() => setOpen(true)}>
+          Mark as dropped
+        </Button>
+      ) : (
+        <div className="mt-4 space-y-4">
+          <div>
+            <p className="mb-2 font-semibold">Count the boxes again as you hand them over</p>
+            <BigCounter value={count} onChange={setCount} expected={packed} />
+            {count !== packed && count > 0 && <p className="mt-1 text-sm text-coral">That&rsquo;s not {packed}. You can still save — the order desk will check it with you.</p>}
+          </div>
+          <input
+            value={receiver}
+            onChange={(e) => setReceiver(e.target.value)}
+            placeholder={barge ? "Barge receiver's name" : "Speedy's clerk's name"}
+            className="h-12 w-full rounded-xl border border-line px-3 text-[16px] outline-none focus:border-palm"
+          />
+          <PhotoInput value={photo} onChange={setPhoto} label="Photo of the boxes" />
+          {error && <p className="text-sm font-semibold text-coral">{error}</p>}
+          <Button full disabled={saving || nextStage(vo) !== "dropped"} onClick={save}>
+            {saving ? "Saving…" : `Save: ${count} box${count === 1 ? "" : "es"} dropped`}
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}

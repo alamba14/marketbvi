@@ -1,6 +1,6 @@
 # Progress
 
-**Current flow: 4 — Deliver and check in (box count chain)**
+**Current flow: 5 — Settle (card charge at confirmation, month statement, bank file)**
 
 ## Done
 - [x] Scope locked (`docs/SCOPE.md`), rules (`CLAUDE.md`), stack: Next.js 15 + Tailwind 4 + Supabase + Vercel
@@ -22,11 +22,26 @@
   - Goods and MarketBVI charges recalculated after answers; an accepted new day is a separate delivery day (its own Gun Creek fee and service-charge minimum)
   - Order desk "Tonight": vendor confirmations, then "Chefs answer changes" (waiting / call the chef from 9 pm / past 9:30) with Answer with the chef (logged "MarketBVI · … for <property>"), Remind the chef, Apply the 9:30 rule
 
-## Next (flow 4)
-- Vendor drop off: Mark as dropped → count boxes again (counter starts at 0), clerk/receiver name, photo; mismatch → Problem
-- Order desk: Ferry left / Barge left with counts → ETAs; driver: Collected at Spanish Town, Hand over at Gun Creek (name, photo, No boat yet)
-- Box count chain shown green / coral "n of N" at every step; mismatches become Problem tasks
-- Kitchen check-in: count boxes, each line OK or Problem (short, damaged, wrong, expired, too warm) with photo; All good; credits requested
+- [x] **Flow 4 — Deliver and check in**, on dummy data (`src/domain/delivery.ts`, migration 0004):
+  - Box count chain per route — Gun Creek: Packed › Dropped › Ferry › Spanish Town › Gun Creek › Kitchen; Valley collect and barge: Packed › Dropped › Ferry/Barge › Kitchen. Green when it matches packed, coral "n of N" when not; steps can't be skipped
+  - Vendor: Drop off (place, deadline, label) → Mark as dropped → count again from 0, clerk / barge receiver name, photo (compressed on the phone). Only after every change is answered. "On the way" tab with the chain for each order
+  - Order desk "Delivery day": morning drops (late after 10:00, Call), Speedy's 10:40 sailing and each barge with counters pre-filled → "Ferry left — save counts and send ETAs", ETA text per property with Copy for WhatsApp, driver progress, kitchens to check in (Remind after 2 h)
+  - Driver screen: Spanish Town pickup (Collected) and Gun Creek hand-over per property (counts, handed-to name, photo, No boat yet). No prices
+  - Problems tab: a count that changes from the previous step (or no boat) becomes a Problem due in 4 h, with steps to fix it, Sorted out (with what happened), Ask for recount, Call. A box missing earlier is raised once, not at every later step
+  - Kitchen check-in: count boxes from 0, cooler °F for cold lines, each line OK / Problem (short, damaged, wrong item, expired, too warm, invoiced not received) with qty, note, photo (required except short), All good, sign. Problems become credit requests (qty × price sent)
+  - Vendor answers credits: Approve / Dispute with reason; buyer sees the status. 48 h after arrival the delivery is accepted automatically (scheduled job stand-in)
+
+## Next (flow 5)
+- Card charge at confirmation (service charge + Gun Creek + Speedy's freight + card fee) — receipts in Pay; failed charge handling
+- Weekly adjustment: one refund / top-up per buyer per week (catch weights, shorts after confirmation, approved credits)
+- Month statement per vendor (invoices − approved credits), preview 2 days before, approver + backup, one-tap approve, disputed lines held, bank bulk file + PDF summary; vendor remittance advice and Received
+- Buyer Pay tab; vendor Payments tab; order desk Pay day
+
+## Not built yet (from the brief, flow 4 area)
+- Offline queue for drop / driver / check-in screens (rule 11) — comes with the PWA step before go-live
+- SMS ETAs to boat captains (Copy for WhatsApp for now); real push notifications
+- Re-routing buttons (1:30 sailing, Trellis Bay 1:00, move to tomorrow) and "Report a last-minute change"
+- Who pays a credit by where the count broke (vendor / Speedy's claim / MarketBVI) — all credits go to the vendor for now
 
 ## Open questions for the founder
 - (none right now)

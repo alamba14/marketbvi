@@ -4,6 +4,8 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ConfirmOrder } from "@/components/ConfirmOrder";
 import { ConfirmedSummary } from "@/components/ConfirmedSummary";
+import { DropOff } from "@/components/vendor/DropOff";
+import { Credits } from "@/components/vendor/Credits";
 import { vendorStatusLabel } from "@/components/status";
 import { Button, Card, Empty, Pill, Screen, Title } from "@/components/ui";
 import { countdown, formatDay, formatTimestamp } from "@/domain/dates";
@@ -62,9 +64,12 @@ export default function VendorOrderPage() {
               <p className="text-[15px] text-ink/70">They didn&rsquo;t accept the new day. Don&rsquo;t pack or drop it.</p>
             </Card>
           )}
-          <ConfirmedSummary vo={vo} />
-          <p className="mt-3 text-center text-sm text-ink/55">Drop off and box counts arrive with flow 4.</p>
-          <div className={vo.status === "removed" ? "hidden" : "mt-3"}>
+          <Credits vo={vo} actor={{ who: session.userName }} />
+          <DropOff vo={vo} actor={{ who: session.userName }} />
+          <div className="mt-3">
+            <ConfirmedSummary vo={vo} />
+          </div>
+          <div className={vo.status === "removed" || vo.checkpoints.length > 0 ? "hidden" : "mt-3"}>
             <Button variant="secondary" full onClick={() => setEditing(true)}>
               Change my confirmation
             </Button>

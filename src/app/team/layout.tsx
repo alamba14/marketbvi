@@ -12,6 +12,7 @@ export default function TeamLayout({ children }: { children: React.ReactNode }) 
   const session = useSession((s) => s.session);
   const router = useRouter();
   const { data: all = [] } = useRepo((r) => r.listAllVendorOrders(), []);
+  const { data: problems = [] } = useRepo((r) => r.listProblems(), []);
 
   useEffect(() => {
     if (hydrated && session?.kind !== "team") router.replace("/");
@@ -26,7 +27,8 @@ export default function TeamLayout({ children }: { children: React.ReactNode }) 
       <BottomTabs
         tabs={[
           { href: "/team", label: "Tonight", icon: "☎", exact: true, badge: all.filter((v) => v.status === "sent" || pendingCount(v) > 0).length },
-          { href: "/team/later", label: "Orders by stage", icon: "⛴" },
+          { href: "/team/day", label: "Delivery day", icon: "⛴" },
+          { href: "/team/problems", label: "Problems", icon: "⚠", badge: problems.filter((p) => p.status === "open").length },
         ]}
       />
     </>

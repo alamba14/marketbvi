@@ -1,0 +1,194 @@
+"use client";
+// Order desk, delivery day: morning drops → departures (counts + ETAs) → driver → kitchen check-ins.
+import Link from "next/link";
+import { useState } from "react";
+import { AccountMenu } from "@/components/AccountMenu";
+import { BoxChain } from "@/components/BoxChain";
+import { CountTask } from "@/components/CountTask";
+import { DayChips, deliveryDaysOf } from "@/components/DayChips";
+import { Card, Pill, Screen, Title } from "@/components/ui";
+import { getRepo } from "@/data/repo";
+import { formatDay, formatTime, todayISO, tortolaInstant } from "@/domain/dates";
+import { arrivedAt, checkInReminderDue, etaMessage, nextStage } from "@/domain/delivery";
+import { barge, speedys } from "@/domain/settings";
+import type { VendorOrder } from "@/domain/types";
+import { useNow } from "@/state/useNow";
+import { useSession } from "@/state/stores";
+import { useRepo } from "@/state/useRepo";
+
+export default function TeamDay() {
+  const session = useSession((s) => s.session)!;
+  const actor = { who: `MarketBVI · ${session.userName}` };
+  const now = useNow();
+  const { data: all = [] } = useRepo((r) => r.listAllVendorOrders(), []);
+  const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
+  const { data: props = [] } = useRepo((r) => r.listProperties(), []);
+  const live = all.filter((v) => v.status !== "sent" && v.status !== "removed");
+  const { days, first } = deliveryDaysOf(live.map((v) => v.shipment.deliveryDate), todayISO(now));
+  const [picked, setPicked] = useState<string | null>(null);
+  const day = picked && days.includes(picked) ? picked : first;
+  const [copied, setCopied] = useState<string | null>(null);
+
+  const todays = live.filter((v) => v.shipment.deliveryDate === day);
+  const vendorName = (vo: VendorOrder) => vendors.find((v) => v.id === vo.vendorId)?.name ?? "";
+  const propName = (vo: VendorOrder) => props.find((p) => p.id === vo.propertyId)?.name ?? "";
+  const vendorPhone = (vo: VendorOrder) => vendors.find((v) => v.id === vo.vendorId)?.phone ?? "";
+  const late = (hhmm: string) => now >= tortolaInstant(day, hhmm);
+
+  const toDrop = todays.filter((v) => nextStage(v) === "dropped");
+  const speedysToLeave = todays.filter((v) => v.shipment.route !== "barge" && nextStage(v) === "departed");
+  const bargesToLeave = todays.filter((v) => v.shipment.route === "barge" && nextStage(v) === "departed");
+  const bargeProps = [...new Set(bargesToLeave.map((v) => v.propertyId))];
+  const departed = todays.filter((v) => v.checkpoints.some((c) => c.stage === "departed"));
+  const etaGroups = [...new Set(departed.map((v) => `${v.propertyId}|${v.shipment.route === "barge" ? "barge" : "speedys"}`))];
+  const driverOpen = todays.filter((v) => nextStage(v) === "collected" || nextStage(v) === "handed_over");
+  const toCheckIn = todays.filter((v) => nextStage(v) === "checked_in" && arrivedAt(v));
+  const lastCount = (v: VendorOrder) => [...v.checkpoints].reverse()[0]?.count ?? v.boxesPacked ?? 0;
+
+  return (
+    <Screen>
+      <Title kicker="MarketBVI order desk" right={<AccountMenu />}>
+        Delivery day
+      </Title>
+      <DayChips days={days} value={day} onChange={setPicked} />
+      {todays.length === 0 ? (
+        <Card className="text-ink/65">No confirmed deliveries yet. Vendors confirm the evening before.</Card>
+      ) : (
+        <p className="-mt-1 mb-2 text-ink/65">
+          {formatDay(day)} · {todays.length} vendor drop{todays.length === 1 ? "" : "s"} for {new Set(todays.map((v) => v.propertyId)).size} propert{new Set(todays.map((v) => v.propertyId)).size === 1 ? "y" : "ies"}
+        </p>
+      )}
+
+      {/* 1. Morning drops */}
+      {toDrop.length > 0 && (
+        <>
+          <h2 className="mt-5 text-xl font-bold">Morning drops · by {speedys.normal.dropBy}</h2>
+          <ul className="mt-2 space-y-2">
+            {toDrop.map((vo) => (
+              <li key={vo.id}>
+                <Card className={late(vo.shipment.dropBy) ? "border-coral/50" : ""}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">
+                        {vendorName(vo)} → {propName(vo)}
+                      </p>
+                      <p className="text-sm text-ink/60">
+                        {vo.shipment.route === "barge" ? "Trellis Bay barge dock" : "Speedy's Road Town"} · {vo.boxesPacked} boxes packed
+                      </p>
+                    </div>
+                    {late(vo.shipment.dropBy) ? <Pill tone="coral">Late, was due {vo.shipment.dropBy}</Pill> : <Pill>Waiting</Pill>}
+                  </div>
+                  <a href={`tel:${vendorPhone(vo).replace(/\s/g, "")}`} className="mt-2 inline-flex min-h-10 items-center rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm">
+                    Call {vendorName(vo)}
+                  </a>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {/* 2. Departures */}
+      {(speedysToLeave.length > 0 || bargesToLeave.length > 0) && <h2 className="mt-6 text-xl font-bold">Departures</h2>}
+      <CountTask
+        heading={`Speedy's ${speedys.normal.sails} sailing, Road Town`}
+        when={late(speedys.normal.sails) ? `Was due ${speedys.normal.sails}` : `Sails ${speedys.normal.sails}`}
+        tone={late(speedys.normal.sails) ? "coral" : "mango"}
+        items={speedysToLeave.map((vo) => ({ vo, title: `${vendorName(vo)} → ${propName(vo)}`, subtitle: vo.orderId, start: lastCount(vo) }))}
+        stage="departed"
+        actor={actor}
+        button="Ferry left — save counts and send ETAs"
+      />
+      {bargeProps.map((pid) => (
+        <CountTask
+          key={pid}
+          heading={`Barge to ${props.find((p) => p.id === pid)?.name}, Trellis Bay`}
+          when={`Leaves ~${barge.departs}`}
+          items={bargesToLeave.filter((v) => v.propertyId === pid).map((vo) => ({ vo, title: vendorName(vo), subtitle: vo.orderId, start: lastCount(vo) }))}
+          stage="departed"
+          actor={actor}
+          button="Barge left — save counts and send ETA"
+        />
+      ))}
+
+      {/* 3. ETAs for boat captains */}
+      {etaGroups.length > 0 && (
+        <>
+          <h2 className="mt-6 text-xl font-bold">ETAs sent</h2>
+          <p className="text-sm text-ink/60">Posted to each order. Copy for the property&rsquo;s boat captain on WhatsApp (SMS comes with go-live).</p>
+          {etaGroups.map((k) => {
+            const [pid, kind] = k.split("|");
+            const vos = departed.filter((v) => v.propertyId === pid && (kind === "barge") === (v.shipment.route === "barge"));
+            const text = etaMessage(props.find((p) => p.id === pid)?.name ?? "", vos);
+            return (
+              <Card key={k} className="mt-2">
+                <p className="text-[15px]">{text}</p>
+                <button
+                  onClick={() => {
+                    navigator.clipboard?.writeText(text).catch(() => {});
+                    setCopied(k);
+                  }}
+                  className="mt-2 min-h-10 rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm"
+                >
+                  {copied === k ? "✓ Copied" : "Copy for WhatsApp"}
+                </button>
+              </Card>
+            );
+          })}
+        </>
+      )}
+
+      {/* 4. Driver */}
+      {driverOpen.length > 0 && (
+        <>
+          <h2 className="mt-6 text-xl font-bold">Driver · Spanish Town {speedys.normal.spanishTown} → Gun Creek {speedys.normal.gunCreek}</h2>
+          <Card className="mt-2">
+            <ul className="divide-y divide-line">
+              {driverOpen.map((vo) => (
+                <li key={vo.id} className="py-2">
+                  <p className="font-semibold">
+                    {vendorName(vo)} → {propName(vo)} <span className="text-sm font-normal text-ink/55">· next: {nextStage(vo) === "collected" ? "collect at Spanish Town" : "hand over at Gun Creek"}</span>
+                  </p>
+                  <BoxChain vo={vo} compact />
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-sm text-ink/55">The driver records these on the driver screen.</p>
+          </Card>
+        </>
+      )}
+
+      {/* 5. Kitchen check-ins */}
+      {toCheckIn.length > 0 && (
+        <>
+          <h2 className="mt-6 text-xl font-bold">Kitchens to check in</h2>
+          {toCheckIn.map((vo) => {
+            const due = checkInReminderDue(vo, now);
+            return (
+              <Card key={vo.id} className={due ? "mt-2 border-coral/50" : "mt-2"}>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold">
+                      {propName(vo)} · {vendorName(vo)}
+                    </p>
+                    <p className="text-sm text-ink/60">Arrived {formatTime(arrivedAt(vo)!)}. Accepted automatically after 48 h.</p>
+                  </div>
+                  {due ? <Pill tone="coral">2 h passed</Pill> : <Pill>Waiting</Pill>}
+                </div>
+                <button onClick={() => getRepo().logOrderEvent(vo.orderId, `Reminder: please check in ${vendorName(vo)}'s delivery`, actor)} className="mt-2 min-h-10 rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm">
+                  Remind the kitchen
+                </button>
+              </Card>
+            );
+          })}
+        </>
+      )}
+
+      {todays.length > 0 && (
+        <p className="mt-8 text-center text-sm text-ink/55">
+          Count off anywhere? It&rsquo;s in <Link href="/team/problems" className="font-semibold text-palm">Problems</Link>.
+        </p>
+      )}
+    </Screen>
+  );
+}

@@ -32,4 +32,12 @@ export const speedys = {
 
 export const barge = { dropBy: "10:00", departs: "11:00", arrives: "14:00" } as const;
 
+export const deliverySettings = {
+  problemFixHours: 4, // a box count mismatch must be sorted within 4 h
+  checkInReminderHours: 2,
+  autoAcceptHours: 48,
+  coldCategories: ["frozen", "seafood", "meat", "dairy"] as string[],
+  gunCreekWaitMinutes: 30,
+};
+
 export type FeeSettings = typeof feeSettings;

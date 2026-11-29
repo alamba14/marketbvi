@@ -2,7 +2,8 @@
 // browser (src/data/mock). When flows 1–5 work, add src/data/supabase and
 // swap the implementation in getRepo() — the UI doesn't change.
 import type { ConfirmInput } from "@/domain/confirm";
-import type { Cart, Order, Product, Property, Vendor, VendorOrder } from "@/domain/types";
+import type { CheckInInput } from "@/domain/delivery";
+import type { Cart, Order, Problem, Product, Property, Stage, Vendor, VendorOrder } from "@/domain/types";
 import { mockRepo } from "./mock/mockRepo";
 
 export interface PlaceOrderResult {
@@ -14,6 +15,16 @@ export type AnswerTarget =
   | { lineId: string; choice: "fine" | "accept" | "decline" | "dont_send" }
   | { lineId: string; choice: "find_elsewhere"; productId: string; qty: number }
   | { day: true; choice: "accept" | "remove" };
+
+/** One box count at one hand-over. */
+export interface CheckpointEntry {
+  vendorOrderId: string;
+  stage: Exclude<Stage, "packed" | "checked_in">;
+  count: number;
+  receiver?: string;
+  photo?: string;
+  tempF?: number;
+}
 
 /** Who is acting. The order desk acting for a vendor or kitchen sets onBehalfOf. */
 export interface Actor {
@@ -46,6 +57,20 @@ export interface MarketRepo {
   applyNineThirtyRule(orderId: string, actor: Actor): Promise<number>;
   /** Scheduled jobs (later: Supabase cron). Today: the 9:30 rule on every order past 9:30 pm. Returns how many vendor orders changed. */
   runDueJobs(now: Date): Promise<number>;
+
+  /** Flow 4: record box counts (vendor drop, ferry/barge left, driver collected / handed over).
+   *  A vendor may only record its own drops (pass vendorId). Mismatches create Problems. */
+  recordCheckpoints(entries: CheckpointEntry[], actor: Actor, scope?: { vendorId?: string }): Promise<{ mismatches: number }>;
+  /** Driver at Gun Creek: no property boat yet. Creates a Problem for the order desk. */
+  reportNoBoat(propertyId: string, deliveryDate: string, actor: Actor): Promise<void>;
+  /** Flow 4: the kitchen checks in one vendor's delivery. Problem lines become credit requests. */
+  checkIn(propertyId: string, vendorOrderId: string, input: CheckInInput, actor: Actor): Promise<VendorOrder>;
+  /** The vendor approves or disputes a credit request. */
+  answerCredit(vendorId: string, vendorOrderId: string, creditId: string, decision: "approved" | "disputed", actor: Actor, disputeReason?: string): Promise<void>;
+  listProblems(): Promise<Problem[]>;
+  sortProblem(problemId: string, resolution: string, actor: Actor): Promise<void>;
+  /** Post a note to an order's messages (reminders, recount requests). */
+  logOrderEvent(orderId: string, text: string, actor: Actor): Promise<void>;
 
   /** Order desk only: every order (team screens). */
   listAllOrders(): Promise<Order[]>;

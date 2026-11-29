@@ -1,0 +1,179 @@
+"use client";
+// Kitchen check-in: count the boxes first, then each line OK or Problem (photo, except short), sign.
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import { BigCounter } from "@/components/BigCounter";
+import { BoxChain } from "@/components/BoxChain";
+import { PhotoInput } from "@/components/PhotoInput";
+import { ProductIcon } from "@/components/ProductIcon";
+import { Button, Card, Empty, Screen, Stepper, Title, cx } from "@/components/ui";
+import { getRepo } from "@/data/repo";
+import { formatDay } from "@/domain/dates";
+import { hasColdLines, linesToCheck, readyToCheckIn, reasonLabel, validateCheckIn } from "@/domain/delivery";
+import { usd } from "@/domain/money";
+import type { CheckInLine, CheckInReason } from "@/domain/types";
+import { useSession } from "@/state/stores";
+import { useRepo } from "@/state/useRepo";
+
+const reasons = Object.keys(reasonLabel) as CheckInReason[];
+
+export default function CheckInPage() {
+  const { id, vo: voId } = useParams<{ id: string; vo: string }>();
+  const router = useRouter();
+  const session = useSession((s) => s.session)!;
+  const propertyId = session.propertyId!;
+  const { data, loading } = useRepo((r) => r.getOrder(propertyId, id), [propertyId, id]);
+  const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
+  const { data: products = [] } = useRepo((r) => r.listProducts(propertyId), [propertyId]);
+  const [boxes, setBoxes] = useState(0);
+  const [tempF, setTempF] = useState<string>("");
+  const [lines, setLines] = useState<Record<string, CheckInLine>>({});
+  const [signedBy, setSignedBy] = useState(session.userName);
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  if (loading) return null;
+  const vo = data?.vendorOrders.find((v) => v.id === voId);
+  if (!data || !vo) return <Screen><Empty title="Delivery not found" /></Screen>;
+  const vendor = vendors.find((v) => v.id === vo.vendorId);
+  if (!readyToCheckIn(vo)) {
+    return (
+      <Screen>
+        <Link href={`/buyer/orders/${id}`} className="mb-2 inline-block text-sm font-semibold text-palm">← Order</Link>
+        <Empty title={vo.checkIn ? "Already checked in" : "Not here yet"}>{vo.checkIn ? `By ${vo.checkIn.signedBy}.` : "Check-in opens when the boxes reach you."}</Empty>
+      </Screen>
+    );
+  }
+
+  const toCheck = linesToCheck(vo);
+  const packed = vo.boxesPacked ?? 0;
+  const cold = hasColdLines(vo, products);
+  const input = {
+    boxes,
+    tempF: tempF.trim() === "" ? undefined : Number(tempF),
+    signedBy,
+    lines: toCheck.map(({ line }) => lines[line.id]).filter(Boolean),
+  };
+  const errors = validateCheckIn(vo, input);
+  const set = (lineId: string, patch: Partial<CheckInLine>) => setLines((s) => ({ ...s, [lineId]: { ...(s[lineId] ?? { lineId, result: "ok" }), ...patch, lineId } as CheckInLine }));
+  const handedTo = vo.checkpoints.find((c) => c.stage === "handed_over")?.receiver;
+
+  async function save() {
+    setTried(true);
+    if (errors.length) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await getRepo().checkIn(propertyId, vo!.id, input, { who: session.userName });
+      router.push(`/buyer/orders/${id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Screen className="pb-44">
+      <Link href={`/buyer/orders/${id}`} className="mb-2 inline-block text-sm font-semibold text-palm">← Order</Link>
+      <Title kicker={`${vo.id} · ${formatDay(vo.shipment.deliveryDate)}`}>Check in {vendor?.name}</Title>
+      <Card>
+        <p className="text-[15px] text-ink/70">{handedTo ? `Handed to ${handedTo} at Gun Creek.` : `At ${vo.shipment.arrivesAt}.`} Count the boxes before you open them.</p>
+        <BoxChain vo={vo} />
+      </Card>
+
+      <Card className="mt-3">
+        <h2 className="text-lg font-bold">1 · How many boxes?</h2>
+        <div className="mt-3 flex justify-center">
+          <BigCounter value={boxes} onChange={setBoxes} expected={packed} />
+        </div>
+        {boxes > 0 && boxes !== packed && <p className="mt-2 text-center text-sm font-semibold text-coral">{packed} were packed. Check again — if it&rsquo;s right, the order desk will trace it.</p>}
+        {cold && (
+          <label className="mt-4 flex items-center justify-between gap-3 text-[15px]">
+            <span>
+              <span className="font-semibold">Cooler temperature</span>
+              <span className="block text-xs text-ink/55">Chilled and frozen boxes, °F (optional)</span>
+            </span>
+            <input value={tempF} onChange={(e) => setTempF(e.target.value)} inputMode="decimal" placeholder="°F" className="h-11 w-20 rounded-xl border border-line px-2 text-right" />
+          </label>
+        )}
+      </Card>
+
+      <Card className="mt-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">2 · Each line</h2>
+          <button onClick={() => setLines(Object.fromEntries(toCheck.map(({ line }) => [line.id, { lineId: line.id, result: "ok" as const }])))} className="min-h-10 rounded-xl bg-palm/10 px-3 text-sm font-semibold text-palm">
+            All good
+          </button>
+        </div>
+        <ul className="mt-2 divide-y divide-line">
+          {toCheck.map(({ line, send }) => {
+            const r = lines[line.id];
+            const product = products.find((p) => p.id === (line.change?.kind === "swap" ? line.change.productId : line.productId));
+            return (
+              <li key={line.id} className="py-3">
+                <div className="flex items-center gap-3">
+                  {product && <ProductIcon category={product.category} size={38} />}
+                  <div className="min-w-0 flex-1">
+                    <p className="leading-snug font-semibold">{send.name}</p>
+                    <p className="text-sm text-ink/60">
+                      {send.qty} {send.unit} · {usd(send.price)}/{send.unit}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button onClick={() => set(line.id, { result: "ok", reason: undefined, qty: undefined })} className={cx("min-h-11 rounded-xl text-sm font-semibold", r?.result === "ok" ? "bg-palm text-white" : "border border-palm/25 text-palm")}>
+                    OK
+                  </button>
+                  <button onClick={() => set(line.id, { result: "problem", qty: r?.qty ?? send.qty })} className={cx("min-h-11 rounded-xl text-sm font-semibold", r?.result === "problem" ? "bg-coral text-white" : "border border-coral/30 text-coral")}>
+                    Problem
+                  </button>
+                </div>
+                {r?.result === "problem" && (
+                  <div className="mt-2 space-y-3 rounded-xl bg-sea p-3">
+                    <div className="flex flex-wrap gap-2">
+                      {reasons.map((k) => (
+                        <button key={k} onClick={() => set(line.id, { reason: k })} className={cx("min-h-10 rounded-full px-3 text-sm font-semibold", r.reason === k ? "bg-ink text-white" : "border border-line bg-white")}>
+                          {reasonLabel[k]}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm">How many?</span>
+                      <Stepper zeroAsAdd={false} value={r.qty ?? 0} max={send.qty} unit={send.unit} onChange={(q) => set(line.id, { qty: q })} />
+                    </div>
+                    <input value={r.note ?? ""} onChange={(e) => set(line.id, { note: e.target.value || undefined })} placeholder="Note (optional)" className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm" />
+                    <PhotoInput value={r.photo} onChange={(photo) => set(line.id, { photo })} label={r.reason === "short" ? "Photo (optional)" : "Photo (required)"} />
+                    {r.qty ? <p className="text-sm text-ink/65">Credit requested: {usd(r.qty * send.price)}</p> : null}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+
+      <Card className="mt-3">
+        <h2 className="text-lg font-bold">3 · Sign</h2>
+        <input value={signedBy} onChange={(e) => setSignedBy(e.target.value)} placeholder="Your name" className="mt-2 h-12 w-full rounded-xl border border-line px-3 text-[16px]" />
+      </Card>
+
+      {tried && (errors.length > 0 || error) && (
+        <div className="mt-3 rounded-xl border border-coral/30 bg-white px-3 py-2 text-sm text-coral">
+          {[...errors, ...(error ? [error] : [])].map((e) => (
+            <p key={e}>{e}</p>
+          ))}
+        </div>
+      )}
+
+      <div className="fixed inset-x-0 bottom-16 z-10 bg-gradient-to-t from-sea via-sea to-transparent px-4 pt-4 pb-3">
+        <div className="mx-auto max-w-md">
+          <Button full className="h-14 text-base" disabled={saving} onClick={save}>
+            {saving ? "Saving…" : input.lines.some((l) => l.result === "problem") ? "Check in and request credits" : "Check in"}
+          </Button>
+        </div>
+      </div>
+    </Screen>
+  );
+}

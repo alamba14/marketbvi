@@ -68,6 +68,15 @@ export default function SignIn() {
       >
         Order desk →
       </button>
+      <button
+        onClick={() => {
+          signIn({ kind: "driver", userName: "Driver, Leroy" });
+          router.push("/driver");
+        }}
+        className="mt-2 w-full rounded-2xl border border-line bg-white px-4 py-3 text-left font-semibold active:scale-[0.99]"
+      >
+        Driver (Spanish Town → Gun Creek) →
+      </button>
 
       <Card className="mt-8 bg-sand/50 text-sm text-ink/70">
         Prototype with dummy data. Orders are saved in this browser only.{" "}

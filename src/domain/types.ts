@@ -152,6 +152,78 @@ export interface OrderLine {
   addedFor?: string; // the original line id
 }
 
+/** One step of the box count chain (flow 4). */
+export type Stage = "packed" | "dropped" | "departed" | "collected" | "handed_over" | "checked_in";
+
+export interface BoxCheckpoint {
+  stage: Stage;
+  count: number;
+  at: string;
+  by: string;
+  /** Who took the boxes: Speedy's clerk, barge receiver, property boat captain. */
+  receiver?: string;
+  /** Small JPEG data URL (compressed on the phone). */
+  photo?: string;
+  tempF?: number;
+}
+
+export type CheckInReason = "short" | "damaged" | "wrong_item" | "expired" | "too_warm" | "not_received";
+
+export interface CheckInLine {
+  lineId: string;
+  result: "ok" | "problem";
+  reason?: CheckInReason;
+  /** Quantity affected (in the unit actually sent). */
+  qty?: number;
+  note?: string;
+  photo?: string;
+}
+
+export interface CheckIn {
+  at: string;
+  by: string;
+  /** Name typed as signature; "Accepted automatically" for the 48 h rule. */
+  signedBy: string;
+  boxes: number;
+  tempF?: number;
+  lines: CheckInLine[];
+  auto?: boolean;
+}
+
+export interface CreditRequest {
+  id: string;
+  lineId: string;
+  reason: CheckInReason;
+  qty: number;
+  amount: number;
+  note?: string;
+  photo?: string;
+  status: "requested" | "approved" | "disputed";
+  requestedAt: string;
+  decidedAt?: string;
+  decidedBy?: string;
+  disputeReason?: string;
+}
+
+/** Order desk task raised automatically (flow 4). */
+export interface Problem {
+  id: string;
+  kind: "count_off" | "no_boat";
+  orderId: string;
+  vendorOrderId: string | null;
+  propertyId: string;
+  stage: Stage | null;
+  expected: number | null;
+  got: number | null;
+  text: string;
+  createdAt: string;
+  dueBy: string; // fix within 4 h
+  status: "open" | "sorted";
+  sortedBy?: string;
+  sortedAt?: string;
+  resolution?: string;
+}
+
 export interface VendorOrder {
   id: string; // MB-3001-RW
   orderId: string;
@@ -172,6 +244,10 @@ export interface VendorOrder {
   vendorNote: string;
   /** Times the order desk sent a reminder. */
   reminders: number;
+  /** Flow 4: box count chain after "packed" (packed = boxesPacked). */
+  checkpoints: BoxCheckpoint[];
+  checkIn: CheckIn | null;
+  credits: CreditRequest[];
 }
 
 export type OrderStatus = "ordered" | "confirmed" | "on_the_way" | "arrived" | "checked_in" | "closed";
@@ -197,7 +273,7 @@ export interface Order {
 }
 
 export interface Session {
-  kind: "buyer" | "vendor" | "team";
+  kind: "buyer" | "vendor" | "team" | "driver";
   userName: string;
   propertyId?: string;
   vendorId?: string;

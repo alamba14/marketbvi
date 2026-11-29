@@ -84,3 +84,9 @@ export function eveningBefore(deliveryDate: string): string {
   const prev = addDays(deliveryDate, -1);
   return weekdayOf(prev) === 0 ? addDays(prev, -1) : prev;
 }
+
+/** "11:50 am" for an instant, in Tortola time. */
+export function formatTime(d: Date): string {
+  const l = local(d);
+  return friendlyTime(`${l.getUTCHours()}:${String(l.getUTCMinutes()).padStart(2, "0")}`);
+}
