@@ -58,6 +58,17 @@ export default function SignIn() {
         ))}
       </div>
 
+      <h2 className="mt-8 mb-2 text-lg font-bold">MarketBVI team</h2>
+      <button
+        onClick={() => {
+          signIn({ kind: "team", userName: "Order desk, Kay" });
+          router.push("/team");
+        }}
+        className="w-full rounded-2xl bg-ink px-4 py-3 text-left font-semibold text-white active:scale-[0.99]"
+      >
+        Order desk →
+      </button>
+
       <Card className="mt-8 bg-sand/50 text-sm text-ink/70">
         Prototype with dummy data. Orders are saved in this browser only.{" "}
         <button className="font-semibold text-coral underline" onClick={() => getRepo().resetDemo()}>

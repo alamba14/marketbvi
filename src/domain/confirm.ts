@@ -1,0 +1,187 @@
+// Flow 2: the vendor packs and confirms. Pure rules — no I/O.
+// The vendor sees every line before confirming and can short, mark out,
+// swap, change a price or offer another day. Every change is shown to the
+// buyer at once and answered in flow 3 (by 9:30 pm, or the 9:30 rule).
+import { addDays, formatDay, tortolaInstant, weekdayOf } from "./dates";
+import { plannerSettings } from "./settings";
+import { cents, computeCharges, usd } from "./money";
+import type { DayCharges, LineChange, OrderLine, Vendor, VendorOrder } from "./types";
+
+export interface LineConfirmation {
+  qtyConfirmed: number;
+  change: LineChange | null;
+}
+
+export interface ConfirmInput {
+  lines: Record<string, LineConfirmation>;
+  boxesPacked: number;
+  heavyBoxesPacked: number;
+  newDayOffer: string | null;
+  vendorNote: string;
+}
+
+/** Start state for the confirm screen: everything as ordered. */
+export function draftConfirmation(vo: VendorOrder): ConfirmInput {
+  return {
+    lines: Object.fromEntries(vo.lines.map((l) => [l.id, { qtyConfirmed: l.qtyConfirmed ?? l.qtyOrdered, change: l.change }])),
+    boxesPacked: vo.boxesPacked ?? vo.shipment.estBoxes,
+    heavyBoxesPacked: vo.heavyBoxesPacked ?? vo.shipment.estHeavyBoxes,
+    newDayOffer: vo.newDayOffer,
+    vendorNote: vo.vendorNote,
+  };
+}
+
+/** Fill in the implied change: fewer than ordered = short, none = out. */
+export function normalizeLine(line: OrderLine, c: LineConfirmation): LineConfirmation {
+  const qty = Math.max(0, Math.min(c.qtyConfirmed, line.qtyOrdered));
+  const change = c.change;
+  if (change?.kind === "out" || change?.kind === "swap") return { qtyConfirmed: 0, change };
+  if (change?.kind === "price") return { qtyConfirmed: qty, change };
+  if (qty === 0) return { qtyConfirmed: 0, change: { kind: "out", reason: change?.reason } };
+  if (qty < line.qtyOrdered) return { qtyConfirmed: qty, change: { kind: "short", reason: change?.reason } };
+  return { qtyConfirmed: qty, change: null };
+}
+
+/** Everything that would stop the vendor confirming. Empty = OK. */
+export function validateConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: Vendor): string[] {
+  const errors: string[] = [];
+  let shipsSomething = false;
+  for (const line of vo.lines) {
+    const raw = input.lines[line.id];
+    if (!raw) {
+      errors.push(`${line.name}: missing`);
+      continue;
+    }
+    const c = normalizeLine(line, raw);
+    if (c.change?.kind === "swap") {
+      if (!(c.change.qty > 0)) errors.push(`${line.name}: how many of the swap?`);
+      if (c.change.productId === line.productId) errors.push(`${line.name}: pick a different product to swap`);
+      shipsSomething = true;
+    }
+    if (c.change?.kind === "price") {
+      if (!(c.change.newPrice > 0)) errors.push(`${line.name}: enter the new price`);
+      else if (cents(c.change.newPrice) === cents(line.price)) errors.push(`${line.name}: the new price is the same as the old one`);
+    }
+    if (c.qtyConfirmed > 0) shipsSomething = true;
+  }
+
+  if (shipsSomething) {
+    if (!Number.isInteger(input.boxesPacked) || input.boxesPacked < 1) errors.push("How many boxes did you pack?");
+  } else if (input.boxesPacked !== 0) {
+    errors.push("Nothing ships, so boxes packed should be 0");
+  }
+  if (!Number.isInteger(input.heavyBoxesPacked) || input.heavyBoxesPacked < 0 || input.heavyBoxesPacked > input.boxesPacked) {
+    errors.push("Heavy boxes can't be more than boxes packed");
+  }
+
+  if (input.newDayOffer) {
+    const d = input.newDayOffer;
+    if (d <= vo.shipment.deliveryDate) errors.push("The new day must be after the original day");
+    else if (weekdayOf(d) === 0) errors.push("No deliveries on Sunday");
+    else if (!vendor.deliveryDays.includes(weekdayOf(d))) errors.push(`${vendor.name} doesn't deliver on ${formatDay(d)}`);
+  }
+  return errors;
+}
+
+/** Days a vendor can offer instead: the next 6 days it delivers after the original. */
+export function newDayOptions(vo: VendorOrder, vendor: Vendor, count = 4): string[] {
+  const out: string[] = [];
+  for (let i = 1; out.length < count && i <= 14; i++) {
+    const d = addDays(vo.shipment.deliveryDate, i);
+    if (weekdayOf(d) !== 0 && vendor.deliveryDays.includes(weekdayOf(d))) out.push(d);
+  }
+  return out;
+}
+
+/** Apply a valid confirmation. Throws if invalid (the repo calls this; the UI validates first). */
+export function applyConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: Vendor, who: string, at: string): VendorOrder {
+  const errors = validateConfirmation(vo, input, vendor);
+  if (errors.length) throw new Error(errors.join(". "));
+  const lines = vo.lines.map((l) => {
+    const c = normalizeLine(l, input.lines[l.id]);
+    return { ...l, qtyConfirmed: c.qtyConfirmed, change: c.change };
+  });
+  const next: VendorOrder = {
+    ...vo,
+    lines,
+    boxesPacked: input.boxesPacked,
+    heavyBoxesPacked: input.heavyBoxesPacked,
+    newDayOffer: input.newDayOffer,
+    vendorNote: input.vendorNote.trim(),
+    confirmedAt: at,
+    confirmedBy: who,
+    status: "confirmed",
+  };
+  next.status = changeCount(next) > 0 ? "confirmed_with_changes" : "confirmed";
+  return next;
+}
+
+export function changeCount(vo: VendorOrder): number {
+  return vo.lines.filter((l) => l.change).length + (vo.newDayOffer ? 1 : 0);
+}
+
+/** Plain-English line for the buyer and the thread. */
+export function describeChange(line: OrderLine): string | null {
+  const c = line.change;
+  if (!c) return null;
+  const why = c.reason ? ` — ${c.reason}` : "";
+  switch (c.kind) {
+    case "short":
+      return `${line.name}: ${line.qtyConfirmed} of ${line.qtyOrdered} ${line.unit}${why}`;
+    case "out":
+      return `${line.name}: out of stock${c.backOn ? `, back ${formatDay(c.backOn)}` : ""}${why}`;
+    case "swap":
+      return `${line.name} → ${c.qty} ${c.unit} ${c.name} at ${usd(c.price)}/${c.unit}${why}`;
+    case "price":
+      return `${line.name}: price ${usd(line.price)} → ${usd(c.newPrice)}/${line.unit}${why}`;
+  }
+}
+
+/** Goods value as confirmed (proposed swaps and prices included, pending the chef's answer). */
+export function confirmedGoods(vo: VendorOrder): number {
+  return cents(
+    vo.lines.reduce((n, l) => {
+      if (l.qtyConfirmed === null) return n + l.price * l.qtyOrdered;
+      if (l.change?.kind === "swap") return n + l.change.price * l.change.qty;
+      const price = l.change?.kind === "price" ? l.change.newPrice : l.price;
+      return n + price * l.qtyConfirmed;
+    }, 0),
+  );
+}
+
+/** MarketBVI charges per delivery day, from packed boxes where vendors have confirmed and estimates where not. */
+export function chargesForVendorOrders(vos: VendorOrder[]): DayCharges[] {
+  const days = [...new Set(vos.map((v) => v.shipment.deliveryDate))].sort();
+  return days.map((deliveryDate) => {
+    const sh = vos.filter((v) => v.shipment.deliveryDate === deliveryDate);
+    const boxes = (v: VendorOrder) => v.boxesPacked ?? v.shipment.estBoxes;
+    const heavy = (v: VendorOrder) => v.heavyBoxesPacked ?? v.shipment.estHeavyBoxes;
+    const speedys = sh.filter((v) => v.shipment.route !== "barge");
+    return {
+      deliveryDate,
+      charges: computeCharges({
+        goods: sh.reduce((n, v) => n + confirmedGoods(v), 0),
+        gunCreekBoxes: sh.filter((v) => v.shipment.route === "speedys_gun_creek").reduce((n, v) => n + boxes(v), 0),
+        speedysBoxes: speedys.reduce((n, v) => n + boxes(v), 0),
+        speedysHeavyBoxes: speedys.reduce((n, v) => n + heavy(v), 0),
+      }),
+    };
+  });
+}
+
+export const isConfirmed = (vo: VendorOrder) => vo.status !== "sent";
+
+/** Changes waiting for the chef across a whole order. */
+export function orderChangeCount(vos: VendorOrder[]): number {
+  return vos.reduce((n, v) => n + changeCount(v), 0);
+}
+
+export type ConfirmUrgency = "waiting" | "due_now" | "late";
+
+/** Order desk view of an unconfirmed vendor order: before 8 pm waiting, 8–8:15 due now, after 8:15 late (call). */
+export function confirmUrgency(vo: VendorOrder, now: Date): ConfirmUrgency {
+  const day = addDays(vo.shipment.deliveryDate, -1);
+  if (now < tortolaInstant(day, plannerSettings.vendorConfirmBy)) return "waiting";
+  if (now < tortolaInstant(day, plannerSettings.orderDeskCallAt)) return "due_now";
+  return "late";
+}

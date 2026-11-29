@@ -20,6 +20,7 @@ export const plannerSettings = {
   bargeThresholdBoxes: 8, // whole order above this on a barge day → barge vendors go on the barge
   orderCutoff: "18:00", // evening before delivery
   vendorConfirmBy: "20:00",
+  orderDeskCallAt: "20:15", // unconfirmed vendors become "Late — call now"
   changesAnswerBy: "21:30",
   lookaheadDays: 7,
 } as const;

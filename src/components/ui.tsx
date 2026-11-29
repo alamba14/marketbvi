@@ -65,8 +65,10 @@ export function Pill({ tone = "grey", children }: { tone?: "grey" | "palm" | "ma
   );
 }
 
-export function Stepper({ value, onChange, unit, disabled }: { value: number; onChange: (n: number) => void; unit: string; disabled?: boolean }) {
-  if (value === 0) {
+export function Stepper({
+  value, onChange, unit, disabled, max, zeroAsAdd = true,
+}: { value: number; onChange: (n: number) => void; unit: string; disabled?: boolean; max?: number; zeroAsAdd?: boolean }) {
+  if (value === 0 && zeroAsAdd) {
     return (
       <button
         disabled={disabled}
@@ -80,12 +82,12 @@ export function Stepper({ value, onChange, unit, disabled }: { value: number; on
   }
   return (
     <div className="flex items-center rounded-xl border border-palm/25 bg-white">
-      <button onClick={() => onChange(value - 1)} aria-label="Less" className="grid h-11 w-10 place-items-center text-xl text-palm">−</button>
+      <button onClick={() => onChange(Math.max(0, value - 1))} disabled={value <= 0} aria-label="Less" className="grid h-11 w-10 place-items-center text-xl text-palm disabled:text-ink/20">−</button>
       <div className="min-w-10 text-center leading-tight">
         <div className="font-display text-lg font-bold">{value}</div>
         <div className="-mt-0.5 text-[10px] text-ink/55">{unit}</div>
       </div>
-      <button onClick={() => onChange(value + 1)} aria-label="More" className="grid h-11 w-10 place-items-center text-xl text-palm">+</button>
+      <button onClick={() => onChange(value + 1)} disabled={max !== undefined && value >= max} aria-label="More" className="grid h-11 w-10 place-items-center text-xl text-palm disabled:text-ink/20">+</button>
     </div>
   );
 }

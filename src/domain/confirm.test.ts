@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { mockRepo } from "../data/mock/mockRepo";
+import { vendors } from "../data/mock/seed";
+import { applyConfirmation, confirmUrgency, changeCount, chargesForVendorOrders, confirmedGoods, describeChange, draftConfirmation, newDayOptions, validateConfirmation } from "./confirm";
+import type { VendorOrder } from "./types";
+
+const gf = vendors.find((v) => v.id === "gourmet-foods")!;
+const st = vendors.find((v) => v.id === "steakation")!;
+const at = "2026-11-30T23:00:00Z";
+
+let vo: VendorOrder;
+beforeEach(async () => {
+  await mockRepo.resetDemo();
+  // Leverick Bay, Tuesday 01/12: Gourmet Foods 3 × frozen mahi ($89), 10 lb lamb ($18.50)
+  const { vendorOrders } = await mockRepo.placeOrder(
+    { propertyId: "leverick-bay", deliveryDate: "2026-12-01", lines: [{ productId: "gf-mahi-frozen", qty: 3 }, { productId: "gf-lamb", qty: 10 }], notes: {} },
+    "Chef Dwayne",
+  );
+  vo = vendorOrders[0];
+});
+
+describe("vendor confirmation", () => {
+  it("confirming as ordered = confirmed, no changes", () => {
+    const next = applyConfirmation(vo, draftConfirmation(vo), gf, "Gourmet Foods office", at);
+    expect(next.status).toBe("confirmed");
+    expect(changeCount(next)).toBe(0);
+    expect(next.lines.every((l) => l.qtyConfirmed === l.qtyOrdered)).toBe(true);
+    expect(next.boxesPacked).toBe(vo.shipment.estBoxes);
+  });
+
+  it("fewer than ordered becomes a short; zero becomes out", () => {
+    const input = draftConfirmation(vo);
+    const [mahi, lamb] = vo.lines;
+    input.lines[mahi.id] = { qtyConfirmed: 2, change: null };
+    input.lines[lamb.id] = { qtyConfirmed: 0, change: null };
+    const next = applyConfirmation(vo, input, gf, "GF", at);
+    expect(next.status).toBe("confirmed_with_changes");
+    expect(next.lines[0].change?.kind).toBe("short");
+    expect(next.lines[1].change?.kind).toBe("out");
+    expect(describeChange(next.lines[0])).toBe("Mahi mahi portions, frozen: 2 of 3 case");
+    expect(changeCount(next)).toBe(2);
+  });
+
+  it("swap and price change count toward the confirmed value", () => {
+    const input = draftConfirmation(vo);
+    const [mahi, lamb] = vo.lines;
+    input.lines[mahi.id] = { qtyConfirmed: 0, change: { kind: "swap", productId: "gf-shrimp", name: "Shrimp 16/20, frozen", pack: "Case 10 lb", unit: "case", qty: 2, price: 145 } };
+    input.lines[lamb.id] = { qtyConfirmed: 10, change: { kind: "price", newPrice: 19.75 } };
+    const next = applyConfirmation(vo, input, gf, "GF", at);
+    expect(confirmedGoods(next)).toBe(2 * 145 + 10 * 19.75);
+    expect(describeChange(next.lines[1])).toBe("Silver Fern lamb rack: price $18.50 → $19.75/lb");
+  });
+
+  it("rejects bad input", () => {
+    const input = draftConfirmation(vo);
+    input.boxesPacked = 0;
+    expect(validateConfirmation(vo, input, gf)).toContain("How many boxes did you pack?");
+    input.boxesPacked = 2;
+    input.heavyBoxesPacked = 3;
+    expect(validateConfirmation(vo, input, gf)).toContain("Heavy boxes can't be more than boxes packed");
+    input.heavyBoxesPacked = 0;
+    input.lines[vo.lines[1].id] = { qtyConfirmed: 10, change: { kind: "price", newPrice: 18.5 } };
+    expect(validateConfirmation(vo, input, gf)[0]).toMatch(/same as the old one/);
+  });
+
+  it("everything out: 0 boxes is fine", () => {
+    const input = draftConfirmation(vo);
+    for (const l of vo.lines) input.lines[l.id] = { qtyConfirmed: 0, change: null };
+    input.boxesPacked = 0;
+    input.heavyBoxesPacked = 0;
+    expect(validateConfirmation(vo, input, gf)).toEqual([]);
+  });
+
+  it("another day must be one the vendor delivers, after the original, never Sunday", () => {
+    const input = draftConfirmation(vo);
+    input.newDayOffer = "2026-12-06"; // Sunday
+    expect(validateConfirmation(vo, input, gf)).toContain("No deliveries on Sunday");
+    input.newDayOffer = "2026-11-30";
+    expect(validateConfirmation(vo, input, gf)).toContain("The new day must be after the original day");
+    input.newDayOffer = "2026-12-02"; // Wednesday — Steakation only Tue/Thu/Sat
+    expect(validateConfirmation(vo, input, st)[0]).toMatch(/doesn't deliver/);
+    expect(newDayOptions(vo, st)).toEqual(["2026-12-03", "2026-12-05", "2026-12-08", "2026-12-10"]);
+  });
+
+  it("charges use packed boxes once confirmed", () => {
+    const input = draftConfirmation(vo);
+    input.boxesPacked = 5;
+    const next = applyConfirmation(vo, input, gf, "GF", at);
+    const [day] = chargesForVendorOrders([next]);
+    expect(day.charges.gunCreek).toBe(35 + 2 * 8); // 5 boxes
+    expect(day.charges.freight).toBe(5 * 6);
+  });
+});
+
+describe("repo: confirming updates the order", () => {
+  it("order becomes confirmed when every vendor has confirmed, and the thread logs it", async () => {
+    const r = await mockRepo.confirmVendorOrder("gourmet-foods", vo.id, draftConfirmation(vo), { who: "Gourmet Foods office" });
+    expect(r.status).toBe("confirmed");
+    const got = await mockRepo.getOrder("leverick-bay", vo.orderId);
+    expect(got!.order.status).toBe("confirmed");
+    expect(got!.order.events.at(-1)!.text).toMatch(/Gourmet Foods confirmed/);
+  });
+
+  it("a vendor can't confirm another vendor's order", async () => {
+    await expect(mockRepo.confirmVendorOrder("tico", vo.id, draftConfirmation(vo), { who: "TICO" })).rejects.toThrow();
+  });
+
+  it("order desk confirming on behalf is logged as such", async () => {
+    await mockRepo.confirmVendorOrder("gourmet-foods", vo.id, draftConfirmation(vo), { who: "MarketBVI · Order desk", onBehalfOf: "Gourmet Foods" });
+    const got = await mockRepo.getOrder("leverick-bay", vo.orderId);
+    expect(got!.order.events.at(-1)).toMatchObject({ who: "MarketBVI · Order desk", onBehalfOf: "Gourmet Foods" });
+  });
+});
+
+describe("order desk urgency", () => {
+  it("waiting before 8 pm, due 8–8:15, late after 8:15 (the evening before)", () => {
+    // delivery Tue 01/12 → evening of Mon 30/11; 20:00 Tortola = 00:00 UTC Tue
+    expect(confirmUrgency(vo, new Date("2026-11-30T23:59:00Z"))).toBe("waiting");
+    expect(confirmUrgency(vo, new Date("2026-12-01T00:10:00Z"))).toBe("due_now");
+    expect(confirmUrgency(vo, new Date("2026-12-01T00:16:00Z"))).toBe("late");
+  });
+});

@@ -6,6 +6,7 @@ import { Card, ButtonLink, Screen, Title } from "@/components/ui";
 import { addDays, countdown, formatDay, friendlyTime } from "@/domain/dates";
 import { deliveryDayOptions, orderCutoff } from "@/domain/planner";
 import { plannerSettings } from "@/domain/settings";
+import { orderChangeCount } from "@/domain/confirm";
 import { useCart, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 
@@ -13,7 +14,10 @@ export default function Home() {
   const session = useSession((s) => s.session)!;
   const propertyId = session.propertyId!;
   const { data: property } = useRepo((r) => r.getProperty(propertyId), [propertyId]);
-  const { data: orders = [] } = useRepo((r) => r.listOrders(propertyId), [propertyId]);
+  const { data: full = [] } = useRepo(
+    async (r) => Promise.all((await r.listOrders(propertyId)).map((o) => r.getOrder(propertyId, o.id))).then((xs) => xs.filter((x) => x !== null)),
+    [propertyId],
+  );
   const cartLines = useCart((s) => s.carts[propertyId]?.lines.length ?? 0);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -22,7 +26,15 @@ export default function Home() {
   }, []);
 
   const next = deliveryDayOptions(now, 1)[0];
-  const active = orders.filter((o) => o.status !== "closed");
+  const active = full.filter((f) => f.order.status !== "closed");
+  const toReview = active.filter((f) => orderChangeCount(f.vendorOrders) > 0);
+  const statusLine = (f: (typeof full)[number]) => {
+    const n = orderChangeCount(f.vendorOrders);
+    const waiting = f.vendorOrders.filter((v) => v.status === "sent").length;
+    if (n) return `${n} change${n === 1 ? "" : "s"} to review`;
+    if (waiting) return `waiting for ${waiting} vendor${waiting === 1 ? "" : "s"} to confirm`;
+    return "all vendors confirmed";
+  };
 
   return (
     <Screen>
@@ -41,18 +53,27 @@ export default function Home() {
         </ButtonLink>
       </Card>
 
-      <h2 className="mt-6 mb-2 text-lg font-bold">On the way</h2>
+      {toReview.map((f) => (
+        <Link key={f.order.id} href={`/buyer/orders/${f.order.id}`} className="mt-4 block rounded-2xl border border-coral/40 bg-coral/5 p-4">
+          <p className="font-display text-lg font-bold text-coral">
+            {orderChangeCount(f.vendorOrders)} change{orderChangeCount(f.vendorOrders) === 1 ? "" : "s"} to your {formatDay(f.order.requestedDate).split(" ")[0]} order
+          </p>
+          <p className="text-sm text-ink/70">Answer tonight by {friendlyTime(plannerSettings.changesAnswerBy)} → Review</p>
+        </Link>
+      ))}
+
+      <h2 className="mt-6 mb-2 text-lg font-bold">Your orders</h2>
       {active.length === 0 ? (
         <p className="text-ink/60">No open orders.</p>
       ) : (
         <ul className="space-y-2">
-          {active.slice(0, 5).map((o) => (
+          {active.slice(0, 5).map(({ order: o, ...f }) => (
             <li key={o.id}>
               <Link href={`/buyer/orders/${o.id}`} className="flex items-center justify-between rounded-2xl border border-line bg-white px-4 py-3">
                 <span>
                   <span className="block font-semibold">For {formatDay(o.requestedDate)}</span>
                   <span className="text-sm text-ink/60">
-                    {o.id} · {o.vendorOrderIds.length} vendor{o.vendorOrderIds.length === 1 ? "" : "s"} · waiting for confirmations
+                    {o.id} · {o.vendorOrderIds.length} vendor{o.vendorOrderIds.length === 1 ? "" : "s"} · {statusLine({ order: o, ...f })}
                   </span>
                 </span>
                 <span className="text-palm">→</span>
@@ -62,7 +83,7 @@ export default function Home() {
         </ul>
       )}
 
-      <p className="mt-8 text-center text-sm text-ink/45">Changes to review, check-in and Pay arrive with flows 3–5.</p>
+      <p className="mt-8 text-center text-sm text-ink/45">Answering changes, check-in and Pay arrive with flows 3–5.</p>
     </Screen>
   );
 }

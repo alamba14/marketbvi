@@ -2,11 +2,13 @@
 // localStorage so the buyer and vendor screens share them in one demo.
 import { minimumShortfalls, planOrder, vendorConfirmBy } from "@/domain/planner";
 import { usd } from "@/domain/money";
+import { applyConfirmation, changeCount, chargesForVendorOrders, describeChange } from "@/domain/confirm";
+import { formatDay } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
 import type { MarketRepo } from "../repo";
 import { products, properties, vendors } from "./seed";
 
-const KEY = "mbvi-dev-v1";
+const KEY = "mbvi-dev-v2"; // bump when the stored shape changes
 
 interface DB {
   nextOrderNo: number;
@@ -80,7 +82,7 @@ export const mockRepo: MarketRepo = {
       const vLines: OrderLine[] = lines
         .map((l) => ({ l, p: products.find((x) => x.id === l.productId)! }))
         .filter(({ p }) => p && p.vendorId === shipment.vendorId)
-        .map(({ l, p }, i) => ({ id: `${orderId}-${vendorCode(p.vendorId)}-${i + 1}`, productId: p.id, name: p.name, pack: p.pack, unit: p.unit, qtyOrdered: l.qty, price: p.price }));
+        .map(({ l, p }, i) => ({ id: `${orderId}-${vendorCode(p.vendorId)}-${i + 1}`, productId: p.id, name: p.name, pack: p.pack, unit: p.unit, qtyOrdered: l.qty, price: p.price, qtyConfirmed: null, change: null }));
       return {
         id: `${orderId}-${vendorCode(shipment.vendorId)}`,
         orderId,
@@ -91,6 +93,13 @@ export const mockRepo: MarketRepo = {
         lines: vLines,
         note: cart.notes[shipment.vendorId] ?? "",
         confirmBy: vendorConfirmBy(shipment.deliveryDate).toISOString(),
+        confirmedAt: null,
+        confirmedBy: null,
+        boxesPacked: null,
+        heavyBoxesPacked: null,
+        newDayOffer: null,
+        vendorNote: "",
+        reminders: 0,
       };
     });
 
@@ -128,6 +137,52 @@ export const mockRepo: MarketRepo = {
   },
   async getVendorOrder(vendorId, vendorOrderId) {
     return load().vendorOrders.find((v) => v.id === vendorOrderId && v.vendorId === vendorId) ?? null;
+  },
+
+  async confirmVendorOrder(vendorId, vendorOrderId, input, actor) {
+    const db = load();
+    const vo = db.vendorOrders.find((v) => v.id === vendorOrderId && v.vendorId === vendorId);
+    if (!vo) throw new Error("Order not found");
+    const vendor = vendors.find((v) => v.id === vendorId)!;
+    const now = new Date().toISOString();
+    const next = applyConfirmation(vo, input, vendor, actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : actor.who, now);
+    const vendorOrders = db.vendorOrders.map((v) => (v.id === next.id ? next : v));
+
+    const order = db.orders.find((o) => o.id === vo.orderId)!;
+    const siblings = vendorOrders.filter((v) => v.orderId === order.id);
+    const n = changeCount(next);
+    const changes = next.lines.map(describeChange).filter(Boolean) as string[];
+    if (next.newDayOffer) changes.push(`Can't make ${formatDay(next.shipment.deliveryDate)} — offers ${formatDay(next.newDayOffer)}`);
+    const text =
+      `${vendor.name} confirmed` +
+      (n ? ` with ${n} change${n === 1 ? "" : "s"}: ${changes.join("; ")}` : "") +
+      ` · ${next.boxesPacked} box${next.boxesPacked === 1 ? "" : "es"} packed` +
+      (next.vendorNote ? ` · “${next.vendorNote}”` : "");
+    const updated = {
+      ...order,
+      status: siblings.every((v) => v.status !== "sent") ? ("confirmed" as const) : order.status,
+      estimatedCharges: chargesForVendorOrders(siblings),
+      events: [...order.events, { at: now, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text }],
+    };
+    save({ ...db, vendorOrders, orders: db.orders.map((o) => (o.id === order.id ? updated : o)) });
+    return next;
+  },
+
+  async listAllVendorOrders() {
+    return load().vendorOrders;
+  },
+
+  async remindVendor(vendorOrderId, actor) {
+    const db = load();
+    const vo = db.vendorOrders.find((v) => v.id === vendorOrderId);
+    if (!vo) throw new Error("Order not found");
+    const vendor = vendors.find((v) => v.id === vo.vendorId)!;
+    const now = new Date().toISOString();
+    save({
+      ...db,
+      vendorOrders: db.vendorOrders.map((v) => (v.id === vendorOrderId ? { ...v, reminders: v.reminders + 1 } : v)),
+      orders: db.orders.map((o) => (o.id === vo.orderId ? { ...o, events: [...o.events, { at: now, who: actor.who, text: `Reminder sent to ${vendor.name} to confirm` }] } : o)),
+    });
   },
 
   async resetDemo() {

@@ -107,6 +107,13 @@ export type VendorOrderStatus =
   | "handed_over"
   | "checked_in";
 
+/** What the vendor changed on a line when confirming. Answered by the chef in flow 3. */
+export type LineChange =
+  | { kind: "short"; reason?: string }
+  | { kind: "out"; backOn?: string; reason?: string }
+  | { kind: "swap"; productId: string; name: string; pack: string; unit: string; qty: number; price: number; reason?: string }
+  | { kind: "price"; newPrice: number; reason?: string };
+
 export interface OrderLine {
   id: string;
   productId: string;
@@ -115,6 +122,9 @@ export interface OrderLine {
   unit: string;
   qtyOrdered: number;
   price: number; // vendor price at the time of ordering; locks at confirmation
+  /** Set when the vendor confirms. Equals qtyOrdered when nothing changed; 0 when out or swapped. */
+  qtyConfirmed: number | null;
+  change: LineChange | null;
 }
 
 export interface VendorOrder {
@@ -127,6 +137,15 @@ export interface VendorOrder {
   lines: OrderLine[];
   note: string;
   confirmBy: string; // ISO timestamp (8 pm the evening before delivery)
+  confirmedAt: string | null;
+  confirmedBy: string | null;
+  boxesPacked: number | null;
+  heavyBoxesPacked: number | null;
+  /** Vendor can't make the day and offers another (whole vendor order). */
+  newDayOffer: string | null;
+  vendorNote: string;
+  /** Times the order desk sent a reminder. */
+  reminders: number;
 }
 
 export type OrderStatus = "ordered" | "confirmed" | "on_the_way" | "arrived" | "checked_in" | "closed";
@@ -152,7 +171,7 @@ export interface Order {
 }
 
 export interface Session {
-  kind: "buyer" | "vendor";
+  kind: "buyer" | "vendor" | "team";
   userName: string;
   propertyId?: string;
   vendorId?: string;
