@@ -13,7 +13,7 @@
 - Buyer sees each change at once on the order; order status → Confirmed when all vendors confirm
 - Order desk list of vendors not confirmed at 8:15 pm (first team screen)
 
-## Open questions for the founder
-- Sunday deliveries in v1? (planner currently offers Mon–Sat only)
-- Vendor minimum: warn only (current) or block sending?
-- Heavy-box estimate before packing: currently 1 heavy box per heavy product line
+## Decisions (founder, 28/11/2026)
+- No Sunday deliveries in v1 (planner offers Mon–Sat).
+- Vendor minimums warn **and** block sending until met or the lines are removed (enforced in the cart and in placeOrder).
+- Heavy-box estimate before packing: 1 heavy box per heavy product line — approved.

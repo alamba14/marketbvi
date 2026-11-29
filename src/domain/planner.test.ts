@@ -59,3 +59,15 @@ describe("planner", () => {
     expect(plan.charges[0].charges.freight).toBeGreaterThan(0);
   });
 });
+
+describe("vendor minimums", () => {
+  it("flags vendors below their minimum", async () => {
+    const { minimumShortfalls } = await import("./planner");
+    // TICO minimum $150; 2 cases Carib = $76
+    const plan = planOrder({ property: prop("leverick-bay"), vendors, products, lines: [line("ti-carib", 2), line("rw-limes", 1)], requestedDate: "2026-12-01" });
+    const short = minimumShortfalls(plan.shipments, vendors);
+    expect(short).toHaveLength(1);
+    expect(short[0].vendorId).toBe("tico");
+    expect(short[0].missing).toBe(74);
+  });
+});

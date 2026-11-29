@@ -1,6 +1,7 @@
 // Dummy-data implementation of MarketRepo. Orders live in the browser's
 // localStorage so the buyer and vendor screens share them in one demo.
-import { planOrder, vendorConfirmBy } from "@/domain/planner";
+import { minimumShortfalls, planOrder, vendorConfirmBy } from "@/domain/planner";
+import { usd } from "@/domain/money";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
 import type { MarketRepo } from "../repo";
 import { products, properties, vendors } from "./seed";
@@ -67,6 +68,9 @@ export const mockRepo: MarketRepo = {
     const plan = planOrder({ property, vendors, products, lines, requestedDate: cart.deliveryDate });
     const shipments = plan.shipments.filter((s) => !s.excluded);
     if (shipments.length === 0) throw new Error("None of these vendors can deliver to you — ask the order desk");
+
+    const short = minimumShortfalls(shipments, vendors);
+    if (short.length) throw new Error(short.map((m) => `${m.vendorName} needs ${usd(m.missing)} more to reach its ${usd(m.minimum)} minimum`).join(". "));
 
     const db = load();
     const orderId = `MB-${db.nextOrderNo}`;

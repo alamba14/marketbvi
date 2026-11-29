@@ -180,3 +180,22 @@ export const routeLabel: Record<PlannedShipment["route"], string> = {
   speedys_spanish_town: "Speedy's → Spanish Town",
   barge: "Trellis Bay barge",
 };
+
+export interface MinimumShortfall {
+  vendorId: string;
+  vendorName: string;
+  minimum: number;
+  goods: number;
+  missing: number;
+}
+
+/** Vendors whose order is below their minimum. An order with any shortfall can't be sent. */
+export function minimumShortfalls(shipments: PlannedShipment[], vendors: Vendor[]): MinimumShortfall[] {
+  return shipments
+    .filter((s) => !s.excluded)
+    .flatMap((s) => {
+      const v = vendors.find((x) => x.id === s.vendorId);
+      if (!v || v.minimumOrder <= 0 || s.goods >= v.minimumOrder) return [];
+      return [{ vendorId: v.id, vendorName: v.name, minimum: v.minimumOrder, goods: s.goods, missing: cents(v.minimumOrder - s.goods) }];
+    });
+}

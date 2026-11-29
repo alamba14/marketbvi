@@ -6,7 +6,7 @@ import { Button, ButtonLink, Card, Empty, Pill, Row, Screen, Stepper, Title, cx 
 import { getRepo } from "@/data/repo";
 import { addDays, countdown, dayChip, formatDay, friendlyTime } from "@/domain/dates";
 import { usd } from "@/domain/money";
-import { deliveryDayOptions, orderCutoff, planOrder, routeLabel } from "@/domain/planner";
+import { deliveryDayOptions, minimumShortfalls, orderCutoff, planOrder, routeLabel } from "@/domain/planner";
 import { feeSettings, plannerSettings } from "@/domain/settings";
 import type { PlannedShipment } from "@/domain/types";
 import { useCart, useSession } from "@/state/stores";
@@ -78,6 +78,7 @@ export default function CartPage() {
   );
   const serviceRates = [...new Set(plan.charges.map((d) => Math.round(d.charges.serviceRate * 100)))];
   const cutoff = orderCutoff(day);
+  const shortfalls = minimumShortfalls(plan.shipments, vendors);
 
   async function send() {
     setSending(true);
@@ -158,7 +159,7 @@ export default function CartPage() {
       {plan.shipments.map((s) => {
         const vendor = vendorById.get(s.vendorId)!;
         const vLines = lines.filter((l) => productById.get(l.productId)?.vendorId === s.vendorId);
-        const belowMin = vendor.minimumOrder > 0 && s.goods < vendor.minimumOrder;
+        const belowMin = shortfalls.find((m) => m.vendorId === s.vendorId);
         return (
           <Card key={s.vendorId} className={cx("mt-4", s.excluded && "opacity-60")}>
             <div className="flex items-start justify-between gap-2">
@@ -174,8 +175,8 @@ export default function CartPage() {
               <p className="font-semibold tabular-nums">{usd(s.goods)}</p>
             </div>
             {belowMin && (
-              <p className="mt-2 rounded-lg bg-mango/15 px-3 py-2 text-sm">
-                {vendor.name} minimum is {usd(vendor.minimumOrder)} — add {usd(vendor.minimumOrder - s.goods)} more, or they may decline.
+              <p className="mt-2 rounded-lg border border-coral/30 bg-coral/5 px-3 py-2 text-sm text-coral">
+                {vendor.name}&rsquo;s minimum is {usd(belowMin.minimum)}. Add {usd(belowMin.missing)} more, or remove these lines, to send your order.
               </p>
             )}
             <ul className="mt-2 divide-y divide-line">
@@ -242,7 +243,12 @@ export default function CartPage() {
 
       <div className="fixed inset-x-0 bottom-16 z-10 bg-gradient-to-t from-sea via-sea to-transparent px-4 pt-4 pb-3">
         <div className="mx-auto max-w-md">
-          <Button full onClick={send} disabled={sending || active.length === 0} className="h-14 text-base">
+          {shortfalls.length > 0 && (
+            <p className="mx-auto mb-2 w-fit rounded-full bg-white px-3 py-1 text-center text-sm font-semibold text-coral shadow-sm">
+              {shortfalls.length === 1 ? `${shortfalls[0].vendorName} is below its minimum` : `${shortfalls.length} vendors are below their minimum`}
+            </p>
+          )}
+          <Button full onClick={send} disabled={sending || active.length === 0 || shortfalls.length > 0} className="h-14 text-base">
             {sending ? "Sending…" : `Send order to ${active.length} vendor${active.length === 1 ? "" : "s"}`}
           </Button>
         </div>
