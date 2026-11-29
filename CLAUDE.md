@@ -38,6 +38,7 @@ src/components/demo/          demo-only controls (demo sign-in, demo cards) — 
 src/app/                      routes: / (demo sign-in), /buyer/*, /vendor/*, /team/* (later)
 supabase/migrations/          numbered SQL files, never edit an applied one — add a new one
 supabase/seed.sql             generated: npm run db:seed-sql (from src/data/mock/seed.ts)
+supabase/setup_all.sql        generated: npm run db:setup-sql (migrations + seed, pasted once into Supabase)
 ```
 
 ## Rules the code must keep

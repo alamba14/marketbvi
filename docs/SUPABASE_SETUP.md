@@ -8,15 +8,15 @@ About 30–45 minutes, once. Nothing here goes in chat or in the repo: keys and 
 3. Free plan is fine for the pilot (upgrade to Pro before go-live for daily backups).
 
 ## 2. Create the tables
-Supabase → **SQL Editor** → New query. Paste and run each file **in this order**, one at a time:
-1. `supabase/migrations/0001_init.sql`
-2. `supabase/migrations/0002_vendor_confirm.sql`
-3. `supabase/migrations/0003_answer_changes.sql`
-4. `supabase/migrations/0004_delivery_checkin.sql`
-5. `supabase/migrations/0005_settle.sql`
-6. `supabase/seed.sql` — demo properties, vendors and 31 demo products (the real 1,749-product file comes with the import screen)
+1. Open the file **`supabase/setup_all.sql`** (on GitHub: open the file → click **Raw** → select all → copy). It holds all five table files plus the demo starting data.
+2. Supabase → **SQL Editor** → **New query** → paste **the whole contents** (not the file name) → **Run**.
+3. It should say "Success. No rows returned". Run it **once** only.
 
-Each should say "Success. No rows returned". From now on these files are frozen: changes go in a new `0006_…sql`.
+Check: Supabase → **Table Editor** → `products` should show 31 rows.
+
+If it fails part-way and you need to start again: SQL Editor → run `drop schema public cascade; create schema public; grant all on schema public to postgres, anon, authenticated, service_role;` then run the file again. (Only on a fresh project with no real data.)
+
+From now on these tables are frozen: changes go in a new `supabase/migrations/0006_…sql`.
 
 ## 3. Sign-in settings
 Supabase → **Authentication**:

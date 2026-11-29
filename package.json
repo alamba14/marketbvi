@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:seed-sql": "node --experimental-strip-types --no-warnings scripts/gen-seed-sql.mts"
+    "db:seed-sql": "node --experimental-strip-types --no-warnings scripts/gen-seed-sql.mts",
+    "db:setup-sql": "node --experimental-strip-types --no-warnings scripts/gen-setup-sql.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
