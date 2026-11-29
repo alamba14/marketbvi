@@ -4,6 +4,7 @@
 // buyer at once and answered in flow 3 (by 9:30 pm, or the 9:30 rule).
 import { addDays, formatDay, tortolaInstant, weekdayOf } from "./dates";
 import { plannerSettings } from "./settings";
+import { finalGoods } from "./answers";
 import { cents, computeCharges, usd } from "./money";
 import type { DayCharges, LineChange, OrderLine, Vendor, VendorOrder } from "./types";
 
@@ -99,7 +100,9 @@ export function applyConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: 
   if (errors.length) throw new Error(errors.join(". "));
   const lines = vo.lines.map((l) => {
     const c = normalizeLine(l, input.lines[l.id]);
-    return { ...l, qtyConfirmed: c.qtyConfirmed, change: c.change };
+    // A changed change needs a fresh answer from the chef.
+    const same = JSON.stringify(c.change) === JSON.stringify(l.change);
+    return { ...l, qtyConfirmed: c.qtyConfirmed, change: c.change, answer: same ? l.answer : null };
   });
   const next: VendorOrder = {
     ...vo,
@@ -107,6 +110,7 @@ export function applyConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: 
     boxesPacked: input.boxesPacked,
     heavyBoxesPacked: input.heavyBoxesPacked,
     newDayOffer: input.newDayOffer,
+    newDayAnswer: input.newDayOffer === vo.newDayOffer ? vo.newDayAnswer : null,
     vendorNote: input.vendorNote.trim(),
     confirmedAt: at,
     confirmedBy: who,
@@ -149,8 +153,10 @@ export function confirmedGoods(vo: VendorOrder): number {
   );
 }
 
-/** MarketBVI charges per delivery day, from packed boxes where vendors have confirmed and estimates where not. */
-export function chargesForVendorOrders(vos: VendorOrder[]): DayCharges[] {
+/** MarketBVI charges per delivery day, from packed boxes where vendors have confirmed and estimates where not.
+ *  Goods are after the chef's answers; removed vendors don't count. */
+export function chargesForVendorOrders(all: VendorOrder[]): DayCharges[] {
+  const vos = all.filter((v) => v.status !== "removed");
   const days = [...new Set(vos.map((v) => v.shipment.deliveryDate))].sort();
   return days.map((deliveryDate) => {
     const sh = vos.filter((v) => v.shipment.deliveryDate === deliveryDate);
@@ -160,7 +166,7 @@ export function chargesForVendorOrders(vos: VendorOrder[]): DayCharges[] {
     return {
       deliveryDate,
       charges: computeCharges({
-        goods: sh.reduce((n, v) => n + confirmedGoods(v), 0),
+        goods: sh.reduce((n, v) => n + finalGoods(v), 0),
         gunCreekBoxes: sh.filter((v) => v.shipment.route === "speedys_gun_creek").reduce((n, v) => n + boxes(v), 0),
         speedysBoxes: speedys.reduce((n, v) => n + boxes(v), 0),
         speedysHeavyBoxes: speedys.reduce((n, v) => n + heavy(v), 0),

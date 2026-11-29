@@ -6,6 +6,7 @@ import { AccountMenu } from "@/components/AccountMenu";
 import { Card, Empty, Pill, Screen, Title, cx } from "@/components/ui";
 import { getRepo } from "@/data/repo";
 import { changeCount, confirmUrgency, confirmedGoods } from "@/domain/confirm";
+import { answerDeadline, answerUrgency, pendingCount } from "@/domain/answers";
 import { addDays, countdown, formatDay, friendlyTime, tortolaInstant } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
@@ -34,12 +35,27 @@ export default function TeamConfirmations() {
   const confirmed = all.filter((v) => v.status !== "sent").sort((a, b) => (b.confirmedAt ?? "").localeCompare(a.confirmedAt ?? ""));
   const late = open.filter((v) => confirmUrgency(v, now) === "late").length;
 
+  // Chefs with unanswered changes, one card per order.
+  const byOrder = new Map<string, VendorOrder[]>();
+  for (const v of all) byOrder.set(v.orderId, [...(byOrder.get(v.orderId) ?? []), v]);
+  const chefRank = { rule: 0, call: 1, waiting: 2 } as const;
+  const chefs = [...byOrder]
+    .map(([orderId, vos]) => {
+      const withPending = vos.filter((v) => pendingCount(v) > 0);
+      if (!withPending.length) return null;
+      const first = withPending.sort((a, b) => answerDeadline(a).getTime() - answerDeadline(b).getTime())[0];
+      return { orderId, vos: withPending, pending: withPending.reduce((n, v) => n + pendingCount(v), 0), urgency: answerUrgency(first, now), deadline: answerDeadline(first), first };
+    })
+    .filter((x) => x !== null)
+    .sort((a, b) => chefRank[a.urgency] - chefRank[b.urgency] || a.deadline.getTime() - b.deadline.getTime());
+
   return (
     <Screen>
       <Title kicker="MarketBVI order desk" right={<AccountMenu />}>
-        Vendor confirmations
+        Tonight
       </Title>
-      <p className="-mt-2 mb-4 text-ink/65">
+      <h2 className="mb-1 text-2xl font-bold">Vendor confirmations</h2>
+      <p className="mb-4 text-ink/65">
         Vendors confirm by {friendlyTime(plannerSettings.vendorConfirmBy)}. From {friendlyTime(plannerSettings.orderDeskCallAt)}, call anyone still open.
         {open.length > 0 && (
           <span className="font-semibold text-ink">
@@ -104,6 +120,57 @@ export default function TeamConfirmations() {
           );
         })}
       </ul>
+
+      <h2 className="mt-8 mb-1 text-2xl font-bold">Chefs answer changes</h2>
+      <p className="mb-3 text-ink/65">
+        By {friendlyTime(plannerSettings.changesAnswerBy)}. Call from {friendlyTime(plannerSettings.chefCallAt)}; at {friendlyTime(plannerSettings.changesAnswerBy)} the 9:30 rule answers whatever is left.
+      </p>
+      {chefs.length === 0 ? (
+        <p className="text-ink/55">No changes waiting for a chef.</p>
+      ) : (
+        <ul className="space-y-3">
+          {chefs.map((c) => (
+            <li key={c.orderId}>
+              <Card className={cx(c.urgency !== "waiting" && "border-coral/50")}>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-ink/55">{c.orderId}</p>
+                    <p className="font-display text-xl font-bold">{propName(c.first)}</p>
+                    <p className="text-sm text-ink/65">
+                      {c.pending} change{c.pending === 1 ? "" : "s"} from {c.vos.map((v) => vendorOf(v)?.name).join(", ")} · for {formatDay(c.first.shipment.deliveryDate)}
+                    </p>
+                  </div>
+                  {c.urgency === "rule" ? (
+                    <Pill tone="coral">Past 9:30</Pill>
+                  ) : c.urgency === "call" ? (
+                    <Pill tone="coral">Call the chef</Pill>
+                  ) : (
+                    <Pill>Due {friendlyTime(plannerSettings.changesAnswerBy)} · {countdown(c.deadline, now)}</Pill>
+                  )}
+                </div>
+                <div className="mt-2 rounded-lg bg-sea px-3 py-2 text-sm">
+                  <span className="font-semibold">Time limit:</span> {friendlyTime(plannerSettings.changesAnswerBy)} {formatDay(addDays(c.first.shipment.deliveryDate, -1))}.{" "}
+                  <span className="text-ink/65">If missed: the 9:30 rule — send what&rsquo;s available, decline swaps and price rises, accept a new day.</span>
+                </div>
+                <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+                  {c.urgency === "rule" ? (
+                    <button onClick={() => getRepo().applyNineThirtyRule(c.orderId, { who: session.userName })} className="min-h-11 rounded-xl bg-coral px-3 text-sm font-semibold text-white">
+                      Apply the 9:30 rule
+                    </button>
+                  ) : (
+                    <Link href={`/team/answer/${c.orderId}`} className="flex min-h-11 items-center justify-center rounded-xl bg-palm px-3 text-sm font-semibold text-white">
+                      Answer with the chef
+                    </Link>
+                  )}
+                  <button onClick={() => getRepo().remindBuyer(c.orderId, { who: session.userName })} className="min-h-11 rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm">
+                    Remind the chef
+                  </button>
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {confirmed.length > 0 && (
         <details className="mt-6" open={open.length === 0}>

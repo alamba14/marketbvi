@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
+import { DueJobs } from "@/components/DueJobs";
 import { useHydrated, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 
@@ -20,6 +21,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
 
   return (
     <>
+      <DueJobs />
       {children}
       <BottomTabs
         tabs={[

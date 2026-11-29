@@ -6,7 +6,7 @@ import { Card, ButtonLink, Screen, Title } from "@/components/ui";
 import { addDays, countdown, formatDay, friendlyTime } from "@/domain/dates";
 import { deliveryDayOptions, orderCutoff } from "@/domain/planner";
 import { plannerSettings } from "@/domain/settings";
-import { orderChangeCount } from "@/domain/confirm";
+import { orderPendingCount as orderChangeCount } from "@/domain/answers";
 import { useCart, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 
@@ -83,7 +83,7 @@ export default function Home() {
         </ul>
       )}
 
-      <p className="mt-8 text-center text-sm text-ink/45">Answering changes, check-in and Pay arrive with flows 3–5.</p>
+      <p className="mt-8 text-center text-sm text-ink/45">Check-in and Pay arrive with flows 4–5.</p>
     </Screen>
   );
 }

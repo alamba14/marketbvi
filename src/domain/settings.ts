@@ -22,6 +22,7 @@ export const plannerSettings = {
   vendorConfirmBy: "20:00",
   orderDeskCallAt: "20:15", // unconfirmed vendors become "Late — call now"
   changesAnswerBy: "21:30",
+  chefCallAt: "21:00", // chefs with unanswered changes get a call
   lookaheadDays: 7,
 } as const;
 

@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
+import { DueJobs } from "@/components/DueJobs";
 import { useCart, useHydrated, useSession } from "@/state/stores";
 
 export default function BuyerLayout({ children }: { children: React.ReactNode }) {
@@ -19,6 +20,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
 
   return (
     <>
+      <DueJobs />
       {children}
       <BottomTabs
         tabs={[

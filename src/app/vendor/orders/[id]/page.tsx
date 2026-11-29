@@ -29,7 +29,7 @@ export default function VendorOrderPage() {
   const vendor = vendors.find((v) => v.id === vendorId)!;
   const property = props.find((p) => p.id === vo.propertyId);
   const st = vendorStatusLabel[vo.status];
-  const confirming = vo.status === "sent" || editing;
+  const confirming = (vo.status === "sent" || editing) && vo.status !== "removed";
 
   return (
     <Screen className="pb-44">
@@ -56,9 +56,15 @@ export default function VendorOrderPage() {
         <ConfirmOrder vo={vo} vendor={vendor} products={products} propertyName={property?.name ?? ""} actor={{ who: session.userName }} onDone={() => setEditing(false)} />
       ) : (
         <>
+          {vo.status === "removed" && (
+            <Card className="mb-3 border-l-4 border-l-coral">
+              <p className="font-display text-lg font-bold text-coral">The kitchen removed this order</p>
+              <p className="text-[15px] text-ink/70">They didn&rsquo;t accept the new day. Don&rsquo;t pack or drop it.</p>
+            </Card>
+          )}
           <ConfirmedSummary vo={vo} />
           <p className="mt-3 text-center text-sm text-ink/55">Drop off and box counts arrive with flow 4.</p>
-          <div className="mt-3">
+          <div className={vo.status === "removed" ? "hidden" : "mt-3"}>
             <Button variant="secondary" full onClick={() => setEditing(true)}>
               Change my confirmation
             </Button>

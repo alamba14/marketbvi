@@ -1,0 +1,212 @@
+"use client";
+// One card per vendor on an order, with every vendor change and its answer.
+// Used by the chef (order detail) and by the order desk answering with the chef.
+import { useState } from "react";
+import { getRepo, type Actor, type AnswerTarget } from "@/data/repo";
+import { answerDeadline, choicesFor, dayChoices, describeAnswer, describeDayAnswer, elsewhereOptions, finalGoods, lineToSend, missingQty } from "@/domain/answers";
+import { describeChange } from "@/domain/confirm";
+import { formatDay, friendlyTime } from "@/domain/dates";
+import { usd } from "@/domain/money";
+import { routeLabel } from "@/domain/planner";
+import type { OrderLine, Product, Property, Vendor, VendorOrder } from "@/domain/types";
+import { vendorStatusLabel } from "./status";
+import { Card, Pill, Row, Stepper, cx } from "./ui";
+
+interface Props {
+  vendorOrders: VendorOrder[];
+  vendors: Vendor[];
+  products: Product[];
+  property: Property;
+  actor: Actor;
+  now: Date;
+}
+
+export function OrderVendorCards({ vendorOrders, vendors, products, property, actor, now }: Props) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const vendorName = (id: string) => vendors.find((v) => v.id === id)?.name ?? id;
+
+  async function answer(vo: VendorOrder, target: AnswerTarget) {
+    setBusy(true);
+    setError(null);
+    try {
+      await getRepo().answerChange(property.id, vo.id, target, actor);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const sorted = [...vendorOrders].sort((a, b) => Number(a.status === "removed") - Number(b.status === "removed"));
+
+  return (
+    <>
+      {error && <p className="mt-3 rounded-xl border border-coral/30 bg-white px-3 py-2 text-sm font-semibold text-coral">{error}</p>}
+      {sorted.map((vo) => {
+        const st = vendorStatusLabel[vo.status];
+        const removed = vo.status === "removed";
+        const open = now < answerDeadline(vo);
+        return (
+          <Card key={vo.id} className={cx("mt-3", removed && "opacity-55")}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-bold">{vendorName(vo.vendorId)}</h2>
+                <p className="text-sm text-ink/65">
+                  {routeLabel[vo.shipment.route]} · {formatDay(vo.shipment.deliveryDate)}, {vo.shipment.arrivesAt}, around {friendlyTime(vo.shipment.eta)}
+                </p>
+              </div>
+              <Pill tone={st.tone}>{st.buyer}</Pill>
+            </div>
+
+            <ul className="mt-2 divide-y divide-line text-[15px]">
+              {vo.lines.map((l) => (
+                <LineView
+                  key={l.id}
+                  line={l}
+                  vo={vo}
+                  property={property}
+                  vendors={vendors}
+                  products={products}
+                  canAnswer={!removed && !busy}
+                  late={!open}
+                  onAnswer={(t) => answer(vo, t)}
+                  addedForName={l.addedFor ? vendorOrders.flatMap((v) => v.lines).find((x) => x.id === l.addedFor)?.name : undefined}
+                />
+              ))}
+            </ul>
+
+            {vo.newDayOffer && (
+              <div className="mt-2 rounded-xl bg-sea/70 p-3">
+                <p className="text-sm font-semibold text-coral">
+                  Can&rsquo;t make {formatDay(vo.newDayAnswer?.from ?? vo.shipment.deliveryDate)} — offers {formatDay(vo.newDayOffer)}
+                </p>
+                {vo.newDayAnswer ? (
+                  <p className="mt-1 text-sm font-semibold text-palm">✓ {describeDayAnswer(vo)}</p>
+                ) : (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    {dayChoices.map((c) => (
+                      <button key={c.choice} disabled={busy} onClick={() => answer(vo, { day: true, choice: c.choice })} className={answerBtn(c.choice === "accept")}>
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!removed && <Row strong label={vo.status === "sent" ? "Goods" : "Goods to be sent"} value={usd(finalGoods(vo))} />}
+            {vo.boxesPacked !== null && !removed && <p className="text-sm text-ink/60">{vo.boxesPacked} box{vo.boxesPacked === 1 ? "" : "es"} packed</p>}
+            {vo.vendorNote && <p className="mt-1 rounded-lg bg-sand/60 px-3 py-2 text-sm">{vendorName(vo.vendorId)}: {vo.vendorNote}</p>}
+          </Card>
+        );
+      })}
+    </>
+  );
+}
+
+const answerBtn = (primary: boolean) =>
+  cx("min-h-11 rounded-xl px-3 text-sm font-semibold disabled:opacity-40", primary ? "bg-palm text-white" : "border border-palm/25 bg-white text-palm");
+
+function LineView({
+  line, vo, property, vendors, products, canAnswer, late, onAnswer, addedForName,
+}: {
+  line: OrderLine; vo: VendorOrder; property: Property; vendors: Vendor[]; products: Product[];
+  canAnswer: boolean; late: boolean; onAnswer: (t: AnswerTarget) => void; addedForName?: string;
+}) {
+  const [finding, setFinding] = useState(false);
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const send = lineToSend(line);
+  const struck = line.change && send.qty === 0;
+  const change = line.change;
+
+  return (
+    <li className="py-2">
+      <div className="flex justify-between gap-3">
+        <span className={cx(struck && "text-ink/45 line-through")}>
+          {line.qtyOrdered} {line.unit} · {line.name}
+        </span>
+        <span className="tabular-nums text-ink/70">{usd(line.price * line.qtyOrdered)}</span>
+      </div>
+      {addedForName && <p className="text-xs text-ink/55">Instead of {addedForName}</p>}
+
+      {change && (
+        <div className="mt-1">
+          <p className="text-sm font-semibold text-coral">{describeChange(line)}</p>
+          {line.answer ? (
+            <p className="mt-0.5 text-sm font-semibold text-palm">✓ {describeAnswer(line)}</p>
+          ) : (
+            <>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {choicesFor(change).map((c, i) => (
+                  <button
+                    key={c.choice}
+                    disabled={!canAnswer}
+                    onClick={() => (c.choice === "find_elsewhere" ? setFinding(!finding) : onAnswer({ lineId: line.id, choice: c.choice as "fine" | "accept" | "decline" | "dont_send" }))}
+                    className={answerBtn(i === 0 && c.choice !== "find_elsewhere") + (c.choice === "find_elsewhere" && finding ? " ring-2 ring-palm" : "")}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              {late && <p className="mt-1 text-xs text-coral">Past 9:30 pm — the 9:30 rule will answer this.</p>}
+              {finding && (
+                <FindElsewhere
+                  line={line}
+                  vo={vo}
+                  property={property}
+                  vendors={vendors}
+                  products={products}
+                  qty={qty}
+                  setQty={setQty}
+                  disabled={!canAnswer}
+                  onAdd={(productId, q) => onAnswer({ lineId: line.id, choice: "find_elsewhere", productId, qty: q })}
+                />
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function FindElsewhere({
+  line, vo, property, vendors, products, qty, setQty, disabled, onAdd,
+}: {
+  line: OrderLine; vo: VendorOrder; property: Property; vendors: Vendor[]; products: Product[];
+  qty: Record<string, number>; setQty: (f: (q: Record<string, number>) => Record<string, number>) => void;
+  disabled: boolean; onAdd: (productId: string, qty: number) => void;
+}) {
+  const options = elsewhereOptions(line, vo, property, vendors, products);
+  if (!options.length) {
+    return <p className="mt-2 rounded-lg bg-sea px-3 py-2 text-sm">Nothing similar can arrive on {formatDay(vo.shipment.deliveryDate)}. Tap &ldquo;That&rsquo;s fine&rdquo;, or ask the order desk.</p>;
+  }
+  return (
+    <div className="mt-2 rounded-xl bg-sea p-3">
+      <p className="text-sm font-semibold">
+        {missingQty(line)} {line.unit} missing — same day, same boat:
+      </p>
+      <ul className="mt-1 divide-y divide-line">
+        {options.map((o) => {
+          const q = qty[o.product.id] ?? o.qty;
+          return (
+            <li key={o.product.id} className="flex items-center gap-2 py-2">
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-semibold">{o.product.name}</p>
+                <p className="text-ink/60">
+                  {o.vendor.name} · {o.product.pack} · {usd(o.product.price)}/{o.product.unit}
+                </p>
+                {!o.sameUnit && <p className="text-xs text-mango">Sold per {o.product.unit} — set how many</p>}
+              </div>
+              <Stepper zeroAsAdd={false} value={q} unit={o.product.unit} onChange={(n) => setQty((s) => ({ ...s, [o.product.id]: Math.max(1, n) }))} />
+              <button disabled={disabled} onClick={() => onAdd(o.product.id, q)} className="min-h-11 rounded-xl bg-palm px-3 text-sm font-semibold text-white disabled:opacity-40">
+                Add
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

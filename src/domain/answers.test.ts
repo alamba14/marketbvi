@@ -1,0 +1,124 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { mockRepo } from "../data/mock/mockRepo";
+import { properties, products, vendors } from "../data/mock/seed";
+import { answerLine, applyNineThirtyRule, choicesFor, elsewhereOptions, finalGoods, nineThirtyDue, orderPendingCount, pendingCount } from "./answers";
+import { draftConfirmation } from "./confirm";
+import type { VendorOrder } from "./types";
+
+const actor = { who: "Chef Marco" };
+const saba = properties.find((p) => p.id === "saba-rock")!;
+
+// Saba Rock, Monday 30/11: Gourmet Foods mahi ×2 + lamb 6 lb; French Deli croissants ×3
+let gf: VendorOrder;
+let orderId: string;
+
+async function confirmGfWithChanges() {
+  const input = draftConfirmation(gf);
+  const [mahi, lamb] = gf.lines;
+  input.lines[mahi.id] = { qtyConfirmed: 1, change: null }; // short 1 of 2
+  input.lines[lamb.id] = { qtyConfirmed: 6, change: { kind: "price", newPrice: 19.75 } }; // rise
+  input.newDayOffer = null;
+  gf = await mockRepo.confirmVendorOrder("gourmet-foods", gf.id, input, { who: "GF" });
+}
+
+beforeEach(async () => {
+  await mockRepo.resetDemo();
+  const r = await mockRepo.placeOrder(
+    { propertyId: "saba-rock", deliveryDate: "2026-11-30", lines: [{ productId: "gf-mahi-frozen", qty: 2 }, { productId: "gf-lamb", qty: 6 }, { productId: "fd-croissant", qty: 3 }], notes: {} },
+    "Chef Marco",
+  );
+  orderId = r.order.id;
+  gf = r.vendorOrders.find((v) => v.vendorId === "gourmet-foods")!;
+  await confirmGfWithChanges();
+});
+
+describe("choices and the 9:30 rule", () => {
+  it("offers the brief's two answers per change", () => {
+    expect(choicesFor({ kind: "short" }).map((c) => c.label)).toEqual(["Find elsewhere", "That's fine"]);
+    expect(choicesFor({ kind: "price", newPrice: 1 }).map((c) => c.label)).toEqual(["Accept price", "Don't send it"]);
+  });
+
+  it("9:30 rule: shorts fine, price rise not sent; goods drop accordingly", () => {
+    expect(pendingCount(gf)).toBe(2);
+    const after = applyNineThirtyRule(gf, "rule", "2026-11-30T01:31:00Z");
+    expect(pendingCount(after)).toBe(0);
+    expect(after.lines.map((l) => l.answer?.choice)).toEqual(["fine", "dont_send"]);
+    expect(finalGoods(after)).toBe(89); // 1 case mahi; lamb not sent
+  });
+
+  it("price drops are accepted by the rule; swaps declined", () => {
+    const vo: VendorOrder = {
+      ...gf,
+      lines: [
+        { ...gf.lines[0], change: { kind: "swap", productId: "gf-shrimp", name: "Shrimp", pack: "Case", unit: "case", qty: 1, price: 145 }, qtyConfirmed: 0, answer: null },
+        { ...gf.lines[1], change: { kind: "price", newPrice: 17 }, answer: null },
+      ],
+    };
+    const after = applyNineThirtyRule(vo, "rule", "x");
+    expect(after.lines.map((l) => l.answer?.choice)).toEqual(["decline", "accept"]);
+  });
+
+  it("is due only after 9:30 pm the evening before", () => {
+    // 9:30 pm Sun 29/11 Tortola = 01:30 UTC Mon 30/11
+    expect(nineThirtyDue(gf, new Date("2026-11-30T01:29:00Z"))).toBe(false);
+    expect(nineThirtyDue(gf, new Date("2026-11-30T01:30:00Z"))).toBe(true);
+  });
+
+  it("rejects an answer that doesn't fit the change", () => {
+    expect(() => answerLine(gf, gf.lines[0].id, { choice: "accept", by: "x", at: "x" })).toThrow();
+  });
+});
+
+describe("repo: chef answers", () => {
+  it("answers update goods, charges and the thread", async () => {
+    await mockRepo.answerChange("saba-rock", gf.id, { lineId: gf.lines[1].id, choice: "dont_send" }, actor);
+    await mockRepo.answerChange("saba-rock", gf.id, { lineId: gf.lines[0].id, choice: "fine" }, actor);
+    const got = (await mockRepo.getOrder("saba-rock", orderId))!;
+    expect(orderPendingCount(got.vendorOrders)).toBe(0);
+    const day = got.order.estimatedCharges[0].charges;
+    expect(day.goods).toBe(89 + 90); // 1 mahi + croissants
+    expect(got.order.events.at(-1)!.text).toMatch(/That's fine|that's fine/);
+  });
+
+  it("find elsewhere adds the missing quantity at another vendor, which must confirm", async () => {
+    const opts = elsewhereOptions(gf.lines[0], gf, saba, vendors, products);
+    expect(opts[0].product.id).toBe("rw-mahi"); // RiteWay fresh mahi
+    expect(opts[0].sameUnit).toBe(false); // case vs lb → chef sets the quantity
+    await mockRepo.answerChange("saba-rock", gf.id, { lineId: gf.lines[0].id, choice: "find_elsewhere", productId: "rw-mahi", qty: 10 }, actor);
+    const got = (await mockRepo.getOrder("saba-rock", orderId))!;
+    const rw = got.vendorOrders.find((v) => v.vendorId === "riteway")!;
+    expect(rw.status).toBe("sent");
+    expect(rw.lines[0]).toMatchObject({ productId: "rw-mahi", qtyOrdered: 10, addedFor: gf.lines[0].id });
+    expect(got.order.status).toBe("ordered"); // waiting for RiteWay again
+    expect((await mockRepo.listVendorOrders("riteway")).length).toBe(1);
+  });
+
+  it("removing a vendor after a new-day offer drops it from charges", async () => {
+    const fd = (await mockRepo.listVendorOrders("french-deli"))[0];
+    const input = draftConfirmation(fd);
+    input.newDayOffer = "2026-12-01";
+    await mockRepo.confirmVendorOrder("french-deli", fd.id, input, { who: "FD" });
+    await mockRepo.answerChange("saba-rock", fd.id, { day: true, choice: "remove" }, actor);
+    const got = (await mockRepo.getOrder("saba-rock", orderId))!;
+    expect(got.vendorOrders.find((v) => v.id === fd.id)!.status).toBe("removed");
+    expect(got.order.estimatedCharges.flatMap((d) => d.charges.goods)).not.toContain(90);
+  });
+
+  it("runDueJobs applies the 9:30 rule after the deadline only", async () => {
+    expect(await mockRepo.runDueJobs(new Date("2026-11-30T01:00:00Z"))).toBe(0);
+    expect(await mockRepo.runDueJobs(new Date("2026-11-30T01:31:00Z"))).toBe(1);
+    const got = (await mockRepo.getOrder("saba-rock", orderId))!;
+    expect(got.order.events.at(-1)).toMatchObject({ who: "MarketBVI · 9:30 rule" });
+    expect(orderPendingCount(got.vendorOrders)).toBe(0);
+  });
+
+  it("a vendor changing its confirmation clears the chef's answer for that line", async () => {
+    await mockRepo.answerChange("saba-rock", gf.id, { lineId: gf.lines[1].id, choice: "accept" }, actor);
+    const cur = (await mockRepo.getVendorOrder("gourmet-foods", gf.id))!;
+    const input = draftConfirmation(cur);
+    input.lines[cur.lines[1].id] = { qtyConfirmed: 6, change: { kind: "price", newPrice: 21 } };
+    const next = await mockRepo.confirmVendorOrder("gourmet-foods", gf.id, input, { who: "GF" });
+    expect(next.lines[1].answer).toBeNull();
+    expect(pendingCount(next)).toBe(2);
+  });
+});

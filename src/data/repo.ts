@@ -10,6 +10,11 @@ export interface PlaceOrderResult {
   vendorOrders: VendorOrder[];
 }
 
+export type AnswerTarget =
+  | { lineId: string; choice: "fine" | "accept" | "decline" | "dont_send" }
+  | { lineId: string; choice: "find_elsewhere"; productId: string; qty: number }
+  | { day: true; choice: "accept" | "remove" };
+
 /** Who is acting. The order desk acting for a vendor or kitchen sets onBehalfOf. */
 export interface Actor {
   who: string;
@@ -35,8 +40,19 @@ export interface MarketRepo {
   /** Flow 2: the vendor (or the order desk for it) confirms. Validates; throws with a plain-English reason. */
   confirmVendorOrder(vendorId: string, vendorOrderId: string, input: ConfirmInput, actor: Actor): Promise<VendorOrder>;
 
+  /** Flow 3: the chef (or the order desk with the chef) answers one change. */
+  answerChange(propertyId: string, vendorOrderId: string, target: AnswerTarget, actor: Actor): Promise<void>;
+  /** Flow 3: answer everything pending on an order with the 9:30 rule (order desk, or the scheduled job). */
+  applyNineThirtyRule(orderId: string, actor: Actor): Promise<number>;
+  /** Scheduled jobs (later: Supabase cron). Today: the 9:30 rule on every order past 9:30 pm. Returns how many vendor orders changed. */
+  runDueJobs(now: Date): Promise<number>;
+
+  /** Order desk only: every order (team screens). */
+  listAllOrders(): Promise<Order[]>;
   /** Order desk only: every vendor order (team screens). */
   listAllVendorOrders(): Promise<VendorOrder[]>;
+  /** Order desk: log a reminder sent to the kitchen to answer changes. */
+  remindBuyer(orderId: string, actor: Actor): Promise<void>;
   /** Order desk: log a reminder sent to the vendor. */
   remindVendor(vendorOrderId: string, actor: Actor): Promise<void>;
 

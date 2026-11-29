@@ -105,7 +105,8 @@ export type VendorOrderStatus =
   | "dropped"
   | "in_transit"
   | "handed_over"
-  | "checked_in";
+  | "checked_in"
+  | "removed";
 
 /** What the vendor changed on a line when confirming. Answered by the chef in flow 3. */
 export type LineChange =
@@ -113,6 +114,27 @@ export type LineChange =
   | { kind: "out"; backOn?: string; reason?: string }
   | { kind: "swap"; productId: string; name: string; pack: string; unit: string; qty: number; price: number; reason?: string }
   | { kind: "price"; newPrice: number; reason?: string };
+
+export type AnswerChoice = "fine" | "find_elsewhere" | "accept" | "decline" | "dont_send";
+
+/** The chef's answer to one change (flow 3). auto = applied by the 9:30 rule. */
+export interface LineAnswer {
+  choice: AnswerChoice;
+  by: string;
+  at: string;
+  auto?: boolean;
+  /** For find_elsewhere: what was added and where. */
+  elsewhere?: { vendorId: string; productId: string; name: string; qty: number; unit: string; vendorOrderId: string };
+}
+
+export interface DayAnswer {
+  choice: "accept" | "remove";
+  /** The original delivery day (shipment.deliveryDate moves when accepted). */
+  from: string;
+  by: string;
+  at: string;
+  auto?: boolean;
+}
 
 export interface OrderLine {
   id: string;
@@ -125,6 +147,9 @@ export interface OrderLine {
   /** Set when the vendor confirms. Equals qtyOrdered when nothing changed; 0 when out or swapped. */
   qtyConfirmed: number | null;
   change: LineChange | null;
+  answer: LineAnswer | null;
+  /** Added by the chef via "Find elsewhere" for a short at another vendor. */
+  addedFor?: string; // the original line id
 }
 
 export interface VendorOrder {
@@ -143,6 +168,7 @@ export interface VendorOrder {
   heavyBoxesPacked: number | null;
   /** Vendor can't make the day and offers another (whole vendor order). */
   newDayOffer: string | null;
+  newDayAnswer: DayAnswer | null;
   vendorNote: string;
   /** Times the order desk sent a reminder. */
   reminders: number;

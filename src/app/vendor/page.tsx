@@ -5,7 +5,9 @@ import { AccountMenu } from "@/components/AccountMenu";
 import { vendorStatusLabel } from "@/components/status";
 import { Empty, Pill, Screen, Title } from "@/components/ui";
 import { countdown, formatDay, friendlyTime } from "@/domain/dates";
-import { cents, usd } from "@/domain/money";
+import { usd } from "@/domain/money";
+import { finalGoods, pendingCount } from "@/domain/answers";
+import { changeCount } from "@/domain/confirm";
 import { routeLabel } from "@/domain/planner";
 import { plannerSettings } from "@/domain/settings";
 import type { VendorOrder } from "@/domain/types";
@@ -51,13 +53,16 @@ export default function VendorToday() {
             <ul className="space-y-2">
               {list.map((vo) => {
                 const st = vendorStatusLabel[vo.status];
-                const goods = cents(vo.lines.reduce((n, l) => n + l.price * l.qtyOrdered, 0));
+                const goods = finalGoods(vo);
+                const pend = pendingCount(vo);
                 return (
                   <li key={vo.id}>
                     <Link href={`/vendor/orders/${vo.id}`} className="block rounded-2xl border border-line bg-white p-4 active:scale-[0.99]">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-semibold text-ink/60">{vo.id}</span>
-                        <Pill tone={st.tone}>{st.vendor}</Pill>
+                        <Pill tone={vo.status === "sent" ? st.tone : pend ? "mango" : st.tone}>
+                          {vo.status === "sent" ? st.vendor : pend ? `Kitchen answering ${pend}` : changeCount(vo) ? "Answers in" : st.vendor}
+                        </Pill>
                       </div>
                       <p className="mt-1 font-display text-xl font-bold">{props.find((p) => p.id === vo.propertyId)?.name}</p>
                       <p className="text-sm text-ink/65">

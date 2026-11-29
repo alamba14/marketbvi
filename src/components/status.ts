@@ -8,6 +8,7 @@ export const vendorStatusLabel: Record<VendorOrderStatus, { buyer: string; vendo
   in_transit: { buyer: "On the way", vendor: "On the way", tone: "palm" },
   handed_over: { buyer: "Arrived", vendor: "Delivered", tone: "palm" },
   checked_in: { buyer: "Checked in", vendor: "Checked in", tone: "palm" },
+  removed: { buyer: "Removed", vendor: "Removed by the kitchen", tone: "grey" },
 };
 
 export const orderSteps: { key: OrderStatus; label: string }[] = [

@@ -1,6 +1,6 @@
 # Progress
 
-**Current flow: 3 — Answer changes (chef answers by 9:30 pm, or the 9:30 rule)**
+**Current flow: 4 — Deliver and check in (box count chain)**
 
 ## Done
 - [x] Scope locked (`docs/SCOPE.md`), rules (`CLAUDE.md`), stack: Next.js 15 + Tailwind 4 + Supabase + Vercel
@@ -14,13 +14,24 @@
   - Order desk (`/team`): vendors not confirmed, sorted late first — waiting / due now (8:00) / "Late — call now" (8:15); Confirmed by phone (same confirm screen, logged "MarketBVI · … for <vendor>"), Call, Remind (counted, logged); confirmed list with change counts
   - Rules enforced in the repo too: only the vendor's own orders, valid boxes, heavy ≤ boxes, new price ≠ old, swap ≠ same product
 
-## Next (flow 3)
-- Buyer answers each change: Short → Find elsewhere / That's fine; Swap → Accept / Decline; Price → Accept / Don't send it; New day → Accept / Remove vendor
-- 9:30 rule applied automatically (and by the order desk): send what's available, decline swaps and price rises, accept a new day
-- Answers reach the vendor at once; charges recalculated; order desk "Chef hasn't answered" task
+- [x] **Flow 3 — Answer changes**, on dummy data (`src/domain/answers.ts`, migration 0003):
+  - Chef answers each change on the order: Short/Out → Find elsewhere / That's fine; Swap → Accept swap / Decline; Price → Accept price / Don't send it; New day → Accept new day / Remove vendor
+  - Find elsewhere: same or similar products from other vendors that can arrive the same day on the same boat; chef sets the quantity (units can differ); the line is added to that vendor's order (or a new vendor order), which then needs that vendor to confirm
+  - 9:30 rule: shorts "that's fine", swaps declined, price rises not sent (price drops accepted), new day accepted — applied automatically after 9:30 pm the evening before (`runDueJobs`, today run every 30 s by `DueJobs`; later a Supabase scheduled function) and by the order desk button
+  - Vendor sees each answer and a final "What to send" list; removed orders say "don't pack"; a vendor changing its confirmation clears the chef's answer on that line
+  - Goods and MarketBVI charges recalculated after answers; an accepted new day is a separate delivery day (its own Gun Creek fee and service-charge minimum)
+  - Order desk "Tonight": vendor confirmations, then "Chefs answer changes" (waiting / call the chef from 9 pm / past 9:30) with Answer with the chef (logged "MarketBVI · … for <property>"), Remind the chef, Apply the 9:30 rule
+
+## Next (flow 4)
+- Vendor drop off: Mark as dropped → count boxes again (counter starts at 0), clerk/receiver name, photo; mismatch → Problem
+- Order desk: Ferry left / Barge left with counts → ETAs; driver: Collected at Spanish Town, Hand over at Gun Creek (name, photo, No boat yet)
+- Box count chain shown green / coral "n of N" at every step; mismatches become Problem tasks
+- Kitchen check-in: count boxes, each line OK or Problem (short, damaged, wrong, expired, too warm) with photo; All good; credits requested
 
 ## Open questions for the founder
 - **Monday deliveries:** the 6 pm cutoff and the 8 pm vendor confirmation for a Monday fall on **Sunday evening**. Do vendors and the order desk work Sunday evenings, or should Monday orders close Saturday (cutoff 6 pm, confirm 8 pm Saturday)?
+
+- **Find elsewhere top-ups and vendor minimums:** a top-up added to another vendor is NOT held to that vendor's minimum (it's part of an order already going out). OK?
 
 ## Decisions (founder, 28/11/2026)
 - No Sunday deliveries in v1 (planner offers Mon–Sat).
