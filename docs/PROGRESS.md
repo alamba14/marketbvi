@@ -45,10 +45,16 @@
 - [x] Postgres store `src/data/supabase/pgStore.ts` + row mappings `rows.ts`: loads the working set, writes only changed rows in one transaction, appends new order events; round trip tested on a full month of data (changes, answers, new day, delivery, check-in, credits, charges, pay run)
 - [x] Migrations reviewed and fixed before first apply: `memberships` (Postgres rejects nullable primary-key columns → id + unique index + role/scope check), `orders.placed_by` (name) + `placed_by_user`, `vendor_orders.arrives_at` / `goods`, `recorded_by` instead of `by`
 - [x] `supabase/seed.sql` generated from the demo seed (`npm run db:seed-sql`)
-- [ ] **Needs approval:** dev dependency `@electric-sql/pglite` (Postgres in-process) to run all migrations and the whole test suite against a real Postgres in CI
-- [ ] **Needs approval:** runtime dependency `postgres` (server-side driver with transactions) for the API routes
-- [ ] **Needs the founder:** create the Supabase project (free tier is fine for the pilot) and put the keys in Vercel (`.env.example` lists them)
-- [ ] Then: API routes (server: auth → role check → service on pgStore) + `httpRepo` in the browser; Supabase Auth login (email/mobile + password, 2-step codes) replacing the demo sign-in; `getRepo()` switch on `NEXT_PUBLIC_DATA_SOURCE`
+- [x] Dependencies approved (founder, 29/11): `@electric-sql/pglite` (dev), `postgres` (server driver)
+- [x] Migrations + seed apply on a real Postgres in every test run; every table has RLS on; memberships role/scope rules enforced (found and fixed: `pgcrypto` not needed)
+- [x] A full month of all five flows on Postgres gives exactly the same data as the demo store (`pgStore.test.ts`)
+- [x] Server API: `POST /api/repo/<method>` → signed-in user + memberships → permission table (`src/server/permissions.ts`, tested) → service on Postgres; server sets who acted; drivers never see prices; demo-only actions refused
+- [x] Browser `httpRepo` + `getRepo()` switch on `NEXT_PUBLIC_DATA_SOURCE` (`mock` default = the demo, `supabase` = real)
+- [x] Real sign-in: Supabase Auth email + password, show/hide, same message on "forgot password" whether or not the email exists, `/reset` page, pick a role when you have several, sign out
+- [x] Scheduled jobs endpoint `/api/cron/due` (protected by CRON_SECRET), run every 5 min by Supabase pg_cron (Vercel free plan only allows daily crons)
+- [x] **docs/SUPABASE_SETUP.md** — step-by-step for the founder: project, tables, auth settings, users + roles, Vercel env vars, check, scheduled jobs
+- [ ] **Founder:** follow docs/SUPABASE_SETUP.md (the sign-in itself can only be tested once the project exists)
+- [ ] Next: 2-step codes for required roles (Supabase MFA), photos to Supabase Storage, sign-in by mobile number, admin screens for users/roles (instead of SQL), Speedy's site check (approved)
 - Known limits to fix before scale: pgStore loads everything (fine for the pilot, then load open orders + current month); two people editing the same vendor order at the same second → last write wins (add a version check)
 
 ## Before go-live (the real stuff)

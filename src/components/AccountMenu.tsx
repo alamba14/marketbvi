@@ -1,5 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { dataSource, supabaseBrowser } from "@/lib/supabase";
 import { useSession } from "@/state/stores";
 
 export function AccountMenu() {
@@ -9,8 +10,9 @@ export function AccountMenu() {
   const initials = session.userName.split(/[ ,]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("");
   return (
     <button
-      onClick={() => {
+      onClick={async () => {
         signOut();
+        if (dataSource === "supabase") await supabaseBrowser().auth.signOut();
         router.push("/");
       }}
       title={`${session.userName} — switch account`}

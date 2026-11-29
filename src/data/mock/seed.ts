@@ -64,17 +64,7 @@ export const products: Product[] = [
   p("st-pork", "steakation", "Pork belly", "meat", "per lb", "lb", 9.5, { catchWeight: true, availability: "low" }),
 ];
 
-export const categoryLabel: Record<Product["category"], string> = {
-  produce: "Produce",
-  meat: "Meat",
-  seafood: "Seafood",
-  dairy: "Dairy & eggs",
-  dry: "Dry goods",
-  bakery: "Bakery",
-  beverage: "Beverages",
-  wine_spirits: "Wine & spirits",
-  frozen: "Frozen",
-};
+export { categoryLabel } from "@/components/labels";
 
 export const demoUsers = {
   buyer: { "saba-rock": "Chef Marco", "oil-nut-bay": "Chef Ana", "leverick-bay": "Chef Dwayne", "little-dix": "Purchasing, Kim", cocomaya: "Chef Luis" } as Record<string, string>,

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { ProductIcon } from "@/components/ProductIcon";
 import { Pill, Screen, Stepper, Title, cx } from "@/components/ui";
-import { categoryLabel } from "@/data/mock/seed";
+import { categoryLabel } from "@/components/labels";
 import { usd } from "@/domain/money";
 import type { Product, Vendor } from "@/domain/types";
 import { useCart, useSession } from "@/state/stores";

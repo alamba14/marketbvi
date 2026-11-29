@@ -1,0 +1,86 @@
+# Going live on Supabase + Vercel — setup steps
+
+About 30–45 minutes, once. Nothing here goes in chat or in the repo: keys and passwords live only in Supabase and Vercel.
+
+## 1. Create the Supabase project
+1. supabase.com → **New project**. Name: `marketbvi`. Region: **East US (North Virginia)** — closest to the BVI.
+2. Choose a strong **database password** and keep it in your password manager (you need it in step 5).
+3. Free plan is fine for the pilot (upgrade to Pro before go-live for daily backups).
+
+## 2. Create the tables
+Supabase → **SQL Editor** → New query. Paste and run each file **in this order**, one at a time:
+1. `supabase/migrations/0001_init.sql`
+2. `supabase/migrations/0002_vendor_confirm.sql`
+3. `supabase/migrations/0003_answer_changes.sql`
+4. `supabase/migrations/0004_delivery_checkin.sql`
+5. `supabase/migrations/0005_settle.sql`
+6. `supabase/seed.sql` — demo properties, vendors and 31 demo products (the real 1,749-product file comes with the import screen)
+
+Each should say "Success. No rows returned". From now on these files are frozen: changes go in a new `0006_…sql`.
+
+## 3. Sign-in settings
+Supabase → **Authentication**:
+- **Sign In / Providers → Email**: keep Email on; turn **off** "Allow new users to sign up" (MarketBVI creates accounts at the setup visit).
+- **URL Configuration**: Site URL = your Vercel address (step 5), e.g. `https://marketbvi.vercel.app`; add `https://marketbvi.vercel.app/reset` to Redirect URLs.
+
+## 4. Create the first users and give them a role
+Supabase → **Authentication → Users → Add user → Create new user**: email + password, tick **Auto confirm**.
+Then **SQL Editor**, one line per role (a person can have several):
+
+```sql
+-- name shown in the app
+update auth.users set raw_user_meta_data = raw_user_meta_data || '{"full_name":"Kay"}' where email = 'kay@marketbvi.com';
+
+-- MarketBVI order desk
+insert into memberships (user_id, role) select id, 'order_desk' from auth.users where email = 'kay@marketbvi.com';
+-- a chef at Saba Rock
+insert into memberships (user_id, property_id, role) select id, 'saba-rock', 'chef' from auth.users where email = 'chef@sabarock.com';
+-- accounts at Saba Rock (approves the month-end payment)
+insert into memberships (user_id, property_id, role) select id, 'saba-rock', 'accounts' from auth.users where email = 'accounts@sabarock.com';
+-- RiteWay office
+insert into memberships (user_id, vendor_id, role) select id, 'riteway', 'vendor_admin' from auth.users where email = 'orders@riteway.vg';
+-- the contracted driver
+insert into memberships (user_id, role) select id, 'driver' from auth.users where email = 'driver@marketbvi.com';
+```
+
+Roles: buyers `chef`, `purchasing`, `accounts`, `owner`, `receiver` · vendors `vendor_admin`, `vendor_staff` · MarketBVI `order_desk`, `account_manager`, `admin`, `driver`.
+
+## 5. Put the app on Vercel
+1. vercel.com → **Add New → Project** → import `alamba14/marketbvi` from GitHub.
+2. **Environment Variables** (Production):
+   | Name | Where to find it |
+   |---|---|
+   | `NEXT_PUBLIC_DATA_SOURCE` | `supabase` |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project settings → API → Project URL |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same page → anon / publishable key |
+   | `DATABASE_URL` | Supabase → **Connect** → **Transaction pooler** (port 6543) — paste your database password into it |
+   | `CRON_SECRET` | any long random string (e.g. from your password manager) |
+3. Deploy. For Preview deployments you can leave `NEXT_PUBLIC_DATA_SOURCE` unset — previews then run the demo.
+
+## 6. Check it works
+Open the Vercel address → sign in as the order desk user → **Tonight** should load (empty). Sign in as the chef → Shop shows the 31 demo products → place an order → sign in as RiteWay → it's in **Today**.
+
+Optional, for testing only — give every property the demo "working card" so card charges succeed (until the real processor is in):
+```sql
+insert into cards_on_file (property_id, brand, last4, token) select id, 'Visa', '4242', 'tok_demo_visa' from properties on conflict do nothing;
+```
+
+## 7. Scheduled jobs (9:30 rule, card charges, retries, 48 h check-in, weekly adjustments)
+Every 5 minutes. Vercel's free plan only allows once a day, so Supabase runs it (free):
+1. Supabase → **Database → Extensions**: enable `pg_cron` and `pg_net`.
+2. SQL Editor (put in your address and CRON_SECRET):
+```sql
+select cron.schedule(
+  'marketbvi-due-jobs', '*/5 * * * *',
+  $$ select net.http_get(
+       url := 'https://marketbvi.vercel.app/api/cron/due',
+       headers := jsonb_build_object('Authorization', 'Bearer YOUR_CRON_SECRET')
+     ) $$
+);
+```
+To stop it: `select cron.unschedule('marketbvi-due-jobs');`
+
+## What's still mock on the real database
+- **Card charges** use the demo processor until the card processor is chosen (payment link or US-bank processor). Don't onboard paying customers until that's swapped in.
+- **Photos** are stored small inside the database for now; they move to Supabase Storage before the pilot.
+- **2-step codes** for accounts, purchasing, vendor admin, order desk and driver: next step.

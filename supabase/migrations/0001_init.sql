@@ -1,7 +1,7 @@
 -- MarketBVI v1 — core schema for flow 1 (Order). Later flows add new migrations.
 -- Mirrors src/domain/types.ts. Money in numeric(12,2), USD. Dates are Tortola local.
 
-create extension if not exists "pgcrypto";
+-- gen_random_uuid() is built into Postgres 13+ (Supabase runs 15+): no extension needed.
 
 -- ── Customers ────────────────────────────────────────────────────────────────
 create table properties (

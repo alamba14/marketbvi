@@ -1,0 +1,53 @@
+// One request = one MarketRepo call: check permission → set the actor from the signed-in user →
+// run the business rules (core/service) → redact what this user may not see.
+import type { MarketService } from "@/data/core/service";
+import type { VendorOrder } from "@/domain/types";
+import { actorArg, actorFor, allowed, isDriver, isTeam, type Ctx } from "./permissions";
+
+export class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+/** Drivers never see prices or money. */
+function redactForDriver(vos: VendorOrder[]): VendorOrder[] {
+  return vos.map((v) => ({
+    ...v,
+    shipment: { ...v.shipment, goods: 0 },
+    lines: v.lines.map((l) => ({ ...l, price: 0, change: l.change?.kind === "swap" ? { ...l.change, price: 0 } : l.change?.kind === "price" ? { ...l.change, newPrice: 0 } : l.change })),
+    credits: [],
+  }));
+}
+
+export async function handle(svc: MarketService, ctx: Ctx, method: string, rawArgs: unknown[]): Promise<unknown> {
+  if (method === "resetDemo" || method === "subscribe") throw new HttpError(400, "Not available");
+  const args = [...rawArgs];
+
+  // Who is acting is decided here, never by the browser.
+  if (method === "placeOrder") args[1] = ctx.name;
+  const ai = actorArg[method as keyof typeof actorArg];
+  if (ai !== undefined) args[ai] = actorFor(ctx, args[ai] as { onBehalfOf?: string } | undefined);
+  // A vendor user always records drops as itself.
+  if (method === "recordCheckpoints" && !isTeam(ctx) && !isDriver(ctx)) {
+    const own = ctx.memberships.find((m) => m.vendorId)?.vendorId;
+    args[2] = { vendorId: (args[2] as { vendorId?: string } | undefined)?.vendorId ?? own };
+  }
+
+  // Buyers may retry their own failed card charge.
+  if (method === "retryCharge" && !isTeam(ctx)) {
+    const props = ctx.memberships.filter((m) => m.propertyId && ["accounts", "purchasing", "owner"].includes(m.role)).map((m) => m.propertyId!);
+    const mine = (await Promise.all(props.map((p) => svc.listCardCharges(p)))).flat();
+    if (!mine.some((c) => c.id === args[0])) throw new HttpError(403, "Not allowed");
+    return svc.retryCharge(args[0] as string, args[1] as { who: string });
+  }
+
+  if (!allowed(ctx, method, args)) throw new HttpError(403, "Not allowed");
+  const fn = (svc as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[method];
+  if (typeof fn !== "function") throw new HttpError(404, "Unknown action");
+  const result = await fn(...args);
+
+  if (isDriver(ctx) && !isTeam(ctx) && method === "listAllVendorOrders") return redactForDriver(result as VendorOrder[]);
+  if (isDriver(ctx) && !isTeam(ctx) && method === "listAllOrders") return [];
+  return result;
+}

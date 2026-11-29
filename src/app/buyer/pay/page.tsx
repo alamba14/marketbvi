@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { Button, Card, Empty, Pill, Row, Screen, Title, cx } from "@/components/ui";
-import { demoCards } from "@/data/mock/cardProcessor";
+import { DemoCardButtons } from "@/components/demo/DemoCardButtons";
+import { dataSource } from "@/lib/supabase";
 import { getRepo } from "@/data/repo";
 import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
 import { usd } from "@/domain/money";
@@ -176,14 +177,7 @@ export default function Pay() {
             <span className="text-sm text-ink/60">Charged per order when vendors confirm. The card processor holds the card.</span>
           </span>
         </div>
-        <div className="mt-2 flex gap-2 text-sm">
-          <button onClick={() => getRepo().setCard(propertyId, demoCards.good, actor)} className="min-h-10 rounded-xl border border-line px-3 font-semibold">
-            Demo: working card
-          </button>
-          <button onClick={() => getRepo().setCard(propertyId, demoCards.declining, actor)} className="min-h-10 rounded-xl border border-line px-3 font-semibold">
-            Demo: declining card
-          </button>
-        </div>
+        {dataSource === "mock" && <DemoCardButtons propertyId={propertyId} actor={actor} />}
       </Card>
 
       {charges.length === 0 ? (
