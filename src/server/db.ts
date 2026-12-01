@@ -21,7 +21,8 @@ function adapter(db: Pg | PgTx, inTx: boolean): Sql {
 }
 
 export function serverSql(): Sql {
-  const url = process.env.DATABASE_URL;
+  // DATABASE_URL (set by hand) or POSTGRES_URL (set by the Supabase ↔ Vercel integration; transaction pooler).
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (!url) throw new Error("DATABASE_URL is not set (see .env.example)");
   // The server decides parameter types (postgres v4 default), so JSON and dates go in as their column types.
   client ??= postgres(url, { prepare: false, max: 5, idle_timeout: 20 });
