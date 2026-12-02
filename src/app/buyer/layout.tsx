@@ -3,6 +3,8 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
 import { DueJobs } from "@/components/DueJobs";
+import { TopBar } from "@/components/TopBar";
+import { useRepo } from "@/state/useRepo";
 import { useCart, useHydrated, useSession } from "@/state/stores";
 
 export default function BuyerLayout({ children }: { children: React.ReactNode }) {
@@ -10,6 +12,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
   const session = useSession((s) => s.session);
   const router = useRouter();
   const propertyId = session?.propertyId ?? "";
+  const { data: property } = useRepo((r) => (propertyId ? r.getProperty(propertyId) : Promise.resolve(null)), [propertyId]);
   const cartCount = useCart((s) => s.carts[propertyId]?.lines.length ?? 0);
 
   useEffect(() => {
@@ -21,14 +24,15 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
   return (
     <>
       <DueJobs />
+      <TopBar who={property?.name.replace("Rosewood ", "")} />
       {children}
       <BottomTabs
         tabs={[
-          { href: "/buyer", label: "Home", icon: "⌂", exact: true },
-          { href: "/buyer/shop", label: "Shop", icon: "🛒" },
-          { href: "/buyer/cart", label: "Your order", icon: "🧾", badge: cartCount },
-          { href: "/buyer/orders", label: "Orders", icon: "⛴" },
-          { href: "/buyer/pay", label: "Pay", icon: "💵" },
+          { href: "/buyer", label: "Home", icon: "home", exact: true },
+          { href: "/buyer/shop", label: "Shop", icon: "shop" },
+          { href: "/buyer/cart", label: "Your order", icon: "cart", badge: cartCount },
+          { href: "/buyer/orders", label: "Orders", icon: "box" },
+          { href: "/buyer/pay", label: "Pay", icon: "pay" },
         ]}
       />
     </>

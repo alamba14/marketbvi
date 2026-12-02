@@ -28,7 +28,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
   if (vo.status === "removed" || vo.status === "sent") return null;
   if (pendingCount(vo) > 0) {
     return (
-      <Card className="mt-3 text-[15px] text-ink/70">
+      <Card className="mt-3 text-[15px] text-mist">
         Drop off opens once the kitchen has answered your changes (by {friendlyTime(plannerSettings.changesAnswerBy)}, then the 9:30 rule).
       </Card>
     );
@@ -56,7 +56,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
         <span className="font-semibold">{dropPlace[vo.shipment.dropPoint]}</span> by <span className="font-semibold">{vo.shipment.dropBy}</span>, {formatDay(vo.shipment.deliveryDate)}
         {vo.shipment.sailing && ` · ${vo.shipment.sailing} sailing`}
       </p>
-      <p className="text-sm text-ink/60">
+      <p className="text-sm text-mist">
         You packed {packed} box{packed === 1 ? "" : "es"}. Label: {vo.orderId} · {vo.shipment.arrivesAt} · 1 of {packed}…
       </p>
       <BoxChain vo={vo} />
@@ -78,7 +78,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
             value={receiver}
             onChange={(e) => setReceiver(e.target.value)}
             placeholder={barge ? "Barge receiver's name" : "Speedy's clerk's name"}
-            className="h-12 w-full rounded-xl border border-line px-3 text-[16px] outline-none focus:border-palm"
+            className="h-12 w-full rounded-[14px] bg-sea px-3.5 outline-mango text-[16px] outline-none outline-mango"
           />
           <PhotoInput value={photo} onChange={setPhoto} label="Photo of the boxes" />
           {error && <p className="text-sm font-semibold text-coral">{error}</p>}

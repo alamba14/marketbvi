@@ -2,6 +2,18 @@
 
 **All 5 flows work end to end on dummy data. Next: the real stuff — login, permissions, payments, security, going live (see "Before go-live").**
 
+- [x] (1/12) Added Ikigai and The Mangrove (restaurants at Biras Creek, North Sound → Gun Creek, no barge) to the demo data and the live Supabase database. Approvers and bank: to confirm at the setup visit.
+
+## Design B pass (branch `design-b`, 1/12)
+- [x] Design B look across the app: pale sea + white cards (no borders), mist for quiet text, Bricolage headings, palm main button, mango = moving / due soon, coral = late
+- [x] Top bar with the logo and an account chip (sign out / switch account) on every signed-in screen; line icons in the tabs with a mango dot for the open tab
+- [x] Drawn product pictures (by product name) and the drawn island map with live routes (Speedy's ferry, Gun Creek road, Trellis Bay barge) on Home, Your order, order detail and the sign-in page
+- [x] Buyer: Home (greeting, change/check-in banners, map, next delivery card, order-by row), Shop (search, sort by type/vendor, chips, ink cart bar), Your order (day chips, plan card with map, collapsible vendors, money split), Orders (on the way / delivered), order detail (headline, map, timeline, vendor cards, charges, messages)
+- [x] Vendor packing rows re-laid out for a 390 px phone; team task cards with priority side bars and the due pill above the title
+- [x] Ported from the design B artifact: order desk **Orders by stage** (7-stage strip, stage sections with who/when/what to check, order cards with stage track, placed/delivery/route, next step, facts, inline tasks, vendors) and **To do** (priority filters, Do next, blocks in the order the day runs, time limit box, "Not working? Steps to fix it", the playbook, Done today); team tabs Orders · To do · Delivery day · Pay day (Problems opens from tasks); vendor **Today** ("N things to do": pack and confirm, waiting for the kitchen, drop off inline), **On the way** (map + list), **Payments** (next pay day total, credit requests, coming on pay day, paid); buyer **Pay** ("Still to settle", pay day card with track, history, card charges). Real rules kept where the prototype differs (month-end statement, not weekly).
+- [ ] Fix-step buttons that need new order logic first (shown as "coming next"): move a vendor to the day after / tomorrow, move to the 1:30 sailing, switch to Trellis Bay 1:00, send barge boxes on Speedy's instead
+- [ ] Not ported: AI order assistant / voice drafts (E13) and the Drafts tab; Mobbin/Refero reference pass (connectors not connected)
+
 ## Done
 - [x] Scope locked (`docs/SCOPE.md`), rules (`CLAUDE.md`), stack: Next.js 15 + Tailwind 4 + Supabase + Vercel
 - [x] Domain: money (worked example $2,000 → $505.08 tested), planner (Speedy's vs barge, vendor days, barge-only vendors, Valley collect), Tortola dates

@@ -13,24 +13,24 @@ export function ConfirmedSummary({ vo }: { vo: VendorOrder }) {
   return (
     <Card>
       <p className="font-display text-xl font-bold">{n ? `Confirmed with ${n} change${n === 1 ? "" : "s"}` : "Confirmed as ordered"}</p>
-      <p className="text-sm text-ink/60">
+      <p className="text-sm text-mist">
         {vo.confirmedBy} · {vo.confirmedAt && formatTimestamp(vo.confirmedAt)}
       </p>
       {n > 0 && (
-        <p className={cx("mt-2 rounded-lg px-3 py-2 text-sm font-semibold", pending ? "bg-mango/15 text-[#8a560f]" : "bg-palm/10 text-palm")}>
+        <p className={cx("mt-2 rounded-lg px-3 py-2 text-sm font-semibold", pending ? "bg-mango/15 text-mango-ink" : "bg-palm-soft text-palm")}>
           {pending
             ? `Waiting for the kitchen to answer ${pending} change${pending === 1 ? "" : "s"} (by ${friendlyTime(plannerSettings.changesAnswerBy)}, then the 9:30 rule)`
             : "The kitchen has answered every change. Pack what's below."}
         </p>
       )}
 
-      <h3 className="mt-3 text-sm font-bold text-ink/60">What to send</h3>
+      <h3 className="mt-3 text-sm font-bold text-mist">What to send</h3>
       <ul className="divide-y divide-line text-[15px]">
         {vo.lines.map((l) => {
           const s = lineToSend(l);
           return (
             <li key={l.id} className="py-1.5">
-              <span className={cx(s.qty === 0 && "text-ink/45 line-through")}>
+              <span className={cx(s.qty === 0 && "text-mist line-through")}>
                 {s.qty} {s.unit} · {s.name}
               </span>
               {l.addedFor && <span className="ml-1 text-xs text-mango">added by the kitchen</span>}

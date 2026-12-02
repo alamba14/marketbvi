@@ -8,6 +8,9 @@ export const properties: Property[] = [
   { id: "leverick-bay", name: "Leverick Bay", kind: "hotel", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [], payDayOfMonth: 5, approver: "Accounts, Sonia", backupApprover: "Chef Dwayne", bank: "Republic Bank" },
   { id: "little-dix", name: "Rosewood Little Dix Bay", kind: "hotel", area: "valley", deliveryPoint: "spanish_town_collect", bargeDays: [3, 6], payDayOfMonth: 5, approver: "Purchasing, Kim", backupApprover: "Finance, Paul", bank: "CIBC FirstCaribbean" },
   { id: "cocomaya", name: "CocoMaya", kind: "restaurant", area: "valley", deliveryPoint: "spanish_town_collect", bargeDays: [], payDayOfMonth: 5, approver: "Owner, Maya", backupApprover: "Chef Luis", bank: "FirstBank" },
+  // Biras Creek, North Sound (both run by Biras). Approvers and bank to confirm at the setup visit.
+  { id: "ikigai", name: "Ikigai", kind: "restaurant", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [], payDayOfMonth: 5, approver: "Manager (to confirm)", backupApprover: "Head chef (to confirm)", bank: "To confirm" },
+  { id: "the-mangrove", name: "The Mangrove", kind: "restaurant", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [], payDayOfMonth: 5, approver: "Manager (to confirm)", backupApprover: "Head chef (to confirm)", bank: "To confirm" },
 ];
 
 export const vendors: Vendor[] = [
@@ -64,9 +67,8 @@ export const products: Product[] = [
   p("st-pork", "steakation", "Pork belly", "meat", "per lb", "lb", 9.5, { catchWeight: true, availability: "low" }),
 ];
 
-export { categoryLabel } from "@/components/labels";
 
 export const demoUsers = {
-  buyer: { "saba-rock": "Chef Marco", "oil-nut-bay": "Chef Ana", "leverick-bay": "Chef Dwayne", "little-dix": "Purchasing, Kim", cocomaya: "Chef Luis" } as Record<string, string>,
+  buyer: { "saba-rock": "Chef Marco", "oil-nut-bay": "Chef Ana", "leverick-bay": "Chef Dwayne", "little-dix": "Purchasing, Kim", cocomaya: "Chef Luis", ikigai: "Chef, Ikigai", "the-mangrove": "Chef, The Mangrove" } as Record<string, string>,
   vendor: { riteway: "RiteWay office", "gourmet-foods": "Gourmet Foods office", "caribbean-cellars": "Caribbean Cellars office", tico: "TICO orders", "french-deli": "French Deli", steakation: "Steakation" } as Record<string, string>,
 };

@@ -1,81 +1,150 @@
 "use client";
+// Vendor Today (design B): "N things to do" — pack and confirm by 8 pm, then drop off.
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { AccountMenu } from "@/components/AccountMenu";
-import { vendorStatusLabel } from "@/components/status";
-import { Empty, Pill, Screen, Title } from "@/components/ui";
-import { countdown, formatDay, friendlyTime } from "@/domain/dates";
-import { usd } from "@/domain/money";
+import { ProductIcon } from "@/components/ProductIcon";
+import { DropOff } from "@/components/vendor/DropOff";
+import { Chevron, Empty, Pill, Screen, SectionLabel, Title, cx } from "@/components/ui";
 import { finalGoods, pendingCount } from "@/domain/answers";
-import { changeCount } from "@/domain/confirm";
-import { routeLabel } from "@/domain/planner";
+import { countdown, formatDay, friendlyTime } from "@/domain/dates";
+import { nextStage } from "@/domain/delivery";
+import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
 import type { VendorOrder } from "@/domain/types";
+import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 
+const dropPlace = (vo: VendorOrder) => (vo.shipment.route === "barge" ? "Trellis Bay dock" : "Speedy's cargo, Road Town");
+
 export default function VendorToday() {
-  const vendorId = useSession((s) => s.session!.vendorId!);
+  const session = useSession((s) => s.session)!;
+  const vendorId = session.vendorId!;
+  const now = useNow();
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
   const { data: props = [] } = useRepo((r) => r.listProperties(), []);
+  const { data: products = [] } = useRepo((r) => r.listProducts(""), []);
   const { data: queue = [], loading } = useRepo((r) => r.listVendorOrders(vendorId), [vendorId]);
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(t);
-  }, []);
 
   const vendor = vendors.find((v) => v.id === vendorId);
-  const byDay = new Map<string, VendorOrder[]>();
-  for (const vo of [...queue].sort((a, b) => a.shipment.deliveryDate.localeCompare(b.shipment.deliveryDate))) {
-    byDay.set(vo.shipment.deliveryDate, [...(byDay.get(vo.shipment.deliveryDate) ?? []), vo]);
-  }
+  const who = (vo: VendorOrder) => (props.find((p) => p.id === vo.propertyId)?.name ?? "").replace("Rosewood ", "");
+  const byDate = (a: VendorOrder, b: VendorOrder) => a.shipment.deliveryDate.localeCompare(b.shipment.deliveryDate);
+  const conf = queue.filter((v) => v.status === "sent").sort(byDate);
+  const waiting = queue.filter((v) => (v.status === "confirmed" || v.status === "confirmed_with_changes") && pendingCount(v) > 0).sort(byDate);
+  const drop = queue.filter((v) => (v.status === "confirmed" || v.status === "confirmed_with_changes") && pendingCount(v) === 0 && nextStage(v) === "dropped").sort(byDate);
+  const moving = queue.filter((v) => ["dropped", "in_transit", "handed_over"].includes(v.status));
+  const credits = queue.reduce((n, v) => n + v.credits.filter((c) => c.status === "requested").length, 0);
+  const todo = conf.length + drop.length;
+  const actor = { who: session.userName };
 
   return (
     <Screen>
-      <Title kicker={vendor?.name} right={<AccountMenu />}>
-        Today
-      </Title>
+      <Title kicker={vendor?.name}>{todo ? `${todo} thing${todo > 1 ? "s" : ""} to do` : "All done"}</Title>
 
-      {!loading && queue.length === 0 && <Empty title="No orders yet">New orders from hotels and restaurants appear here within a minute.</Empty>}
+      {conf.length > 0 && (
+        <>
+          <SectionLabel>Pack and confirm by {friendlyTime(plannerSettings.vendorConfirmBy)}</SectionLabel>
+          {conf.map((vo) => {
+            const late = now > new Date(vo.confirmBy);
+            return (
+              <section key={vo.id} className={cx("my-2.5 rounded-card bg-white p-4", late && "shadow-[inset_4px_0_0_var(--color-coral)]")}>
+                <div className="flex justify-between gap-2.5">
+                  <b className="text-[17px]">{who(vo)}</b>
+                  <span className="text-mist">{vo.orderId}</span>
+                </div>
+                <p className="mt-0.5 text-[14.5px] text-mist">
+                  For {formatDay(vo.shipment.deliveryDate)}, dropped at {dropPlace(vo)}
+                </p>
+                <div className="mt-3.5 flex justify-between">
+                  <b>What to pack</b>
+                  <span className={cx("text-[14px]", late ? "font-semibold text-coral" : "text-mist")}>{late ? "Late" : countdown(new Date(vo.confirmBy), now)}</span>
+                </div>
+                <ul className="mt-1.5">
+                  {vo.lines.slice(0, 4).map((l) => {
+                    const p = products.find((x) => x.id === l.productId);
+                    return (
+                      <li key={l.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
+                        <ProductIcon category={p?.category ?? "dry"} name={l.name} size={38} />
+                        <span className="min-w-0 flex-1">
+                          <b className="block leading-snug font-semibold">{l.name}</b>
+                          <span className="text-[13.5px] text-mist">
+                            {l.pack}, {l.qtyOrdered} {l.unit} ordered, {usd(l.price)}
+                          </span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                  {vo.lines.length > 4 && <li className="py-2 text-[14px] text-mist">and {vo.lines.length - 4} more</li>}
+                </ul>
+                {vo.note && <p className="my-2 rounded-xl bg-mango-soft px-3 py-2.5 text-[14px]">{vo.note}</p>}
+                <Link href={`/vendor/orders/${vo.id}`} className="mt-3 flex min-h-12 w-full items-center justify-center rounded-2xl bg-palm font-semibold text-white">
+                  Pack and confirm, {usd(finalGoods(vo))}
+                </Link>
+              </section>
+            );
+          })}
+        </>
+      )}
 
-      {[...byDay].map(([day, list]) => {
-        const confirmBy = new Date(list[0].confirmBy);
-        const late = confirmBy < now;
-        return (
-          <section key={day} className="mb-6">
-            <div className="mb-2 flex items-end justify-between">
-              <h2 className="text-xl font-bold">For {formatDay(day)}</h2>
-              <Pill tone={late ? "coral" : "mango"}>
-                Pack and confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} · {countdown(confirmBy, now)}
-              </Pill>
-            </div>
-            <ul className="space-y-2">
-              {list.map((vo) => {
-                const st = vendorStatusLabel[vo.status];
-                const goods = finalGoods(vo);
-                const pend = pendingCount(vo);
-                return (
-                  <li key={vo.id}>
-                    <Link href={`/vendor/orders/${vo.id}`} className="block rounded-2xl border border-line bg-white p-4 active:scale-[0.99]">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-ink/60">{vo.id}</span>
-                        <Pill tone={vo.status === "sent" ? st.tone : pend ? "mango" : st.tone}>
-                          {vo.status === "sent" ? st.vendor : pend ? `Kitchen answering ${pend}` : changeCount(vo) ? "Answers in" : st.vendor}
-                        </Pill>
-                      </div>
-                      <p className="mt-1 font-display text-xl font-bold">{props.find((p) => p.id === vo.propertyId)?.name}</p>
-                      <p className="text-sm text-ink/65">
-                        {vo.lines.length} line{vo.lines.length === 1 ? "" : "s"} · {usd(goods)} · {routeLabel[vo.shipment.route]}, drop by {vo.shipment.dropBy}
-                      </p>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
+      {waiting.length > 0 && (
+        <>
+          <SectionLabel>Waiting for the kitchen</SectionLabel>
+          {waiting.map((vo) => (
+            <Link key={vo.id} href={`/vendor/orders/${vo.id}`} className="my-2.5 block rounded-card bg-white p-4">
+              <div className="flex justify-between gap-2.5">
+                <b className="text-[17px]">{who(vo)}</b>
+                <Pill tone="mango">Answering {pendingCount(vo)}</Pill>
+              </div>
+              <p className="mt-0.5 text-[14.5px] text-mist">
+                Answers by {friendlyTime(plannerSettings.changesAnswerBy)} tonight, then pack and drop for {formatDay(vo.shipment.deliveryDate)}.
+              </p>
+            </Link>
+          ))}
+        </>
+      )}
+
+      {drop.length > 0 && (
+        <>
+          <SectionLabel>Drop off</SectionLabel>
+          {drop.map((vo) => (
+            <section key={vo.id} className="my-2.5 rounded-card bg-white p-4">
+              <div className="flex justify-between gap-2.5">
+                <b className="text-[17px]">{who(vo)}</b>
+                <span className="text-mist">{vo.orderId}</span>
+              </div>
+              <div className="mt-2">
+                <span className="block font-display text-[24px] font-bold tracking-[-0.02em]">{dropPlace(vo)}</span>
+                <span className="text-mist">
+                  {formatDay(vo.shipment.deliveryDate)}, by {vo.shipment.dropBy}
+                  {vo.shipment.sailing ? ` for the ${vo.shipment.sailing} sailing` : ""}
+                </span>
+              </div>
+              <p className="mt-2.5 mb-1 text-[14.5px]">
+                You packed <b>{vo.boxesPacked} box{vo.boxesPacked === 1 ? "" : "es"}</b>, labelled {vo.orderId}.
+              </p>
+              <DropOff vo={vo} actor={actor} />
+            </section>
+          ))}
+        </>
+      )}
+
+      {!loading && !todo && !waiting.length && <Empty title="Nothing to confirm or drop right now">New orders from hotels and restaurants appear here within a minute.</Empty>}
+
+      {credits > 0 && (
+        <Link href="/vendor/payments" className="flex min-h-14 w-full items-center gap-2.5 border-b border-line px-0.5 py-4 font-semibold">
+          <span className="flex-1">
+            {credits} credit request{credits > 1 ? "s" : ""} to answer
+          </span>
+          <Chevron />
+        </Link>
+      )}
+      {moving.length > 0 && (
+        <Link href="/vendor/on-the-way" className="flex min-h-14 w-full items-center gap-2.5 border-b border-line px-0.5 py-4 font-semibold">
+          <span className="flex-1">
+            Follow {moving.length} order{moving.length > 1 ? "s" : ""} on the map
+          </span>
+          <Chevron />
+        </Link>
+      )}
     </Screen>
   );
 }

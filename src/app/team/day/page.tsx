@@ -2,7 +2,6 @@
 // Order desk, delivery day: morning drops → departures (counts + ETAs) → driver → kitchen check-ins.
 import Link from "next/link";
 import { useState } from "react";
-import { AccountMenu } from "@/components/AccountMenu";
 import { BoxChain } from "@/components/BoxChain";
 import { CountTask } from "@/components/CountTask";
 import { DayChips, deliveryDaysOf } from "@/components/DayChips";
@@ -47,14 +46,14 @@ export default function TeamDay() {
 
   return (
     <Screen>
-      <Title kicker="MarketBVI order desk" right={<AccountMenu />}>
+      <Title kicker="MarketBVI order desk">
         Delivery day
       </Title>
       <DayChips days={days} value={day} onChange={setPicked} />
       {todays.length === 0 ? (
-        <Card className="text-ink/65">No confirmed deliveries yet. Vendors confirm the evening before.</Card>
+        <Card className="text-mist">No confirmed deliveries yet. Vendors confirm the evening before.</Card>
       ) : (
-        <p className="-mt-1 mb-2 text-ink/65">
+        <p className="-mt-1 mb-2 text-mist">
           {formatDay(day)} · {todays.length} vendor drop{todays.length === 1 ? "" : "s"} for {new Set(todays.map((v) => v.propertyId)).size} propert{new Set(todays.map((v) => v.propertyId)).size === 1 ? "y" : "ies"}
         </p>
       )}
@@ -66,19 +65,19 @@ export default function TeamDay() {
           <ul className="mt-2 space-y-2">
             {toDrop.map((vo) => (
               <li key={vo.id}>
-                <Card className={late(vo.shipment.dropBy) ? "border-coral/50" : ""}>
-                  <div className="flex items-start justify-between gap-2">
+                <Card className={late(vo.shipment.dropBy) ? "shadow-[inset_4px_0_0_var(--color-coral)]" : ""}>
+                  <div className="flex flex-col-reverse items-start gap-1.5">
                     <div>
                       <p className="font-semibold">
                         {vendorName(vo)} → {propName(vo)}
                       </p>
-                      <p className="text-sm text-ink/60">
+                      <p className="text-sm text-mist">
                         {vo.shipment.route === "barge" ? "Trellis Bay barge dock" : "Speedy's Road Town"} · {vo.boxesPacked} boxes packed
                       </p>
                     </div>
                     {late(vo.shipment.dropBy) ? <Pill tone="coral">Late, was due {vo.shipment.dropBy}</Pill> : <Pill>Waiting</Pill>}
                   </div>
-                  <a href={`tel:${vendorPhone(vo).replace(/\s/g, "")}`} className="mt-2 inline-flex min-h-10 items-center rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm">
+                  <a href={`tel:${vendorPhone(vo).replace(/\s/g, "")}`} className="mt-2 inline-flex min-h-10 items-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                     Call {vendorName(vo)}
                   </a>
                 </Card>
@@ -115,7 +114,7 @@ export default function TeamDay() {
       {etaGroups.length > 0 && (
         <>
           <h2 className="mt-6 text-xl font-bold">ETAs sent</h2>
-          <p className="text-sm text-ink/60">Posted to each order. Copy for the property&rsquo;s boat captain on WhatsApp (SMS comes with go-live).</p>
+          <p className="text-sm text-mist">Posted to each order. Copy for the property&rsquo;s boat captain on WhatsApp (SMS comes with go-live).</p>
           {etaGroups.map((k) => {
             const [pid, kind] = k.split("|");
             const vos = departed.filter((v) => v.propertyId === pid && (kind === "barge") === (v.shipment.route === "barge"));
@@ -128,7 +127,7 @@ export default function TeamDay() {
                     navigator.clipboard?.writeText(text).catch(() => {});
                     setCopied(k);
                   }}
-                  className="mt-2 min-h-10 rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm"
+                  className="mt-2 min-h-10 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]"
                 >
                   {copied === k ? "✓ Copied" : "Copy for WhatsApp"}
                 </button>
@@ -147,13 +146,13 @@ export default function TeamDay() {
               {driverOpen.map((vo) => (
                 <li key={vo.id} className="py-2">
                   <p className="font-semibold">
-                    {vendorName(vo)} → {propName(vo)} <span className="text-sm font-normal text-ink/55">· next: {nextStage(vo) === "collected" ? "collect at Spanish Town" : "hand over at Gun Creek"}</span>
+                    {vendorName(vo)} → {propName(vo)} <span className="text-sm font-normal text-mist">· next: {nextStage(vo) === "collected" ? "collect at Spanish Town" : "hand over at Gun Creek"}</span>
                   </p>
                   <BoxChain vo={vo} compact />
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-sm text-ink/55">The driver records these on the driver screen.</p>
+            <p className="mt-2 text-sm text-mist">The driver records these on the driver screen.</p>
           </Card>
         </>
       )}
@@ -165,17 +164,17 @@ export default function TeamDay() {
           {toCheckIn.map((vo) => {
             const due = checkInReminderDue(vo, now);
             return (
-              <Card key={vo.id} className={due ? "mt-2 border-coral/50" : "mt-2"}>
-                <div className="flex items-start justify-between gap-2">
+              <Card key={vo.id} className={due ? "mt-2 shadow-[inset_4px_0_0_var(--color-coral)]" : "mt-2"}>
+                <div className="flex flex-col-reverse items-start gap-1.5">
                   <div>
                     <p className="font-semibold">
                       {propName(vo)} · {vendorName(vo)}
                     </p>
-                    <p className="text-sm text-ink/60">Arrived {formatTime(arrivedAt(vo)!)}. Accepted automatically after 48 h.</p>
+                    <p className="text-sm text-mist">Arrived {formatTime(arrivedAt(vo)!)}. Accepted automatically after 48 h.</p>
                   </div>
                   {due ? <Pill tone="coral">2 h passed</Pill> : <Pill>Waiting</Pill>}
                 </div>
-                <button onClick={() => getRepo().logOrderEvent(vo.orderId, `Reminder: please check in ${vendorName(vo)}'s delivery`, actor)} className="mt-2 min-h-10 rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm">
+                <button onClick={() => getRepo().logOrderEvent(vo.orderId, `Reminder: please check in ${vendorName(vo)}'s delivery`, actor)} className="mt-2 min-h-10 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                   Remind the kitchen
                 </button>
               </Card>
@@ -185,7 +184,7 @@ export default function TeamDay() {
       )}
 
       {todays.length > 0 && (
-        <p className="mt-8 text-center text-sm text-ink/55">
+        <p className="mt-8 text-center text-sm text-mist">
           Count off anywhere? It&rsquo;s in <Link href="/team/problems" className="font-semibold text-palm">Problems</Link>.
         </p>
       )}

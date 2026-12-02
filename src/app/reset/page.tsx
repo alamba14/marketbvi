@@ -12,7 +12,7 @@ export default function Reset() {
   return (
     <Screen className="pt-10">
       <Title>Set a new password</Title>
-      <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 10 characters" className="h-12 w-full rounded-xl border border-line bg-white px-3 text-[16px]" />
+      <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 10 characters" className="h-12 w-full rounded-2xl bg-white px-3 text-[16px]" />
       {error && <p className="mt-1 text-sm font-semibold text-coral">{error}</p>}
       <Button
         full

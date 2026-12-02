@@ -28,7 +28,7 @@ export function Credits({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
   return (
     <Card className="mt-3">
       <h2 className="text-lg font-bold">Credits requested</h2>
-      <p className="text-sm text-ink/60">Answer within 48 h. After that the order desk decides from the photos.</p>
+      <p className="text-sm text-mist">Answer within 48 h. After that the order desk decides from the photos.</p>
       <ul className="mt-2 divide-y divide-line">
         {vo.credits.map((c) => {
           const line = vo.lines.find((l) => l.id === c.lineId);
@@ -39,7 +39,7 @@ export function Credits({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
                   <p className="font-semibold">
                     {reasonLabel[c.reason]}: {c.qty} × {line?.name}
                   </p>
-                  <p className="text-sm text-ink/60">
+                  <p className="text-sm text-mist">
                     {usd(c.amount)} · {formatTimestamp(c.requestedAt)}
                   </p>
                   {c.note && <p className="text-sm">&ldquo;{c.note}&rdquo;</p>}
@@ -57,14 +57,14 @@ export function Credits({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
                   <button onClick={() => answer(c.id, "approved")} className="min-h-11 rounded-xl bg-palm text-sm font-semibold text-white">
                     Approve credit
                   </button>
-                  <button onClick={() => setDisputing(c.id)} className="min-h-11 rounded-xl border border-palm/25 text-sm font-semibold text-palm">
+                  <button onClick={() => setDisputing(c.id)} className="min-h-11 rounded-xl text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                     Dispute
                   </button>
                 </div>
               )}
               {disputing === c.id && (
                 <div className="mt-2 flex gap-2">
-                  <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why?" className="h-11 flex-1 rounded-xl border border-line px-3" />
+                  <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why?" className="h-11 flex-1 rounded-[14px] bg-sea px-3.5 outline-mango" />
                   <button onClick={() => answer(c.id, "disputed")} className="min-h-11 rounded-xl bg-coral px-3 text-sm font-semibold text-white">
                     Send
                   </button>

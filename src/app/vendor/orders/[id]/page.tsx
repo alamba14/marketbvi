@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ConfirmOrder } from "@/components/ConfirmOrder";
@@ -35,19 +36,19 @@ export default function VendorOrderPage() {
 
   return (
     <Screen className="pb-44">
-      <Link href="/vendor" className="mb-2 inline-block text-sm font-semibold text-palm">← Today</Link>
+      <Link href="/vendor" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"><Icon name="back" size={20} /> Today</Link>
       <Title kicker={vo.id} right={<Pill tone={st.tone}>{st.vendor}</Pill>}>
         {property?.name}
       </Title>
 
       <Card className="mb-3">
         <p className="font-display text-lg font-bold">For {formatDay(vo.shipment.deliveryDate)}</p>
-        <p className="text-ink/70">
+        <p className="text-mist">
           Drop at {dropLabel[vo.shipment.dropPoint]} by {vo.shipment.dropBy}
           {vo.shipment.sailing && ` for the ${vo.shipment.sailing} sailing`} · {routeLabel[vo.shipment.route]}
         </p>
         {vo.status === "sent" && (
-          <p className="mt-1 text-sm text-ink/55">
+          <p className="mt-1 text-sm text-mist">
             Confirm by {formatTimestamp(vo.confirmBy)} · <span className="font-semibold text-ink">{countdown(new Date(vo.confirmBy))}</span>
           </p>
         )}
@@ -61,7 +62,7 @@ export default function VendorOrderPage() {
           {vo.status === "removed" && (
             <Card className="mb-3 border-l-4 border-l-coral">
               <p className="font-display text-lg font-bold text-coral">The kitchen removed this order</p>
-              <p className="text-[15px] text-ink/70">They didn&rsquo;t accept the new day. Don&rsquo;t pack or drop it.</p>
+              <p className="text-[15px] text-mist">They didn&rsquo;t accept the new day. Don&rsquo;t pack or drop it.</p>
             </Card>
           )}
           <Credits vo={vo} actor={{ who: session.userName }} />

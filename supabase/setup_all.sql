@@ -410,7 +410,9 @@ insert into properties (id, name, kind, area, delivery_point, barge_days, status
   ('oil-nut-bay', 'Oil Nut Bay', 'hotel', 'north_sound', 'gun_creek', '{1,3,5}', 'active', 5, 'Accounts, Rafael', 'GM, Clare', 'FirstBank'),
   ('leverick-bay', 'Leverick Bay', 'hotel', 'north_sound', 'gun_creek', '{}', 'active', 5, 'Accounts, Sonia', 'Chef Dwayne', 'Republic Bank'),
   ('little-dix', 'Rosewood Little Dix Bay', 'hotel', 'valley', 'spanish_town_collect', '{3,6}', 'active', 5, 'Purchasing, Kim', 'Finance, Paul', 'CIBC FirstCaribbean'),
-  ('cocomaya', 'CocoMaya', 'restaurant', 'valley', 'spanish_town_collect', '{}', 'active', 5, 'Owner, Maya', 'Chef Luis', 'FirstBank')
+  ('cocomaya', 'CocoMaya', 'restaurant', 'valley', 'spanish_town_collect', '{}', 'active', 5, 'Owner, Maya', 'Chef Luis', 'FirstBank'),
+  ('ikigai', 'Ikigai', 'restaurant', 'north_sound', 'gun_creek', '{}', 'active', 5, 'Manager (to confirm)', 'Head chef (to confirm)', 'To confirm'),
+  ('the-mangrove', 'The Mangrove', 'restaurant', 'north_sound', 'gun_creek', '{}', 'active', 5, 'Manager (to confirm)', 'Head chef (to confirm)', 'To confirm')
 on conflict (id) do nothing;
 
 insert into vendors (id, name, short, drop_points, delivery_days, minimum_order, phone, bank_name, account_last4) values

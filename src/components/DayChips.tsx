@@ -6,11 +6,11 @@ import { cx } from "./ui";
 export function DayChips({ days, value, onChange }: { days: string[]; value: string; onChange: (d: string) => void }) {
   if (days.length <= 1) return null;
   return (
-    <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
+    <div className="no-scrollbar -mx-5 mb-4 flex gap-2 overflow-x-auto px-5 pb-1">
       {days.map((d) => {
         const c = dayChip(d);
         return (
-          <button key={d} onClick={() => onChange(d)} className={cx("flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-xl border", d === value ? "border-ink bg-ink text-white" : "border-line bg-white")}>
+          <button key={d} onClick={() => onChange(d)} className={cx("flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-2xl", d === value ? "bg-ink text-white" : "bg-white")}>
             <span className="text-xs font-semibold opacity-80">{c.top}</span>
             <span className="font-display font-bold">{c.bottom}</span>
           </button>
