@@ -41,6 +41,7 @@ const ISL: LonLat[][] = [
 const PL: Record<"rt" | "srt" | "tb" | "st" | "gc", LonLat> = { rt: [-64.619, 18.421], srt: [-64.608, 18.419], tb: [-64.527, 18.452], st: [-64.444, 18.45], gc: [-64.379, 18.495] };
 const PIN: Record<string, LonLat> = {
   "saba-rock": [-64.356, 18.5045], "oil-nut-bay": [-64.334, 18.501], "leverick-bay": [-64.392, 18.4985], "little-dix": [-64.435, 18.463], cocomaya: [-64.441, 18.457],
+  ikigai: [-64.349, 18.4935], "the-mangrove": [-64.353, 18.4925],
 };
 const ROUTE = {
   ferry: [PL.srt, [-64.6, 18.408], [-64.575, 18.4], [-64.53, 18.402], [-64.49, 18.418], [-64.462, 18.436], PL.st] as LonLat[],

@@ -2,6 +2,8 @@
 
 **All 5 flows work end to end on dummy data. Next: the real stuff — login, permissions, payments, security, going live (see "Before go-live").**
 
+- [x] (1/12) Added Ikigai and The Mangrove (restaurants at Biras Creek, North Sound → Gun Creek, no barge) to the demo data and the live Supabase database. Approvers and bank: to confirm at the setup visit.
+
 ## Design B pass (branch `design-b`, 1/12)
 - [x] Design B look across the app: pale sea + white cards (no borders), mist for quiet text, Bricolage headings, palm main button, mango = moving / due soon, coral = late
 - [x] Top bar with the logo and an account chip (sign out / switch account) on every signed-in screen; line icons in the tabs with a mango dot for the open tab
