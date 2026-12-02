@@ -5,7 +5,10 @@ import { Icon } from "@/components/Icon";
 import { useParams } from "next/navigation";
 import { OrderMessages } from "@/components/OrderMessages";
 import { OrderVendorCards } from "@/components/OrderVendorCards";
-import { Card, Empty, Screen, Title } from "@/components/ui";
+import { IslandMap, mapLeg } from "@/components/IslandMap";
+import { OrderTimeline } from "@/components/OrderTimeline";
+import { headline } from "@/components/orderText";
+import { Empty, Screen, Title } from "@/components/ui";
 import { orderPendingCount } from "@/domain/answers";
 import { formatDay } from "@/domain/dates";
 import { useNow } from "@/state/useNow";
@@ -31,11 +34,22 @@ export default function TeamAnswer() {
 
   return (
     <Screen>
-      <Link href="/team" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"><Icon name="back" size={20} /> Order desk</Link>
-      <Title kicker={`${order.id} · for ${formatDay(order.requestedDate)}`}>{property.name}, with the chef</Title>
-      <Card className="mb-1 bg-sand/60 text-[15px]">
-        {pending ? `${pending} change${pending === 1 ? "" : "s"} to answer.` : "Everything is answered."} Each answer is logged as <b>MarketBVI · {session.userName} for {property.name}</b>.
-      </Card>
+      <Link href="/team" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"><Icon name="back" size={20} /> Orders</Link>
+      <Title size="md" kicker={`${order.id} · for ${formatDay(order.requestedDate)}`} sub={property.name}>
+        {headline(order, data.vendorOrders)}
+      </Title>
+      <IslandMap legs={data.vendorOrders.filter((v) => v.status !== "removed").map(mapLeg)} focus label={property.name.replace("Rosewood ", "")} />
+      {pending > 0 && (
+        <div className="my-3 rounded-card bg-white p-4 shadow-[inset_0_0_0_2px_var(--color-mango)]">
+          <h2 className="text-[20px] font-bold">
+            {pending} change{pending === 1 ? "" : "s"} to answer with the chef
+          </h2>
+          <p className="mt-1 text-[14px] text-mist">
+            Each answer is logged as <b className="text-ink">MarketBVI · {session.userName} for {property.name}</b>.
+          </p>
+        </div>
+      )}
+      <OrderTimeline vendorOrders={data.vendorOrders} />
       <OrderVendorCards
         vendorOrders={data.vendorOrders}
         vendors={vendors}

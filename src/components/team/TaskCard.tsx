@@ -1,0 +1,350 @@
+"use client";
+// Design B task card: priority, due pill, title, time limit box, one main action,
+// and "Not working? Steps to fix it". Every action is logged in the order's messages.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { getRepo, type Actor } from "@/data/repo";
+import type { Vendor, VendorOrder } from "@/domain/types";
+import { CountTask } from "../CountTask";
+import { Icon } from "../Icon";
+import { cx } from "../ui";
+import { dueInfo, friendlyTimeOf, play, PRI, PRIN, type FixAction, type Kind, type Task } from "./tasks";
+
+const priTone = { 1: "bg-coral text-white", 2: "bg-mango-soft text-mango-ink", 3: "bg-sea text-mist" } as const;
+const dueTone = { late: "bg-coral-soft text-coral", now: "bg-mango-soft text-mango-ink", later: "bg-sea text-mist" } as const;
+const barTone = { late: "shadow-[inset_4px_0_0_var(--color-coral)]", now: "shadow-[inset_4px_0_0_var(--color-mango)]", later: "shadow-[inset_4px_0_0_var(--color-line)]" } as const;
+
+const btn = "inline-flex min-h-11 items-center justify-center rounded-xl px-3.5 text-[14.5px] font-semibold whitespace-nowrap";
+const main = cx(btn, "bg-palm text-white");
+const ghost = cx(btn, "text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]");
+
+export function PriChip({ kind }: { kind: Kind }) {
+  return <span className={cx("rounded-full px-[9px] py-[3px] text-[12px] font-bold whitespace-nowrap", priTone[PRI[kind]])}>{PRIN[PRI[kind]]}</span>;
+}
+
+export function LimitBox({ kind, late }: { kind: Kind; late?: boolean }) {
+  const p = play(kind);
+  return (
+    <p className={cx("mt-2.5 flex items-start gap-2 rounded-[10px] px-[11px] py-[9px] text-[13.5px] leading-[1.4]", late ? "bg-coral-soft" : "bg-sea")}>
+      <Icon name="clock" size={16} className="mt-px" />
+      <span>
+        <b className="block font-semibold">{p.limit}</b>
+        <em className="block text-mist not-italic">If missed: {p.miss}</em>
+      </span>
+    </p>
+  );
+}
+
+export function FixSteps({ kind, run, phone }: { kind: Kind; run?: (f: FixAction) => void; phone?: string }) {
+  const p = play(kind);
+  return (
+    <ol className="mt-2 border-t border-line">
+      {p.steps.map((s, i) => (
+        <li key={i} className="grid grid-cols-[26px_1fr] gap-x-2.5 gap-y-0.5 border-b border-line py-2.5 text-[14px] leading-[1.4]">
+          <span className="row-span-3 grid h-6 w-6 place-items-center rounded-full bg-ink text-[12.5px] font-bold text-white">{i + 1}</span>
+          <span className="text-[12.5px] font-bold text-coral">{s.w}</span>
+          <span>{s.txt}</span>
+          {run && (s.b || (s.call && phone)) && (
+            <span className="mt-1.5 flex flex-wrap gap-2">
+              {s.b && s.f && (
+                <button className={i ? ghost : main} onClick={() => run(s.f!)}>
+                  {s.b}
+                </button>
+              )}
+              {s.b && s.soon && <span className="inline-flex min-h-11 items-center rounded-xl bg-sea px-3.5 text-[13.5px] text-mist">{s.b}: coming next</span>}
+              {s.call && phone && (
+                <a className={ghost} href={`tel:${phone.replace(/\s/g, "")}`}>
+                  Call {phone}
+                </a>
+              )}
+            </span>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export interface TaskCtx {
+  actor: Actor;
+  now: Date;
+  vendors: Vendor[];
+  propName: (id: string) => string;
+  /** Inside an order card: no border bar, smaller title, no sub line. */
+  inline?: boolean;
+}
+
+export function TaskCard({ t, first, ctx }: { t: Task; first?: boolean; ctx: TaskCtx }) {
+  const [open, setOpen] = useState(false);
+  const [fix, setFix] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const d = dueInfo(t.due, ctx.now);
+  const vName = (id: string) => ctx.vendors.find((v) => v.id === id)?.name ?? id;
+  const phoneOf = (id?: string) => (id ? ctx.vendors.find((v) => v.id === id)?.phone : undefined);
+  const repo = getRepo();
+  const router = useRouter();
+
+  async function act(f: () => Promise<unknown>, ok: string) {
+    setMsg(null);
+    try {
+      await f();
+      setMsg(ok);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Something went wrong");
+    }
+  }
+  const each = (text: (vo: VendorOrder) => string, ok: string) => act(() => Promise.all([...new Map(t.vos.map((v) => [v.orderId, v])).values()].map((v) => repo.logOrderEvent(v.orderId, text(v), ctx.actor))), ok);
+  const toOrders = (text: string, ok: string) => act(() => Promise.all(t.orderIds.slice(-1).map((id) => repo.logOrderEvent(id, text, ctx.actor))), ok);
+
+  function run(f: FixAction) {
+    const vo = t.vos[0];
+    switch (f) {
+      case "confirmByPhone":
+        if (vo) router.push(`/team/confirm/${vo.id}`);
+        return;
+      case "answerWithChef":
+        router.push(`/team/answer/${t.orderIds[0]}`);
+        return;
+      case "riskChef":
+        return each((v) => `${vName(v.vendorId)} hasn't confirmed yet. These items may not come. We'll update you by 9 pm.`, "The chef knows the items are at risk");
+      case "remindChef":
+        return act(() => repo.remindBuyer(t.orderIds[0], ctx.actor), "Reminder sent to the chef");
+      case "rule":
+        return act(() => repo.applyNineThirtyRule(t.orderIds[0], ctx.actor), "Rule applied. Vendors know what to pack");
+      case "backupTaxi":
+        return each(() => "Backup taxi sent to Spanish Town for your boxes. Times unchanged so far.", "Backup taxi on its way");
+      case "noBoat":
+        return act(() => repo.reportNoBoat(t.propertyId!, t.deliveryDate ?? vo.shipment.deliveryDate, ctx.actor), "Property called. Boxes stay in the cooler");
+      case "newTime": {
+        const at = new Date(Math.max(ctx.now.getTime(), t.due?.getTime() ?? 0) + 3600_000);
+        return each(() => `No boat at Gun Creek. New hand-over time: ${friendlyTimeOf(at)}. Boxes are in the van cooler with fresh ice.`, "New time sent to the property");
+      }
+      case "leaveSp":
+        return each(() => "Your boxes are at Speedy's, Spanish Town for you to collect. Chilled and frozen are in a cooler with ice.", "The chef knows where to collect");
+      case "recount":
+        return each(() => "Recount asked for. Please count the boxes again and reply with the number.", "Recount asked for");
+      case "missingChef":
+        return each((v) => `A ${vName(v.vendorId)} box is missing. We're tracing it and you won't pay for anything that doesn't arrive.`, "The chef knows. Trace it and ask for a credit");
+      case "sorted":
+        return t.problem && act(() => repo.sortProblem(t.problem!.id, "Sorted out by the order desk", ctx.actor), "Sorted out");
+      case "remindKitchen":
+        return each((v) => `Reminder: please check in ${vName(v.vendorId)}'s delivery.`, "Reminder sent to the kitchen");
+      case "remindCredit":
+        return each((v) => `Reminder to ${vName(v.vendorId)} about a credit of $${t.credit?.amount.toFixed(2)}.`, "Reminder sent");
+      case "creditOk":
+        return t.credit && act(() => repo.decideCredit(t.credit!.vo.id, t.credit!.id, "approved", ctx.actor), "Credit approved");
+      case "remindPay":
+        return t.pay && toOrders(`Reminder to ${t.pay.property.approver} and ${t.pay.property.backupApprover}: please approve the statement.`, "Reminder sent to the approver");
+      case "payLate":
+        return t.pay && toOrders("Not approved by noon: the vendors have been told payment moves to the next run.", "Vendors told");
+    }
+  }
+
+  let actions: ReactNode = null;
+  let body: ReactNode = null;
+  const vendorRows = (call: boolean) => (
+    <ul className="mt-2.5">
+      {t.vos.map((v) => (
+        <li key={v.id} className="flex items-center gap-2.5 border-t border-line py-2">
+          <span className="min-w-0 flex-1">
+            <b className="block text-[14.5px] font-semibold">{vName(v.vendorId)}</b>
+            <em className="block text-[13px] text-mist not-italic">
+              {ctx.propName(v.propertyId)}, {v.orderId}
+              {v.boxesPacked !== null ? `, packed ${v.boxesPacked}` : ""}
+            </em>
+          </span>
+          {call && phoneOf(v.vendorId) && (
+            <a className={ghost} href={`tel:${phoneOf(v.vendorId)!.replace(/\s/g, "")}`}>
+              Call
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+  const lastCount = (v: VendorOrder) => [...v.checkpoints].reverse()[0]?.count ?? v.boxesPacked ?? 0;
+
+  switch (t.kind) {
+    case "confirm":
+      actions = (
+        <>
+          <Link className={main} href={`/team/confirm/${t.vos[0].id}`}>
+            Confirmed by phone
+          </Link>
+          <button className={ghost} onClick={() => act(() => Promise.all(t.vos.map((v) => repo.remindVendor(v.id, ctx.actor))), "Reminder sent")}>
+            Send reminder
+          </button>
+          {phoneOf(t.vendorId) && (
+            <a className={ghost} href={`tel:${phoneOf(t.vendorId)!.replace(/\s/g, "")}`}>
+              Call {phoneOf(t.vendorId)}
+            </a>
+          )}
+        </>
+      );
+      break;
+    case "answer":
+      body = <p className="mt-2 text-[13.5px] text-mist">The rule: send what&rsquo;s available, decline swaps and price rises, accept a new day.</p>;
+      actions = (
+        <>
+          <Link className={main} href={`/team/answer/${t.orderIds[0]}`}>
+            Answer with the chef
+          </Link>
+          <button className={ghost} onClick={() => run("rule")}>
+            Apply the 9:30 rule
+          </button>
+        </>
+      );
+      break;
+    case "drops":
+      body = vendorRows(true);
+      break;
+    case "ferry":
+    case "barge":
+    case "collect":
+    case "handover": {
+      const verb = { ferry: "Ferry left: save counts and send ETAs", barge: "Barge left: save count and send ETA", collect: "Collected: save counts", handover: "Handed over: save" }[t.kind];
+      const label = { ferry: "Ferry left", barge: "Barge left", collect: "Collected", handover: "Hand over" }[t.kind];
+      const lab = { ferry: "Count each drop against Speedy's receipt", barge: "Count what was loaded", collect: "Count the boxes off the ferry", handover: "Count the boxes you hand over" }[t.kind];
+      if (open) {
+        body = (
+          <>
+            <p className="mt-2 text-[13.5px] text-mist">{lab}. Numbers start at the last count.</p>
+            <CountTask
+              bare
+              heading=""
+              when=""
+              items={t.vos.map((v) => ({ vo: v, title: vName(v.vendorId), subtitle: `${ctx.propName(v.propertyId)}, ${v.orderId}`, start: lastCount(v) }))}
+              stage={t.kind === "collect" ? "collected" : t.kind === "handover" ? "handed_over" : "departed"}
+              actor={ctx.actor}
+              button={verb}
+              needReceiver={t.kind === "handover"}
+              needPhoto={t.kind === "handover"}
+              receiverPlaceholder="Handed to (captain or crew)"
+              onSaved={() => setOpen(false)}
+            />
+          </>
+        );
+        actions = (
+          <button className={ghost} onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+        );
+      } else {
+        body = vendorRows(false);
+        actions = (
+          <>
+            <button className={main} onClick={() => setOpen(true)}>
+              {label}
+            </button>
+            {t.kind === "handover" && (
+              <button className={ghost} onClick={() => run("noBoat")}>
+                No boat yet
+              </button>
+            )}
+          </>
+        );
+      }
+      break;
+    }
+    case "count":
+    case "noboat":
+      actions = (
+        <>
+          <button className={main} onClick={() => run("sorted")}>
+            Sorted out
+          </button>
+          {phoneOf(t.vendorId) && (
+            <a className={ghost} href={`tel:${phoneOf(t.vendorId)!.replace(/\s/g, "")}`}>
+              Call
+            </a>
+          )}
+          <Link className={ghost} href="/team/problems">
+            Open in Problems
+          </Link>
+        </>
+      );
+      break;
+    case "checkin":
+      actions = (
+        <>
+          <button className={main} onClick={() => run("remindKitchen")}>
+            Remind the kitchen
+          </button>
+          <Link className={ghost} href={`/team/answer/${t.orderIds[0]}`}>
+            Open order
+          </Link>
+        </>
+      );
+      break;
+    case "credit":
+      actions = (
+        <>
+          <button className={main} onClick={() => run("remindCredit")}>
+            Remind {vName(t.vendorId!)}
+          </button>
+          <button className={ghost} onClick={() => run("creditOk")}>
+            Approved by phone
+          </button>
+        </>
+      );
+      break;
+    case "decide":
+      actions = (
+        <>
+          <button className={main} onClick={() => act(() => repo.decideCredit(t.credit!.vo.id, t.credit!.id, "approved", ctx.actor), "Credit approved")}>
+            Approve credit
+          </button>
+          <button className={ghost} onClick={() => act(() => repo.decideCredit(t.credit!.vo.id, t.credit!.id, "rejected", ctx.actor), "No credit. Vendor paid in full")}>
+            No credit
+          </button>
+        </>
+      );
+      break;
+    case "card":
+      actions = (
+        <button className={main} onClick={() => act(() => repo.retryCharge(t.charge!.id, ctx.actor), "Charge retried")}>
+          Retry the charge
+        </button>
+      );
+      break;
+    case "pay":
+      actions = (
+        <>
+          <button className={main} onClick={() => run("remindPay")}>
+            Remind approver
+          </button>
+          <Link className={ghost} href="/team/pay">
+            See pay day
+          </Link>
+        </>
+      );
+      break;
+  }
+
+  return (
+    <li
+      className={cx(
+        ctx.inline ? "mt-2 border-t border-dashed border-line pt-3 pb-0.5" : "my-2.5 rounded-card bg-white px-4 py-3.5",
+        !ctx.inline && (first ? "shadow-[inset_0_0_0_2px_var(--color-ink)]" : barTone[d.st]),
+      )}
+    >
+      <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <PriChip kind={t.kind} />
+        <span className={cx("rounded-full px-[9px] py-[3px] text-[12.5px] font-bold whitespace-nowrap", dueTone[d.st])}>{d.txt}</span>
+        {first && <span className="ml-auto text-[12.5px] font-bold">Do next</span>}
+      </div>
+      <b className={cx("block leading-[1.3]", ctx.inline ? "text-[15px]" : "text-[16.5px]")}>{t.title}</b>
+      {!ctx.inline && <span className="mt-0.5 block text-[14px] text-mist">{t.sub}</span>}
+      <LimitBox kind={t.kind} late={d.st === "late"} />
+      {body}
+      {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
+      {msg && <p className="mt-2 text-[14px] font-semibold text-palm">{msg}</p>}
+      <button onClick={() => setFix(!fix)} className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-[14px] font-semibold text-coral">
+        <Icon name={fix ? "down" : "alert"} size={16} />
+        {fix ? "Hide the fix steps" : "Not working? Steps to fix it"}
+      </button>
+      {fix && <FixSteps kind={t.kind} run={run} phone={phoneOf(t.vendorId ?? t.vos[0]?.vendorId)} />}
+    </li>
+  );
+}

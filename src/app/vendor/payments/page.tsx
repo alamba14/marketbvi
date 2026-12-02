@@ -1,7 +1,8 @@
 "use client";
 // Vendor Payments: what each buyer owes this month, remittance advice when they pay, one tap "Received".
 import { useState } from "react";
-import { Card, Empty, Pill, Screen, Title } from "@/components/ui";
+import Link from "next/link";
+import { Card, Empty, Pill, Screen, SectionLabel, Title } from "@/components/ui";
 import { getRepo } from "@/data/repo";
 import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
 import { usd } from "@/domain/money";
@@ -31,42 +32,62 @@ export default function Payments() {
       return { property, month, st: statementFor(property, vendorId, month, vos, runs) };
     })
     .filter((x) => x !== null);
-  const credits = vos.flatMap((v) => v.credits.filter((c) => c.status === "requested"));
+
+  const dueTotal = open.reduce((n, x) => n + x.st.toPay, 0);
+  const creditVos = vos.filter((v) => v.credits.some((c) => c.status === "requested"));
+  const nextPay = open.map((x) => payDateFor(x.property, x.month)).sort()[0];
 
   return (
     <Screen>
-      <Title kicker={vendor?.name}>
-        Payments
+      <Title size="money" kicker={nextPay ? `Next pay day, ${formatDay(nextPay)}` : vendor?.name} sub="Full invoices. MarketBVI takes no commission.">
+        {usd(dueTotal)}
       </Title>
-      <Card className="mb-3 bg-sand/60 text-[15px]">
-        <b>No commission.</b> Buyers pay you 100% of every invoice, bank to bank, on your normal terms (month end). MarketBVI never holds your money.
-      </Card>
-      {credits.length > 0 && <p className="mb-3 rounded-2xl bg-white px-3 py-2 text-[15px] font-semibold">{credits.length} credit request{credits.length === 1 ? "" : "s"} to answer — see On the way.</p>}
 
-      <h2 className="mb-2 text-xl font-bold">This month, by buyer</h2>
-      {open.length === 0 && <p className="text-mist">Nothing open.</p>}
-      <ul className="space-y-2">
-        {open.map(({ property, month, st }) => (
-          <li key={`${property.id}${month}`}>
-            <Card>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-semibold">{property.name}</p>
-                  <p className="text-sm text-mist">
-                    {monthLabel(month)} · {st.invoices.length} invoice{st.invoices.length === 1 ? "" : "s"} · pay date {formatDay(payDateFor(property, month))}
-                  </p>
+      {creditVos.length > 0 && (
+        <>
+          <SectionLabel>Credit requests</SectionLabel>
+          {creditVos.map((vo) => {
+            const cs = vo.credits.filter((c) => c.status === "requested");
+            return (
+              <Link key={vo.id} href={`/vendor/orders/${vo.id}`} className="my-2.5 block rounded-card bg-white p-4">
+                <div className="flex justify-between gap-2.5">
+                  <b>{props.find((p) => p.id === vo.propertyId)?.name}</b>
+                  <span className="tabular">{usd(cs.reduce((n, c) => n + c.amount, 0))}</span>
                 </div>
-                <p className="font-display text-xl font-bold tabular-nums">{usd(st.toPay)}</p>
-              </div>
-              {st.credits > 0 && <p className="text-sm text-mist">− {usd(st.credits)} approved credits</p>}
-              {st.held > 0 && <p className="text-sm text-coral">{usd(st.held)} held while a credit is decided — paid next month if it goes your way</p>}
-              {st.waiting.length > 0 && <p className="text-sm text-mist">{st.waiting.length} more on the way (joins when checked in)</p>}
-            </Card>
-          </li>
-        ))}
-      </ul>
+                <p className="mt-1 text-[14.5px] text-mist">
+                  {cs.map((c) => `${c.qty} × ${vo.lines.find((l) => l.id === c.lineId)?.name}`).join(", ")}. Answer within 48 h.
+                </p>
+                <span className="mt-2 inline-flex min-h-11 items-center rounded-xl bg-palm px-3.5 text-[14.5px] font-semibold text-white">Approve or dispute</span>
+              </Link>
+            );
+          })}
+        </>
+      )}
 
-      <h2 className="mt-8 mb-2 text-xl font-bold">Payments from buyers</h2>
+      <SectionLabel>Coming on pay day</SectionLabel>
+      {open.length === 0 ? (
+        <p className="text-mist">Nothing open. Orders join once the kitchen checks them in.</p>
+      ) : (
+        <ul className="rounded-card bg-white px-4">
+          {open.map(({ property, month, st }) => (
+            <li key={`${property.id}${month}`} className="flex items-center gap-2.5 border-b border-line py-3.5 last:border-b-0">
+              <span className="flex-1">
+                {property.name.replace("Rosewood ", "")}
+                <em className="block text-[13.5px] text-mist not-italic">
+                  {monthLabel(month)}, {st.invoices.length} invoice{st.invoices.length === 1 ? "" : "s"}, pays {formatDay(payDateFor(property, month))}
+                  {st.credits > 0 && `, ${usd(st.credits)} credit taken off`}
+                  {st.waiting.length > 0 && `, ${st.waiting.length} more on the way`}
+                </em>
+                {st.held > 0 && <em className="block text-[13.5px] text-coral not-italic">{usd(st.held)} held while a credit is decided</em>}
+              </span>
+              <b className="tabular">{usd(st.toPay)}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 text-[13.5px] text-mist">Buyers pay you 100% of every invoice, bank to bank, on your normal terms. MarketBVI never holds your money.</p>
+
+      <SectionLabel>Paid</SectionLabel>
       {runs.length === 0 && <Empty title="No payments yet">When a buyer approves its month-end run, you see the remittance advice here.</Empty>}
       <ul className="space-y-2">
         {runs.map((r) => {
@@ -89,7 +110,7 @@ export default function Payments() {
                     {line.receivedAt ? <Pill tone="palm">Received</Pill> : late ? <Pill tone="coral">Late</Pill> : r.sentAt ? <Pill tone="mango">Sent by the bank</Pill> : <Pill>Approved — {status === "approved" ? "coming" : status}</Pill>}
                   </span>
                 </div>
-                {r.sentAt && property && vendor && <pre className="mt-2 rounded-lg bg-sea px-3 py-2 font-sans text-sm whitespace-pre-wrap">{remittanceText(r, line, property, vendor)}</pre>}
+                {r.sentAt && property && vendor && <pre className="mt-2 rounded-xl bg-sea px-3 py-2.5 font-sans text-[13.5px] whitespace-pre-wrap">{remittanceText(r, line, property, vendor)}</pre>}
                 {r.sentAt && !line.receivedAt && (
                   <button
                     onClick={async () => {

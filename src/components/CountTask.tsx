@@ -18,8 +18,11 @@ export interface CountItem {
 }
 
 export function CountTask({
-  heading, when, items, stage, actor, button, needReceiver, needPhoto, receiverPlaceholder, extra, done, tone = "mango",
+  heading, when, items, stage, actor, button, needReceiver, needPhoto, receiverPlaceholder, extra, done, tone = "mango", bare, onSaved,
 }: {
+  /** Inside a task card: no card, no heading. */
+  bare?: boolean;
+  onSaved?: (mismatches: number) => void;
   heading: string;
   when: string;
   items: CountItem[];
@@ -53,6 +56,7 @@ export function CountTask({
       const entries = items.map((i) => ({ vendorOrderId: i.vo.id, stage, count: counts[i.vo.id] ?? i.start, receiver: needReceiver ? receiver : undefined, photo }));
       const r = await getRepo().recordCheckpoints(entries, actor);
       setResult(r.mismatches ? `${r.mismatches} count${r.mismatches === 1 ? "" : "s"} off — sent to Problems` : "Saved. All counts match.");
+      onSaved?.(r.mismatches);
       setCounts({});
       setReceiver("");
       setPhoto(undefined);
@@ -63,12 +67,15 @@ export function CountTask({
     }
   }
 
+  const Wrap = bare ? "div" : Card;
   return (
-    <Card className="mt-3">
-      <div className="flex flex-col-reverse items-start gap-1.5">
-        <h3 className="font-display text-lg font-bold">{heading}</h3>
-        <Pill tone={tone}>{when}</Pill>
-      </div>
+    <Wrap className={bare ? "mt-2" : "mt-3"}>
+      {!bare && (
+        <div className="flex flex-col-reverse items-start gap-1.5">
+          <h3 className="font-display text-lg font-bold">{heading}</h3>
+          <Pill tone={tone}>{when}</Pill>
+        </div>
+      )}
       <ul className="mt-2 divide-y divide-line">
         {items.map((i) => {
           const v = counts[i.vo.id] ?? i.start;
@@ -105,6 +112,6 @@ export function CountTask({
       <Button full className="mt-3" disabled={saving} onClick={save}>
         {saving ? "Saving…" : button}
       </Button>
-    </Card>
+    </Wrap>
   );
 }

@@ -26,7 +26,7 @@ export default function TeamConfirm() {
 
   return (
     <Screen className="pb-44">
-      <Link href="/team" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"><Icon name="back" size={20} /> Confirmations</Link>
+      <Link href="/team/todo" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"><Icon name="back" size={20} /> To do</Link>
       <Title kicker={`${vo.id} · ${property?.name} · ${formatDay(vo.shipment.deliveryDate)}`}>{vendor.name}, by phone</Title>
       <Card className="mb-3 bg-sand/60 text-[15px]">
         Go through each line with {vendor.name} on the phone ({vendor.phone}). This is logged as <b>MarketBVI · Order desk for {vendor.name}</b>.

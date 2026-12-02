@@ -1,198 +1,336 @@
 "use client";
-// Order desk, first screen: which vendors haven't confirmed tonight.
+// Order desk, first screen (design B v10): every order by stage — who acts, by when,
+// and the critical facts at each stage. Tasks for several orders sit at the top of a stage.
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Card, Empty, Pill, Screen, Title, cx } from "@/components/ui";
-import { getRepo } from "@/data/repo";
-import { changeCount, confirmUrgency, confirmedGoods } from "@/domain/confirm";
-import { answerDeadline, answerUrgency, pendingCount } from "@/domain/answers";
-import { countdown, formatDay, friendlyTime, tortolaInstant, eveningBefore } from "@/domain/dates";
+import { useState } from "react";
+import { Icon } from "@/components/Icon";
+import { IslandMap, mapLeg } from "@/components/IslandMap";
+import { TaskCard } from "@/components/team/TaskCard";
+import { dueInfo, friendlyTimeOf, KIND_STAGE, rel, ROUTE_SHORT, STAGE_INDEX, STAGES, stageOf, type StageKey, type Task } from "@/components/team/tasks";
+import { useTeam } from "@/components/team/useTeam";
+import { Chevron, Screen, Title, cx } from "@/components/ui";
+import { pendingCount } from "@/domain/answers";
+import { addDays, dayChip, eveningBefore, formatDay, todayISO, tortolaInstant } from "@/domain/dates";
+import { finalGoods } from "@/domain/answers";
 import { usd } from "@/domain/money";
-import { plannerSettings } from "@/domain/settings";
-import type { VendorOrder } from "@/domain/types";
-import { useSession } from "@/state/stores";
-import { useRepo } from "@/state/useRepo";
+import { barge, deliverySettings, plannerSettings, speedys } from "@/domain/settings";
+import { payDateFor } from "@/domain/settle";
+import type { Order, VendorOrder } from "@/domain/types";
 
-export default function TeamConfirmations() {
-  const session = useSession((s) => s.session)!;
-  const { data: all = [], loading } = useRepo((r) => r.listAllVendorOrders(), []);
-  const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
-  const { data: props = [] } = useRepo((r) => r.listProperties(), []);
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(t);
-  }, []);
+const GROUP_KINDS = new Set(["confirm", "drops", "ferry", "barge", "collect", "pay"]);
+const multi = (t: Task) => GROUP_KINDS.has(t.kind) && new Set(t.orderIds).size > 1;
+const dshort = (iso: string) => {
+  const c = dayChip(iso);
+  return `${c.top} ${c.bottom}`;
+};
 
-  const vendorOf = (vo: VendorOrder) => vendors.find((v) => v.id === vo.vendorId);
-  const propName = (vo: VendorOrder) => props.find((p) => p.id === vo.propertyId)?.name ?? "";
-  const rank = { late: 0, due_now: 1, waiting: 2 } as const;
+const voState = (vo: VendorOrder): ["" | "wait" | "bad", string] => {
+  if (vo.status === "sent") return ["wait", "Not confirmed"];
+  if (vo.status === "removed") return ["", "Removed"];
+  const last = [...vo.checkpoints].reverse()[0];
+  if (last && vo.boxesPacked !== null && last.count !== vo.boxesPacked) return ["bad", "Count off"];
+  const short = vo.lines.filter((l) => l.qtyConfirmed !== null && l.qtyConfirmed < l.qtyOrdered).length;
+  const label: Record<VendorOrder["status"], string> = {
+    sent: "Not confirmed", confirmed: "Confirmed", confirmed_with_changes: "Confirmed", dropped: vo.shipment.route === "barge" ? "At Trellis Bay" : "At Speedy's RT",
+    in_transit: vo.checkpoints.some((c) => c.stage === "collected") ? "With our driver" : vo.shipment.route === "barge" ? "On the barge" : "On the ferry",
+    handed_over: "Handed over", checked_in: "Checked in", removed: "Removed",
+  };
+  return ["", label[vo.status] + (short && (vo.status === "confirmed" || vo.status === "confirmed_with_changes") ? `, ${short} short` : "")];
+};
 
-  const open = all
-    .filter((v) => v.status === "sent")
-    .sort((a, b) => rank[confirmUrgency(a, now)] - rank[confirmUrgency(b, now)] || a.confirmBy.localeCompare(b.confirmBy));
-  const confirmed = all.filter((v) => v.status !== "sent").sort((a, b) => (b.confirmedAt ?? "").localeCompare(a.confirmedAt ?? ""));
-  const late = open.filter((v) => confirmUrgency(v, now) === "late").length;
+export default function TeamOrders() {
+  const team = useTeam();
+  const { tasks, now, orders, vos, props, ctx, propName, vendors } = team;
+  const [fl, setFl] = useState<StageKey | "">("");
+  const [mapOn, setMapOn] = useState(false);
+  const vName = (id: string) => vendors.find((v) => v.id === id)?.name ?? id;
 
-  // Chefs with unanswered changes, one card per order.
-  const byOrder = new Map<string, VendorOrder[]>();
-  for (const v of all) byOrder.set(v.orderId, [...(byOrder.get(v.orderId) ?? []), v]);
-  const chefRank = { rule: 0, call: 1, waiting: 2 } as const;
-  const chefs = [...byOrder]
-    .map(([orderId, vos]) => {
-      const withPending = vos.filter((v) => pendingCount(v) > 0);
-      if (!withPending.length) return null;
-      const first = withPending.sort((a, b) => answerDeadline(a).getTime() - answerDeadline(b).getTime())[0];
-      return { orderId, vos: withPending, pending: withPending.reduce((n, v) => n + pendingCount(v), 0), urgency: answerUrgency(first, now), deadline: answerDeadline(first), first };
-    })
-    .filter((x) => x !== null)
-    .sort((a, b) => chefRank[a.urgency] - chefRank[b.urgency] || a.deadline.getTime() - b.deadline.getTime());
+  const rows = orders.map((o) => {
+    const ovos = vos.filter((v) => v.orderId === o.id);
+    return { o, vos: ovos, stg: stageOf(o, ovos) };
+  });
+  const live = rows.filter((r) => r.stg !== "done") as { o: Order; vos: VendorOrder[]; stg: StageKey }[];
+  const closed = rows.length - live.length;
+  const act = tasks.filter((t) => t.kind !== "drops");
+  const late = act.filter((t) => dueInfo(t.due, now).st === "late").length;
+
+  const related = (o: Order) => tasks.filter((t) => t.orderIds.includes(o.id));
+
+  function nextOf(o: Order, ovos: VendorOrder[], stg: StageKey): { who: string; what: string; due: Date | null; mine?: boolean } {
+    const ts = related(o).filter((t) => t.kind !== "pay" || stg === "settle");
+    const timed = ts.filter((t) => t.due).sort((a, b) => a.due!.getTime() - b.due!.getTime());
+    const open = ts.filter((t) => !t.due);
+    if (open.length && !timed.some((t) => dueInfo(t.due, now).st === "late")) return { who: "Order desk", what: open[0].title, due: null, mine: true };
+    if (timed.length) return { who: timed[0].kind === "drops" ? "Vendors" : "Order desk", what: timed[0].title, due: timed[0].due, mine: timed[0].kind !== "drops" };
+    const v0 = ovos.find((v) => v.status !== "removed") ?? ovos[0];
+    const d = o.requestedDate;
+    const isBarge = v0?.shipment.route === "barge";
+    switch (stg) {
+      case "confirm":
+        return { who: "Vendors", what: "Confirm and pack the order", due: tortolaInstant(eveningBefore(d), plannerSettings.vendorConfirmBy) };
+      case "changes":
+        return { who: "Chef", what: "Answer the vendor changes", due: tortolaInstant(eveningBefore(d), plannerSettings.changesAnswerBy) };
+      case "pack":
+        return { who: "Vendors", what: `Drop at ${isBarge ? "Trellis Bay" : "Speedy's, Road Town"}`, due: tortolaInstant(d, isBarge ? barge.dropBy : speedys.normal.dropBy) };
+      case "depart":
+        return { who: "Order desk", what: isBarge ? "Barge leaves Trellis Bay" : `Speedy's ${speedys.normal.sails} from Road Town`, due: tortolaInstant(d, isBarge ? barge.departs : speedys.normal.sails) };
+      case "arrive":
+        return v0?.shipment.route === "speedys_gun_creek"
+          ? { who: "Driver", what: "Hand over at Gun Creek", due: tortolaInstant(d, speedys.normal.gunCreek) }
+          : { who: propName(o.propertyId).split(" ")[0], what: isBarge ? "Receive the barge at the dock" : "Collect at Speedy's, Spanish Town", due: tortolaInstant(d, speedys.normal.spanishTown) };
+      case "checkin":
+        return { who: "Kitchen", what: "Check in the delivery", due: null };
+      case "settle": {
+        const p = props.find((x) => x.id === o.propertyId);
+        return { who: "Approver", what: "Approve the statement", due: p ? tortolaInstant(payDateFor(p, d.slice(0, 7)), "12:00") : null };
+      }
+    }
+  }
+
+  function facts(o: Order, ovos: VendorOrder[], stg: StageKey): [string, string][] {
+    const live = ovos.filter((v) => v.status !== "removed");
+    const boxes = live.reduce((n, v) => n + (v.boxesPacked ?? 0), 0);
+    const v0 = live[0];
+    const isBarge = v0?.shipment.route === "barge";
+    const d = o.requestedDate;
+    switch (stg) {
+      case "confirm": {
+        const conf = live.filter((v) => v.status !== "sent").length;
+        const sh = live.reduce((n, v) => n + v.lines.filter((l) => l.change).length, 0);
+        return [["Confirmed", `${conf} of ${live.length} vendor${live.length > 1 ? "s" : ""}`], ["Goods", usd(live.reduce((n, v) => n + finalGoods(v), 0))], ["Changes so far", sh ? String(sh) : "None"]];
+      }
+      case "changes": {
+        const n = live.reduce((s, v) => s + pendingCount(v), 0);
+        return [["To answer", `${n} change${n > 1 ? "s" : ""}`], ["Answer by", `9:30 pm ${formatDay(eveningBefore(d))}`], ["No answer", "9:30 rule"]];
+      }
+      case "pack":
+        return [["Drop at", isBarge ? "Trellis Bay" : "Speedy's RT"], ["Drop by", isBarge ? barge.dropBy : speedys.normal.dropBy], ["Boxes", boxes ? String(boxes) : "Not counted"]];
+      case "depart":
+        return [["Leaves", isBarge ? `About ${barge.departs}` : speedys.normal.sails], ["Boxes", String(boxes)], ["ETA sent", o.events.some((e) => e.text.startsWith("ETA")) ? "Yes" : "When it leaves"]];
+      case "arrive":
+        return v0?.shipment.route === "speedys_gun_creek"
+          ? [["Gun Creek", speedys.normal.gunCreek], ["Boxes", String(boxes)], ["Waits", `${deliverySettings.gunCreekWaitMinutes} min`]]
+          : [["Ready", isBarge ? "Afternoon" : speedys.normal.spanishTown], ["Boxes", String(boxes)], ["Collected by", propName(o.propertyId).split(" ")[0]]];
+      case "checkin":
+        return [["Arrived", formatDay(d)], ["Reminder", `After ${deliverySettings.checkInReminderHours} h`], ["Accepted by itself", formatDay(addDays(d, 2))]];
+      case "settle": {
+        const cr = live.flatMap((v) => v.credits.filter((c) => c.status === "requested" || c.status === "disputed"));
+        const p = props.find((x) => x.id === o.propertyId);
+        return [["Open credits", cr.length ? `${cr.length}, ${usd(cr.reduce((n, c) => n + c.amount, 0))}` : "None"], ["Approve", p ? formatDay(payDateFor(p, d.slice(0, 7))) : ""], ["Vendors paid", "From their bank"]];
+      }
+    }
+  }
+
+  const byS = (k: StageKey) =>
+    live
+      .filter((x) => x.stg === k)
+      .map((x) => ({ ...x, nx: nextOf(x.o, x.vos, k) }))
+      .sort((a, b) => (a.nx.due?.getTime() ?? Infinity) - (b.nx.due?.getTime() ?? Infinity));
+  const flag = (k: StageKey) => {
+    const ts = tasks.filter((t) => KIND_STAGE[t.kind] === k || (!GROUP_KINDS.has(t.kind) && t.orderIds.some((id) => live.find((x) => x.o.id === id)?.stg === k)));
+    return ts.some((t) => dueInfo(t.due, now).st === "late") ? "late" : ts.some((t) => !t.due || dueInfo(t.due, now).st === "now") ? "now" : "";
+  };
 
   return (
     <Screen>
-      <Title kicker="MarketBVI order desk">
-        Tonight
+      <Title kicker={formatDay(todayISO(now))}>
+        {live.length} order{live.length === 1 ? "" : "s"} in progress
       </Title>
-      <h2 className="mb-1 text-2xl font-bold">Vendor confirmations</h2>
-      <p className="mb-4 text-mist">
-        Vendors confirm by {friendlyTime(plannerSettings.vendorConfirmBy)}. From {friendlyTime(plannerSettings.orderDeskCallAt)}, call anyone still open.
-        {open.length > 0 && (
-          <span className="font-semibold text-ink">
-            {" "}
-            {open.length} open{late ? `, ${late} late` : ""}.
-          </span>
+      <p className="text-[13.5px] text-mist">
+        {act.length} task{act.length === 1 ? "" : "s"} for the team
+        {late > 0 && (
+          <>
+            , <b className="text-coral">{late} late</b>
+          </>
         )}
+        .{" "}
+        <Link href="/team/todo" className="font-semibold text-palm underline underline-offset-[3px]">
+          See the to-do list
+        </Link>
       </p>
 
-      {!loading && all.length === 0 && <Empty title="No orders yet">Orders appear here as soon as kitchens send them.</Empty>}
-      {!loading && all.length > 0 && open.length === 0 && (
-        <Card className="mb-4 bg-palm text-white">
-          <p className="font-display text-xl font-bold">Every vendor has confirmed</p>
-        </Card>
-      )}
-
-      <ul className="space-y-3">
-        {open.map((vo) => {
-          const vendor = vendorOf(vo);
-          const u = confirmUrgency(vo, now);
-          const due = tortolaInstant(eveningBefore(vo.shipment.deliveryDate), plannerSettings.vendorConfirmBy);
+      <div className="no-scrollbar -mx-5 mt-4 mb-1.5 flex gap-1.5 overflow-x-auto px-5 pt-0.5 pb-1.5">
+        <button onClick={() => setFl("")} className={cx("flex shrink-0 flex-col justify-center rounded-2xl px-[11px] pt-2.5 pb-[9px] text-left", !fl ? "bg-ink text-white" : "bg-white shadow-[inset_0_0_0_1px_var(--color-line)]")}>
+          <span className={cx("block text-[11.5px] font-bold", !fl ? "text-[#B8CCC6]" : "text-mist")}>All</span>
+          <span className="block font-display text-[26px] leading-[1.05] font-bold">{live.length}</span>
+          <span className="block text-[12.5px] leading-[1.2] font-semibold">Stages</span>
+        </button>
+        {STAGES.map((x, i) => {
+          const n = byS(x.k).length;
+          const f = flag(x.k);
+          const on = fl === x.k;
           return (
-            <li key={vo.id}>
-              <Card className={cx(u === "late" ? "shadow-[inset_4px_0_0_var(--color-coral)]" : u === "due_now" ? "shadow-[inset_4px_0_0_var(--color-mango)]" : "shadow-[inset_4px_0_0_var(--color-line)]")}>
-                <div className="flex flex-col-reverse items-start gap-1.5">
-                  <div>
-                    <p className="text-sm font-semibold text-mist">{vo.id}</p>
-                    <p className="font-display text-xl font-bold">{vendor?.name}</p>
-                    <p className="text-sm text-mist">
-                      for {propName(vo)} · {formatDay(vo.shipment.deliveryDate)} · {vo.lines.length} line{vo.lines.length === 1 ? "" : "s"} · {usd(confirmedGoods(vo))}
-                    </p>
-                  </div>
-                  {u === "late" ? (
-                    <Pill tone="coral">Late — call now</Pill>
-                  ) : u === "due_now" ? (
-                    <Pill tone="mango">Due now</Pill>
-                  ) : (
-                    <Pill>Due {friendlyTime(plannerSettings.vendorConfirmBy)} · {countdown(due, now)}</Pill>
-                  )}
-                </div>
-                <div className="mt-2 rounded-lg bg-sea px-3 py-2 text-sm">
-                  <span className="font-semibold">Time limit:</span> confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} {formatDay(eveningBefore(vo.shipment.deliveryDate))}.{" "}
-                  <span className="text-mist">If missed: the chef doesn&rsquo;t know tonight what&rsquo;s coming.</span>
-                </div>
-                <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
-                  <Link href={`/team/confirm/${vo.id}`} className="flex min-h-11 items-center justify-center rounded-xl bg-palm px-3 text-sm font-semibold text-white">
-                    Confirmed by phone
-                  </Link>
-                  <a href={`tel:${vendor?.phone.replace(/\s/g, "")}`} className="flex min-h-11 items-center justify-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
-                    Call
-                  </a>
-                  <button
-                    onClick={() => getRepo().remindVendor(vo.id, { who: session.userName })}
-                    className="min-h-11 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]"
-                  >
-                    Remind{vo.reminders ? ` (${vo.reminders})` : ""}
-                  </button>
-                </div>
-                <p className="mt-1 text-xs text-mist">{vendor?.phone}</p>
-              </Card>
-            </li>
+            <button
+              key={x.k}
+              onClick={() => setFl(on ? "" : x.k)}
+              className={cx("relative w-[92px] shrink-0 rounded-2xl px-[11px] pt-2.5 pb-[9px] text-left", on ? "bg-ink text-white" : "bg-white shadow-[inset_0_0_0_1px_var(--color-line)]", !n && !f && !on && "opacity-55")}
+            >
+              <span className={cx("block text-[11.5px] font-bold", on ? "text-[#B8CCC6]" : "text-mist")}>{i + 1}</span>
+              <span className="block font-display text-[26px] leading-[1.05] font-bold">{n}</span>
+              <span className="block text-[12.5px] leading-[1.2] font-semibold">{x.sh}</span>
+              {f && <span className={cx("absolute top-2.5 right-2.5 h-[9px] w-[9px] rounded-full", f === "now" ? "bg-mango" : "bg-coral")} />}
+            </button>
           );
         })}
-      </ul>
+      </div>
 
-      <h2 className="mt-8 mb-1 text-2xl font-bold">Chefs answer changes</h2>
-      <p className="mb-3 text-mist">
-        By {friendlyTime(plannerSettings.changesAnswerBy)}. Call from {friendlyTime(plannerSettings.chefCallAt)}; at {friendlyTime(plannerSettings.changesAnswerBy)} the 9:30 rule answers whatever is left.
-      </p>
-      {chefs.length === 0 ? (
-        <p className="text-mist">No changes waiting for a chef.</p>
-      ) : (
-        <ul className="space-y-3">
-          {chefs.map((c) => (
-            <li key={c.orderId}>
-              <Card className={cx(c.urgency !== "waiting" && "shadow-[inset_4px_0_0_var(--color-coral)]")}>
-                <div className="flex flex-col-reverse items-start gap-1.5">
-                  <div>
-                    <p className="text-sm font-semibold text-mist">{c.orderId}</p>
-                    <p className="font-display text-xl font-bold">{propName(c.first)}</p>
-                    <p className="text-sm text-mist">
-                      {c.pending} change{c.pending === 1 ? "" : "s"} from {c.vos.map((v) => vendorOf(v)?.name).join(", ")} · for {formatDay(c.first.shipment.deliveryDate)}
-                    </p>
-                  </div>
-                  {c.urgency === "rule" ? (
-                    <Pill tone="coral">Past 9:30</Pill>
-                  ) : c.urgency === "call" ? (
-                    <Pill tone="coral">Call the chef</Pill>
-                  ) : (
-                    <Pill>Due {friendlyTime(plannerSettings.changesAnswerBy)} · {countdown(c.deadline, now)}</Pill>
-                  )}
-                </div>
-                <div className="mt-2 rounded-lg bg-sea px-3 py-2 text-sm">
-                  <span className="font-semibold">Time limit:</span> {friendlyTime(plannerSettings.changesAnswerBy)} {formatDay(eveningBefore(c.first.shipment.deliveryDate))}.{" "}
-                  <span className="text-mist">If missed: the 9:30 rule — send what&rsquo;s available, decline swaps and price rises, accept a new day.</span>
-                </div>
-                <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
-                  {c.urgency === "rule" ? (
-                    <button onClick={() => getRepo().applyNineThirtyRule(c.orderId, { who: session.userName })} className="min-h-11 rounded-xl bg-coral px-3 text-sm font-semibold text-white">
-                      Apply the 9:30 rule
-                    </button>
-                  ) : (
-                    <Link href={`/team/answer/${c.orderId}`} className="flex min-h-11 items-center justify-center rounded-xl bg-palm px-3 text-sm font-semibold text-white">
-                      Answer with the chef
-                    </Link>
-                  )}
-                  <button onClick={() => getRepo().remindBuyer(c.orderId, { who: session.userName })} className="min-h-11 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
-                    Remind the chef
-                  </button>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      )}
+      <button onClick={() => setMapOn(!mapOn)} className="flex min-h-14 w-full items-center gap-2.5 border-b border-line px-0.5 py-4 text-left font-semibold">
+        <span className="flex-1">{mapOn ? "Hide the map" : "See every order on the map"}</span>
+        {mapOn ? <Chevron down /> : <Icon name="map" size={18} className="text-mist" />}
+      </button>
+      {mapOn && <IslandMap legs={live.flatMap((x) => x.vos.filter((v) => v.status !== "removed" && v.status !== "checked_in").map(mapLeg))} />}
 
-      {confirmed.length > 0 && (
-        <details className="mt-6" open={open.length === 0}>
-          <summary className="cursor-pointer text-lg font-bold">Confirmed ({confirmed.length})</summary>
-          <ul className="mt-2 divide-y divide-line rounded-card bg-white">
-            {confirmed.map((vo) => {
-              const n = changeCount(vo);
-              return (
-                <li key={vo.id} className="flex items-center justify-between gap-2 px-4 py-3">
-                  <span>
-                    <span className="block font-semibold">
-                      {vendorOf(vo)?.name} → {propName(vo)}
-                    </span>
-                    <span className="text-sm text-mist">
-                      {vo.id} · {vo.boxesPacked} box{vo.boxesPacked === 1 ? "" : "es"} · by {vo.confirmedBy}
-                    </span>
-                  </span>
-                  {n ? <Pill tone="coral">{n} change{n === 1 ? "" : "s"}</Pill> : <Pill tone="palm">As ordered</Pill>}
-                </li>
-              );
-            })}
-          </ul>
-        </details>
+      {STAGES.map((x, i) => {
+        if (fl && fl !== x.k) return null;
+        const L = byS(x.k);
+        const G = tasks.filter((t) => multi(t) && KIND_STAGE[t.kind] === x.k);
+        const empty = !L.length && !G.length;
+        return (
+          <section key={x.k} className="mt-[26px]">
+            <div className="flex items-start gap-3">
+              <span className={cx("mt-0.5 grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[15px] font-bold", empty ? "bg-line text-mist" : "bg-ink text-white")}>{i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[21px] leading-[1.15] font-bold tracking-[-0.015em]">
+                  {x.n}
+                  <small className="ml-1.5 font-sans text-[14px] font-semibold tracking-normal text-mist">
+                    {L.length} order{L.length === 1 ? "" : "s"}
+                  </small>
+                </h2>
+                <p className="mt-0.5 text-[13.5px] leading-[1.4] text-mist">
+                  <b className="font-semibold text-ink">{x.who}</b>, {x.when}
+                </p>
+              </div>
+            </div>
+            {!empty && (
+              <ul className="mt-2.5 mb-0.5 ml-[46px] flex flex-wrap gap-1.5">
+                {x.watch.map((w) => (
+                  <li key={w} className="flex items-center gap-[5px] rounded-full bg-palm-soft py-1 pr-2.5 pl-[7px] text-[12.5px] font-semibold text-palm">
+                    <Icon name="check" size={13} />
+                    {w}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {empty && <p className="mt-1.5 ml-[46px] text-[14px] text-mist">No orders at this stage.</p>}
+            {G.length > 0 && (
+              <div className="mt-3">
+                <p className="mb-[-4px] ml-0.5 text-[12.5px] font-bold text-mist">For several orders at once</p>
+                <ul>
+                  {G.map((t) => (
+                    <TaskCard key={t.k} t={t} ctx={ctx} />
+                  ))}
+                </ul>
+              </div>
+            )}
+            {L.length > 0 && (
+              <ul>
+                {L.map(({ o, vos: ovos, nx }) => {
+                  const st = nx.due ? dueInfo(nx.due, now).st : nx.mine ? "now" : "later";
+                  const rt = related(o).filter((t) => t.kind !== "drops" || x.k === "pack");
+                  const own = rt.filter((t) => !multi(t) && (t.kind !== "pay" || x.k === "settle"));
+                  const grp = rt.filter((t) => multi(t) && KIND_STAGE[t.kind] === x.k);
+                  const routes = [...new Set(ovos.filter((v) => v.status !== "removed").map((v) => ROUTE_SHORT[v.shipment.route]))];
+                  const si = STAGE_INDEX[x.k];
+                  return (
+                    <li key={o.id} className={cx("my-3 rounded-[22px] bg-white px-4 pt-4 pb-3", st === "late" ? "shadow-[inset_0_0_0_2px_#E9B7A8]" : "shadow-[0_1px_0_rgba(18,52,59,0.04)]")}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[12.5px] font-bold text-mist">{o.id}</span>
+                        <span className="rounded-full bg-sea px-2 py-0.5 text-[12px] font-semibold text-mist">{props.find((p) => p.id === o.propertyId)?.kind === "restaurant" ? "Restaurant" : "Hotel"}</span>
+                        {nx.due && (
+                          <span className={cx("ml-auto rounded-full px-[9px] py-[3px] text-[12.5px] font-bold whitespace-nowrap", { late: "bg-coral-soft text-coral", now: "bg-mango-soft text-mango-ink", later: "bg-sea text-mist" }[dueInfo(nx.due, now).st])}>{rel(nx.due, now)}</span>
+                        )}
+                      </div>
+                      <b className="mt-1 block font-display text-[21px] font-bold tracking-[-0.015em]">{propName(o.propertyId)}</b>
+                      <div className="mt-2.5 mb-[3px] flex gap-[3px]" aria-label={`Stage ${si + 1} of 7`}>
+                        {STAGES.map((_, j) => (
+                          <i key={j} className={cx("h-[5px] flex-1 rounded-[3px]", j < si ? "bg-palm" : j === si ? (st === "late" ? "bg-coral" : "bg-mango") : "bg-line")} />
+                        ))}
+                      </div>
+                      <p className="text-[12.5px] text-mist">
+                        Stage {si + 1} of 7: <b className="font-semibold text-ink">{x.n}</b>
+                      </p>
+                      <dl className="mt-3 grid grid-cols-3 border-y border-line">
+                        {[
+                          ["Placed", `${dshort(todayISO(new Date(o.placedAt)))}, ${friendlyTimeOf(new Date(o.placedAt))}`],
+                          ["Delivery", dshort(o.requestedDate)],
+                          ["Route", routes.join(" + ")],
+                        ].map(([a, b], j) => (
+                          <div key={a} className={cx("min-w-0 py-[9px] pr-2.5", j > 0 && "border-l border-line pl-2.5")}>
+                            <dt className="text-[11.5px] font-semibold text-mist">{a}</dt>
+                            <dd className="mt-0.5 text-[13.5px] leading-[1.25] font-semibold">{b}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      {!own.length && (
+                        <div className={cx("mt-2.5 flex items-start gap-2.5 rounded-[14px] px-3 py-[11px]", nx.due ? { late: "bg-coral-soft", now: "bg-mango-soft", later: "bg-sea" }[st] : nx.mine ? "bg-mango-soft" : "bg-palm-soft")}>
+                          <Icon name={st === "late" ? "alert" : "clock"} size={16} className="mt-px" />
+                          <span>
+                            <b className="block text-[14.5px] leading-[1.3] font-semibold">
+                              {nx.who ? `${nx.who}: ` : ""}
+                              {nx.what}
+                            </b>
+                            <em className={cx("mt-px block text-[13px] not-italic", st === "late" ? "font-semibold text-coral" : "text-mist")}>
+                              {nx.due ? `${st === "late" ? "Was due" : "By"} ${dueInfo(nx.due, now).txt.replace(/^(Late, was due|Due) /, "")}, ${rel(nx.due, now)}` : "Open now"}
+                            </em>
+                          </span>
+                        </div>
+                      )}
+                      <dl className="mt-3 grid grid-cols-3 gap-2">
+                        {facts(o, ovos, x.k).map(([a, b]) => (
+                          <div key={a} className="min-w-0 rounded-xl bg-sea px-2.5 py-2">
+                            <dt className="text-[11.5px] font-semibold text-mist">{a}</dt>
+                            <dd className="mt-0.5 text-[13.5px] leading-[1.25] font-semibold">{b}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      {own.length > 0 && (
+                        <ul className="mt-1">
+                          {own.map((t) => (
+                            <TaskCard key={t.k} t={t} ctx={{ ...ctx, inline: true }} />
+                          ))}
+                        </ul>
+                      )}
+                      <ul className="mt-2.5">
+                        {ovos.map((v) => {
+                          const [c, label] = voState(v);
+                          return (
+                            <li key={v.id} className="flex items-center gap-2.5 border-t border-line py-2 text-[14px]">
+                              <span className="min-w-0 flex-1">
+                                <b className="font-semibold">{vName(v.vendorId)}</b>
+                                <em className="block text-[12.5px] text-mist not-italic">
+                                  {v.boxesPacked !== null ? `${v.boxesPacked} box${v.boxesPacked === 1 ? "" : "es"}, ` : ""}
+                                  {usd(finalGoods(v))}
+                                </em>
+                              </span>
+                              <span className={cx("rounded-full px-[9px] py-[3px] text-[12px] font-bold whitespace-nowrap", c === "wait" ? "bg-mango-soft text-mango-ink" : c === "bad" ? "bg-coral-soft text-coral" : "bg-palm-soft text-palm")}>{label}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {ovos.some((v) => v.note) && <p className="mt-1.5 text-[13.5px] text-mist">Chef&rsquo;s note: {ovos.find((v) => v.note)?.note}</p>}
+                      {grp.length > 0 && (
+                        <p className="mt-2.5 flex items-center gap-2 text-[13px] text-mist">
+                          <Icon name="list" size={16} />
+                          Handled together with other orders, above: {grp.map((t) => t.title.split(":")[0]).join(", ")}
+                        </p>
+                      )}
+                      <div className="mt-1.5">
+                        <Link href={`/team/answer/${o.id}`} className="inline-flex min-h-11 items-center font-semibold text-palm underline underline-offset-[3px]">
+                          Open order and messages
+                        </Link>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+      {closed > 0 && (
+        <p className="mt-[22px] text-[13.5px] text-mist">
+          {closed} order{closed > 1 ? "s" : ""} closed: checked in, credits settled and paid.
+        </p>
       )}
     </Screen>
   );
