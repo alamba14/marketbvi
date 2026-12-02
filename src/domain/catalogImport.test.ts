@@ -20,6 +20,13 @@ describe("vendor catalog import", () => {
     expect(caseOnly.ok && caseOnly.product).toMatchObject({ unit: "case", pack: "Case of 24 × 12 oz", price: 38, heavy: true, category: "beverage" });
   });
 
+  it("beer and water by the case when there's a case price; the sheet's case-unit rows as cases", () => {
+    const beer = mapRow({ vendor: "Caribbean Cellars", category: "Beer", sku: "105550", product: "Amstel Light Bottles", size: "12oz", pack_qty: "24", unit_price: "1.73", case_price: "41.59" });
+    expect(beer.ok && beer.product).toMatchObject({ unit: "case", price: 41.59, pack: "Case of 24 × 12oz", heavy: true });
+    const rw = mapRow({ vendor: "RiteWay", category: "Produce", sku: "R9", product: "Limes", size: "40 lb case", unit_price: "58", price_type: "Online retail (case price; unit = case/pack)" });
+    expect(rw.ok && rw.product).toMatchObject({ unit: "case", price: 58, pack: "Case, 40 lb case", heavy: true });
+  });
+
   it("never guesses: unknown vendors and missing prices are reported, not loaded", () => {
     expect(mapRow({ vendor: "Bobby's", product: "Milk", unit_price: "5" })).toEqual({ ok: false, reason: "Unknown vendor “Bobby's”" });
     expect(mapRow({ vendor: "Supa Valu", category: "Dairy", product: "Cream cheese", unit_price: "" })).toEqual({ ok: false, reason: "No price" });
@@ -27,10 +34,13 @@ describe("vendor catalog import", () => {
 
   it("maps the sheet's categories onto the app's nine", () => {
     expect(categoryFor({ vendor: "x", product: "Frozen shrimp", category: "Frozen seafood" })).toBe("frozen");
-    expect(categoryFor({ vendor: "x", product: "Parma prosciutto leg", category: "Meat/Seafood/Cheese" })).toBe("meat");
-    expect(categoryFor({ vendor: "x", product: "Bottarga", category: "Meat/Seafood/Cheese" })).toBe("seafood");
+    expect(categoryFor({ vendor: "x", product: "Parma prosciutto leg", category: "Meat, Seafood & Cheese" })).toBe("meat");
+    expect(categoryFor({ vendor: "x", product: "Bottarga", category: "Meat, Seafood & Cheese" })).toBe("seafood");
+    expect(categoryFor({ vendor: "Mangia", vendor_type: "Italian food & wine importer", product: "Rega Tomato Passata", category: "Pasta & Sauces" })).toBe("dry");
+    expect(categoryFor({ vendor: "x", product: "Fonseca 20 Yr Tawny Port", category: "Port & Sherry" })).toBe("wine_spirits");
+    expect(categoryFor({ vendor: "x", product: "White Claw Variety Pack", category: "Seltzer & Cider" })).toBe("beverage");
     expect(categoryFor({ vendor: "x", product: "Parma prosciutto leg", category: "" })).toBe("meat");
-    expect(categoryFor({ vendor: "x", product: "Lavazza beans", category: "Coffee/Tea/Breakfast" })).toBe("beverage");
+    expect(categoryFor({ vendor: "x", product: "Lavazza beans", category: "Coffee, Tea & Breakfast" })).toBe("dry");
     expect(categoryFor({ vendor: "x", product: "De Cecco spaghetti", category: "Pasta & Sauces" })).toBe("dry");
   });
 

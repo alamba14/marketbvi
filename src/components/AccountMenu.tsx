@@ -33,6 +33,11 @@ export function AccountMenu({ label }: { label?: string }) {
                 <Icon name="user" size={18} /> People and access
               </Link>
             )}
+            {session.kind === "team" && (
+              <Link href="/team/catalog" onClick={() => setOpen(false)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+                <Icon name="shop" size={18} /> Catalog import
+              </Link>
+            )}
             <button
               onClick={async () => {
                 signOut();

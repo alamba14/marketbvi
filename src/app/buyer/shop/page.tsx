@@ -28,6 +28,9 @@ export default function Shop() {
   const [q, setQ] = useState("");
   const [vendorFilter, setVendorFilter] = useState<string | "all">("all");
   const [groupBy, setGroupBy] = useState<"vendor" | "category">("category");
+  // Big catalogs: 30 per group until "Show all" (a search or a chip narrows it anyway).
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const PER_GROUP = 30;
 
   const vendorById = useMemo(() => new Map(vendors.map((v) => [v.id, v])), [vendors]);
   const qtyOf = (id: string) => cart?.lines.find((l) => l.productId === id)?.qty ?? 0;
@@ -94,7 +97,7 @@ export default function Shop() {
           <section key={group}>
             <GroupHeading right={vendor ? (vendor.minimumOrder ? `${usd(vendor.minimumOrder)} minimum` : "No minimum") : `${items.length} item${items.length === 1 ? "" : "s"}`}>{group}</GroupHeading>
             <ul className="my-1.5">
-              {items.map((p) => {
+              {(expanded.has(group) ? items : items.slice(0, PER_GROUP)).map((p) => {
                 const out = p.availability === "out";
                 return (
                   <li key={p.id} className={cx("flex items-center gap-3 border-b border-line py-3.5", out && "opacity-50")}>
@@ -118,6 +121,11 @@ export default function Shop() {
                 );
               })}
             </ul>
+            {items.length > PER_GROUP && !expanded.has(group) && (
+              <button onClick={() => setExpanded(new Set([...expanded, group]))} className="mt-1 min-h-11 w-full rounded-2xl bg-white text-[15px] font-semibold text-palm">
+                Show all {items.length} in {group}
+              </button>
+            )}
           </section>
         );
       })}

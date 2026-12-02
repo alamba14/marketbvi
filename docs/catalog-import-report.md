@@ -1,0 +1,154 @@
+# Catalog import report
+
+Source: MarketBVI_Catalogue_products_import.csv · 1738 products loaded · 11 skipped · 118 flagged to check
+
+## Products per vendor
+- Caribbean Cellars: 662
+- RiteWay: 391
+- Mangia: 148
+- The French Deli: 142
+- TICO: 135
+- Gourmet Foods: 123
+- Steakation: 45
+- Botella: 42
+- Supa Valu: 42
+- OneMart: 8
+
+## Vendors with placeholder delivery details (confirm at the setup visit)
+- Supa Valu: drop points speedys_road_town, trellis_bay_barge, days 1,2,3,4,5,6, minimum $0
+- OneMart: drop points speedys_road_town, days 1,2,3,4,5,6, minimum $0
+- Botella: drop points speedys_road_town, days 1,2,3,4,5, minimum $0
+- Mangia: drop points speedys_road_town, trellis_bay_barge, days 1,2,3,4,5,6, minimum $0
+
+## Skipped (not loaded)
+- row 1552, Supa Valu: Butter Dish Salted Anchor 24 x 10g — No price
+- row 1553, Supa Valu: Salted Butter — No price
+- row 1554, Supa Valu: Heavy Cream — No price
+- row 1560, Supa Valu: Cottage Cheese — No price
+- row 1566, Supa Valu: Ricotta Cheese Retail — No price
+- row 1569, Supa Valu: Mozzarella in Water Bocconcini — No price
+- row 1578, Supa Valu: Cheddar Mild White Block — No price
+- row 1579, Supa Valu: Cheddar Mild Yellow Small Block 0.5-1lb — No price
+- row 1584, Supa Valu: Blue Cheese Wedge — No price
+- row 1585, Supa Valu: Blue Cheese Crumble — No price
+- row 1590, Supa Valu: Tofu Firm — No price
+
+## Flagged in the sheet (loaded, check the price)
+- cc-105620 Becks Beer Bottles: Check with vendor: unit x pack does not equal case price in source list
+- cc-655112 Guinness Draft: Unit price calculated from case price
+- cc-550550 Red Stripe Bottles: Unit price calculated from case price
+- cc-550600 Smirnoff Ice Original Lemon: Unit price calculated from case price
+- cc-550601 Smirnoff Ice Green Apple: Unit price calculated from case price
+- cc-550602 Smirnoff Ice Wild Grape: Unit price calculated from case price
+- cc-550603 Smirnoff Ice Raspberry Burst: Unit price calculated from case price
+- cc-550605 Smirnoff Ice Screwdriver: Unit price calculated from case price
+- cc-122851 Real Pina: Check with vendor: unit x pack does not equal case price in source list
+- cc-122843 Real Agave: Check with vendor: unit x pack does not equal case price in source list
+- cc-122844 Real Blueberry: Check with vendor: unit x pack does not equal case price in source list
+- cc-122845 Real Passion: Check with vendor: unit x pack does not equal case price in source list
+- cc-122846 Real Lychee: Check with vendor: unit x pack does not equal case price in source list
+- cc-163011 Dr. Pepper Cans: Check with vendor: unit x pack does not equal case price in source list
+- cc-153011 Diet Pepsi Cans: Check with vendor: unit x pack does not equal case price in source list
+- cc-106030 Bombay Sapphire Gin: Check with vendor: unit x pack does not equal case price in source list
+- cc-105036 Hennessy Black: Check with vendor: unit x pack does not equal case price in source list
+- cc-600231 Bailey's Irish Cream: Case price not shown in source
+- cc-122770 Barton Gold Rum: Check with vendor: unit x pack does not equal case price in source list
+- cc-122771 Barton Light Rum: Check with vendor: unit x pack does not equal case price in source list
+- cc-107270 Don Q Gold: Check with vendor: unit x pack does not equal case price in source list
+- cc-107272 Don Q 151: Check with vendor: unit x pack does not equal case price in source list
+- cc-601130 Highland Park 12 Yr: Check with vendor: unit x pack does not equal case price in source list
+- cc-105057 Proper 12 Irish Whiskey: Check with vendor: unit x pack does not equal case price in source list
+- gf-fresh-winter-black-perigord-truffle-seasonal-per-oz Fresh Winter Black Perigord Truffle (seasonal): Verify: price looks unusually high
+- st-wahoo-fillet-per-lb Wahoo Fillet: Verify unit (site lists piece price and per-lb price)
+- st-snapper-fillet-per-lb Snapper Fillet: Verify unit (site lists piece price and per-lb price)
+- st-grouper-fillet-per-lb Grouper Fillet: Verify unit (site lists piece price and per-lb price)
+- st-u10-scallops-per-lb U/10 Scallops: Verify unit (site lists piece price and per-lb price)
+- st-smoked-fish-5-options-per-lb Smoked Fish (5 options): Verify unit (site lists piece price and per-lb price)
+- om-romaine-hearts-organic-3ct-3-ct Romaine Hearts Organic 3ct: Regular price; site was showing a sale
+- om-field-fresh-romaine-each Field Fresh Romaine: Regular price; site was showing a sale
+- om-apples-2-lb-bag-2-lb Apples 2 lb bag: Regular price; site was showing a sale
+- om-blackberries-6oz Blackberries: Regular price; site was showing a sale
+- om-celery-hearts-16oz Celery Hearts: Regular price; site was showing a sale
+- om-marinated-pork-belly-12oz Marinated Pork Belly: Regular price; site was showing a sale
+- om-chicken-quarters-inasal-style-18oz Chicken Quarters Inasal Style: Regular price; site was showing a sale
+- om-tropics-frozen-chicken-longanisa-12oz Tropics Frozen Chicken Longanisa: Regular price; site was showing a sale
+- sv-3006921 Yogurt Greek 2% Plain: Size not shown
+- sv-cream-cheese-retail-8oz Cream Cheese Retail: Was on back order
+- sv-mozzarella-fresh-log-log Mozzarella Fresh Log: Size not shown
+- sv-3037201 Mozzarella Shredded: Category page showed $5.25 - confirm
+- sv-3022781 Parmigiano Wedge: Listing also says 8oz - confirm size
+- sv-3035101 Swiss Sandwich Cut: Size not shown
+- sv-3029931 Cheddar Twin Pack: Size not shown
+- sv-3036601 Cheddar/Monterey Jack 50/50 Shredded: Category page showed $105.40 for 5LB (likely a 4-bag case) - confirm
+- sv-feta-cheese-retail Feta Cheese Retail: Size not shown
+- sv-3047201 Montrachet Goat Cheese 12 x 11oz: Pack 12; $147.15 also shown - confirm case price
+- mg-biffi-pesto-alla-genovese-15-kg Biffi Pesto alla Genovese: Pre-order item
+- mg-barilla-bronze-cut-linguine-500-g Barilla Bronze-Cut Linguine: Cheaper than regular Barilla - confirm
+- mg-kelloggs-coco-pops-40-x-35-g-box Kellogg's Coco Pops: 4x the Corn Flakes price for the same pack - confirm
+- mg-strawberry-mini-jam-48-x-28-g-case Strawberry Mini Jam: Pre-order item
+- mg-mini-orange-marmalade-48-x-28-g-case Mini Orange Marmalade: Pre-order item
+- mg-mini-peach-jam-48-x-20-g-case Mini Peach Jam: Pre-order item
+- mg-saffron-powder Saffron Powder: Pack size not given
+- mg-paneangeli-baking-powder-3-sachets Paneangeli Baking Powder: Very low price - confirm unit
+- mg-montalcino-aged-guanciale-25-kg Montalcino Aged Guanciale: Works out to ~$4.70/lb for 2.5 kg - may be per kg; confirm
+- mg-fresh-mullet-bottarga-180-g Fresh Mullet Bottarga: Pre-order item
+- mg-grated-mullet-bottarga-40-g Grated Mullet Bottarga: Pre-order item
+- mg-butter-burro-1-kg Butter (Burro): Pre-order item
+- mg-nutella-mini-portions-15-g-x-120-box Nutella Mini Portions: Price likely per portion, not per box of 120 - confirm
+- mg-bleach-2l Bleach: Pre-order item
+- mg-dogarina-extra-dry-prosecco-750ml Dogarina Extra Dry Prosecco: Size not stated; assumed 750ml
+- mg-fragolino-gelsi-strawberry-sparkling-wine-750ml Fragolino Gelsi Strawberry Sparkling Wine: Size not stated; assumed 750ml
+- mg-lambrusco-reggiano-tre-torri-frizzante-750ml Lambrusco Reggiano Tre Torri Frizzante: Size not stated; assumed 750ml
+- mg-prosecco-serenello-doc-750ml Prosecco Serenello DOC: Size not stated; assumed 750ml
+- mg-moscato-spumante-dolce-750ml Moscato Spumante Dolce: Size not stated; assumed 750ml
+- mg-prosecco-superiore-docg-brut-dogarina-vivo-750ml Prosecco Superiore DOCG Brut Dogarina VIVO: Size not stated; assumed 750ml
+- mg-la-delizia-sauvignon-doc-750ml La Delizia Sauvignon DOC: Size not stated; assumed 750ml
+- mg-monteverdi-pinot-grigio-igt-750ml Monteverdi Pinot Grigio IGT: Size not stated; assumed 750ml
+- mg-emilia-pinot-grigio-igt-750ml Emilia Pinot Grigio IGT: Size not stated; assumed 750ml
+- mg-white-chardonnay-wine-750ml White Chardonnay Wine: Size not stated; assumed 750ml
+- mg-cantalici-cantavento-750ml Cantalici Cantavento: Size not stated; assumed 750ml
+- mg-cerasuolo-dabruzzo-rose-doc-chiaravita-750ml Cerasuolo d'Abruzzo Rose DOC Chiaravita: Size not stated; assumed 750ml
+- mg-salento-rosato-2024-750ml Salento Rosato 2024: Size not stated; assumed 750ml
+- mg-cantalici-petali-rose-750ml Cantalici Petali Rose: Size not stated; assumed 750ml
+- mg-merlot-veneto-casa-ai-campi-750ml Merlot Veneto Casa ai Campi: Size not stated; assumed 750ml
+- mg-barbera-oltrepo-pavese-doc-le-belle-vigne-750ml Barbera Oltrepo Pavese DOC - Le Belle Vigne: Size not stated; assumed 750ml
+- mg-bonarda-delloltrepo-pavese-doc-le-belle-vigne-750ml Bonarda dell'Oltrepo Pavese DOC - Le Belle Vigne: Size not stated; assumed 750ml
+- mg-merlot-corte-calli-750ml Merlot Corte Calli: Size not stated; assumed 750ml
+- mg-montepulciano-dabruzzo-doc-le-belle-vigne-750ml Montepulciano d'Abruzzo DOC - Le Belle Vigne: Size not stated; assumed 750ml
+- mg-nero-davola-sicilia-doc-le-belle-vigne-750ml Nero d'Avola Sicilia DOC - Le Belle Vigne: Size not stated; assumed 750ml
+- mg-syrah-galasso-750ml Syrah Galasso: Size not stated; assumed 750ml
+- mg-fattoria-casabianca-il-leccio-chianti-750ml Fattoria Casabianca Il Leccio Chianti: Size not stated; assumed 750ml
+- mg-valpolicella-doc-giulio-pasotti-750ml Valpolicella DOC Giulio Pasotti: Size not stated; assumed 750ml
+- mg-cantalici-baruffo-chianti-classico-750ml Cantalici Baruffo Chianti Classico: Size not stated; assumed 750ml
+- mg-cantalici-igt-petali-rosso-750ml Cantalici IGT Petali Rosso: Size not stated; assumed 750ml
+- mg-cantalici-chianti-classico-docg-750ml Cantalici Chianti Classico DOCG: Size not stated; assumed 750ml
+- mg-diegale-toscano-pinot-noir-2017-750ml Diegale Toscano Pinot Noir 2017: Size not stated; assumed 750ml
+- mg-amarone-750ml Amarone: Size not stated; assumed 750ml
+- mg-barolo-750ml Barolo: Size not stated; assumed 750ml
+- mg-fattoria-casabianca-donna-laura-750ml Fattoria Casabianca Donna Laura: Size not stated; assumed 750ml
+- mg-fattoria-casabianca-il-casino-di-bellavista-750ml Fattoria Casabianca Il Casino di Bellavista: Size not stated; assumed 750ml
+- mg-cantalici-baruffo-chianti-classico-docg-riserva-750ml Cantalici Baruffo Chianti Classico DOCG Riserva: Size not stated; assumed 750ml
+- mg-castellinuzza-e-piuca-il-vegliardo-igt-750ml Castellinuzza e Piuca Il Vegliardo IGT: Size not stated; assumed 750ml
+- mg-luciani-rosso-montalcino-doc-750ml Luciani Rosso Montalcino DOC: Size not stated; assumed 750ml
+- mg-messer-idol-fto-chianti-classico-riserva-cantalici-750ml Messer Idol FTO Chianti Classico Riserva Cantalici: Size not stated; assumed 750ml
+- mg-castellinuzza-e-piuca-chianti-classico-docg-750ml Castellinuzza e Piuca Chianti Classico DOCG: Size not stated; assumed 750ml
+- mg-fattoria-casabianca-cado-750ml Fattoria Casabianca Cado: Size not stated; assumed 750ml
+- mg-cantalici-gran-selezione-750ml Cantalici Gran Selezione: Size not stated; assumed 750ml
+- mg-luciani-brunello-montalcino-doc-750ml Luciani Brunello Montalcino DOC: Size not stated; assumed 750ml
+- mg-fattoria-casabianca-il-gran-casino-di-bellavista-750ml Fattoria Casabianca Il Gran Casino di Bellavista: Size not stated; assumed 750ml
+- mg-luciani-brunello-montalcino-doc-riserva-750ml Luciani Brunello Montalcino DOC Riserva: Size not stated; assumed 750ml
+- mg-il-campino-di-lamole-chianti-classico-docg-testardo-750ml Il Campino di Lamole Chianti Classico DOCG Testardo: Size not stated; assumed 750ml
+- mg-forcola-brut-amista-prosecco-750ml Forcola Brut Amista Prosecco: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-prosecco-corte-calli-750ml Prosecco Corte Calli: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-paradosso-pinot-grigio-750ml Paradosso Pinot Grigio: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-vesevo-greco-di-tito-750ml Vesevo Greco di Tito: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-forcola-pinot-bianco-trevenezie-igt-750ml Forcola Pinot Bianco Trevenezie IGT: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-cueva-del-viento-750ml Cueva del Viento: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-paradosso-pinot-noir-750ml Paradosso Pinot Noir: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-poggiomandorlo-il-guardiano-750ml Poggiomandorlo Il Guardiano: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-barbera-fermo-cantine-vitea-750ml Barbera Fermo - Cantine Vitea: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-fattoria-casabianca-rosso-toscano-750ml Fattoria Casabianca Rosso Toscano: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-cabernet-sauvignon-veneto-casale-ai-campi-750ml Cabernet Sauvignon Veneto Casale ai Campi: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-bakan-torri-red-wine-750ml Bakan Torri Red Wine: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-passo-dopo-passo-primitivo-750ml Passo Dopo Passo Primitivo: Size not stated; assumed 750ml; Limited stock - will not be restocked
+- mg-zagalia-sangiovese-primitivo-puglia-750ml Zagalia Sangiovese Primitivo Puglia: Size not stated; assumed 750ml; Limited stock - will not be restocked

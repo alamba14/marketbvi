@@ -29,3 +29,43 @@ export function catalogSql(plan: ImportPlan, source: string): string {
     "",
   ].join("\n");
 }
+
+/** Apply an import on the live database (admin screen): one transaction, parameterised,
+ *  vendors added if missing, products added or updated by vendor + SKU. Optionally removes
+ *  the given demo product ids, but never one that an order already uses. */
+export async function applyImport(sql: import("./pgStore").Sql, plan: ImportPlan, removeIds: string[] = []): Promise<{ products: number; vendorsAdded: number; removed: number }> {
+  return sql.transaction(async (tx) => {
+    let removed = 0;
+    if (removeIds.length) {
+      const r = await tx.query<{ id: string }>(
+        "delete from products where id = any($1::text[]) and not exists (select 1 from order_lines l where l.product_id = products.id) returning id",
+        [removeIds],
+      );
+      removed = r.length;
+    }
+    let vendorsAdded = 0;
+    for (const v of plan.vendors) {
+      const r = await tx.query<{ id: string }>(
+        "insert into vendors (id, name, short, drop_points, delivery_days, minimum_order, phone) values ($1, $2, $3, $4::text[], $5::smallint[], $6, $7) on conflict (id) do nothing returning id",
+        [v.id, v.name, v.short, v.dropPoints, v.deliveryDays, v.minimumOrder, v.phone || null],
+      );
+      vendorsAdded += r.length;
+    }
+    for (let i = 0; i < plan.products.length; i += 400) {
+      const part = plan.products.slice(i, i + 400);
+      const params: unknown[] = [];
+      const values = part.map((p) => {
+        const b = params.length;
+        params.push(p.id, p.vendorId, p.name, p.sku, p.category, p.pack, p.unit, p.price, p.catchWeight, p.heavy, p.availability);
+        return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}::numeric, $${b + 9}::boolean, $${b + 10}::boolean, $${b + 11})`;
+      });
+      await tx.query(
+        `insert into products (id, vendor_id, name, sku, category, pack, unit, price, catch_weight, heavy, availability) values ${values.join(", ")}
+         on conflict (vendor_id, sku) do update set name = excluded.name, category = excluded.category, pack = excluded.pack, unit = excluded.unit,
+           price = excluded.price, catch_weight = excluded.catch_weight, heavy = excluded.heavy, updated_at = now()`,
+        params,
+      );
+    }
+    return { products: plan.products.length, vendorsAdded, removed };
+  });
+}

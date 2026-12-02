@@ -45,21 +45,33 @@ export function vendorFor(name: string) {
 
 const has = (s: string, ...words: string[]) => words.some((w) => new RegExp(`\\b${w}`, "i").test(s));
 
-/** The app's nine categories from the sheet's own category, product name and vendor type. */
+/** The vendor sheet's categories (2/12 catalogue) → the app's nine. Mixed ones ("Meat, Seafood & Cheese")
+ *  are decided by the product name. Anything new falls back on keywords, then "dry" (pantry). */
+const SHEET: Record<string, Category | "mixed"> = {
+  produce: "produce",
+  "fresh meat": "meat", beef: "meat", lamb: "meat", pork: "meat", poultry: "meat", steak: "meat", "meat & poultry": "meat", "sausages & burgers": "meat", charcuterie: "meat", "deli & charcuterie": "meat",
+  seafood: "seafood",
+  "frozen fish": "frozen", "frozen fish & seafood": "frozen", "frozen food": "frozen", "frozen meat": "frozen", "frozen poultry": "frozen",
+  dairy: "dairy", "dairy & eggs": "dairy", "dairy & cheese": "dairy", cheese: "dairy", "butter & spreads": "dairy",
+  "bakery & frozen": "mixed", "meat, seafood & cheese": "mixed", "cheese & deli": "mixed", "deli & snacks": "dry",
+  pantry: "dry", "dry pantry": "dry", "condiments, oils & pantry": "dry", "pasta & sauces": "dry", "seeds & baking": "dry", "spreads, desserts & toppings": "dry", "coffee, tea & breakfast": "dry", "paper products": "dry",
+  beer: "beverage", beverages: "beverage", juice: "beverage", "mixers & syrups": "beverage", "soft drinks": "beverage", water: "beverage", "seltzer & cider": "beverage", "ready to drink": "beverage",
+  spirits: "wine_spirits", rum: "wine_spirits", gin: "wine_spirits", vodka: "wine_spirits", whisky: "wine_spirits", "tequila & mezcal": "wine_spirits", "brandy & cognac": "wine_spirits",
+  "liqueurs & vermouth": "wine_spirits", "port & sherry": "wine_spirits", sake: "wine_spirits", wine: "wine_spirits",
+};
+
 export function categoryFor(r: CatalogRow): Category {
-  const c = `${r.category ?? ""}`.toLowerCase();
-  // A mixed sheet category ("Meat/Seafood/Cheese") says little: decide by the product name.
-  if (/[/&,]/.test(c)) {
-    const byName = fromName(`${r.product} ${r.vendor_type ?? ""}`);
-    if (byName) return byName;
-  }
-  return fromCategory(c) ?? fromName(`${c} ${r.product} ${r.vendor_type ?? ""}`) ?? "dry";
+  const c = `${r.category ?? ""}`.trim().toLowerCase();
+  const known = SHEET[c] ?? (c.startsWith("wine") ? "wine_spirits" : undefined);
+  if (known && known !== "mixed") return known;
+  if (known === "mixed") return fromName(r.product) ?? fromCategory(c) ?? "dry";
+  return fromCategory(c) ?? fromName(`${c} ${r.product}`) ?? "dry";
 }
 
 function fromCategory(c: string): Category | null {
   if (has(c, "frozen")) return "frozen";
-  if (has(c, "wine", "spirit", "liquor", "rum", "vodka", "gin", "whisk", "tequila", "champagne", "sparkling", "vermouth", "sake", "liqueur", "prosecco")) return "wine_spirits";
-  if (has(c, "beer", "water", "soda", "juice", "beverage", "drink", "mixer", "coffee", "tea")) return "beverage";
+  if (has(c, "wine", "spirit", "liquor", "rum", "vodka", "gin", "whisk", "tequila", "champagne", "sparkling", "vermouth", "sake", "liqueur", "prosecco", "port", "sherry", "brandy", "cognac")) return "wine_spirits";
+  if (has(c, "beer", "water", "soda", "juice", "beverage", "drink", "mixer", "seltzer", "cider")) return "beverage";
   if (has(c, "seafood", "fish", "shellfish")) return "seafood";
   if (has(c, "meat", "poultry", "beef", "pork", "lamb", "chicken", "steak", "charcuterie", "deli")) return "meat";
   if (has(c, "dairy", "cheese", "butter", "egg", "milk", "cream", "yogurt")) return "dairy";
@@ -72,10 +84,10 @@ function fromName(all: string): Category | null {
   if (has(all, "frozen")) return "frozen";
   if (has(all, "wine", "rum", "vodka", "gin", "whisk", "tequila", "champagne", "prosecco", "cognac", "liqueur")) return "wine_spirits";
   if (has(all, "beer", "lager", "water", "soda", "juice")) return "beverage";
-  if (has(all, "salmon", "shrimp", "snapper", "mahi", "tuna", "lobster", "scallop", "fish", "conch")) return "seafood";
-  if (has(all, "beef", "pork", "lamb", "chicken", "steak", "ribeye", "sausage", "bacon", "ham", "prosciutto", "salami", "mortadella", "bresaola")) return "meat";
-  if (has(all, "cheese", "butter", "egg", "milk", "cream", "yogurt", "brie", "mozzarella")) return "dairy";
-  if (has(all, "bread", "baguette", "croissant", "brioche")) return "bakery";
+  if (has(all, "salmon", "shrimp", "snapper", "mahi", "tuna", "lobster", "scallop", "fish", "conch", "bottarga", "anchov", "octopus", "squid", "calamari")) return "seafood";
+  if (has(all, "beef", "pork", "lamb", "chicken", "steak", "ribeye", "sausage", "bacon", "ham", "prosciutto", "salami", "mortadella", "bresaola", "guanciale", "pancetta", "coppa", "speck", "nduja")) return "meat";
+  if (has(all, "cheese", "butter", "egg", "milk", "cream", "yogurt", "brie", "mozzarella", "parmigiano", "parmesan", "pecorino", "gorgonzola", "burrata", "ricotta", "mascarpone", "grana", "taleggio", "provolone")) return "dairy";
+  if (has(all, "bread", "baguette", "croissant", "brioche", "pastry", "pain", "focaccia", "ciabatta")) return "bakery";
   if (has(all, "lime", "lemon", "tomato", "onion", "lettuce", "romaine", "avocado", "potato", "pepper", "herb", "basil", "cilantro")) return "produce";
   return null;
 }
@@ -106,7 +118,22 @@ export function mapRow(r: CatalogRow): MapResult {
   let price: number;
   let unit: string;
   let pack: string;
-  if (unitPrice !== null) {
+  const caseFirst = casePrice !== null && packQty > 1 && category === "beverage"; // beer, water, soft drinks: hotels buy cases
+  const unitIsCase = /unit\s*=\s*case/.test(pt); // the sheet's "case price; unit = case/pack" rows
+  const perOz = /\bper\s*oz\b/.test(pt);
+  if (caseFirst) {
+    price = casePrice;
+    unit = "case";
+    pack = `Case of ${packQty}${size ? ` × ${size}` : ""}`;
+  } else if (unitPrice !== null && unitIsCase) {
+    price = unitPrice;
+    unit = "case";
+    pack = size ? `Case, ${size}` : "Case";
+  } else if (unitPrice !== null && perOz) {
+    price = unitPrice;
+    unit = "oz";
+    pack = "per oz";
+  } else if (unitPrice !== null) {
     price = unitPrice;
     unit = byWeight ? (/kg/.test(pt) ? "kg" : "lb") : category === "wine_spirits" ? "bottle" : "each";
     pack = byWeight ? (/kg/.test(pt) ? "per kg" : "per lb") : size || "Each";
@@ -123,7 +150,7 @@ export function mapRow(r: CatalogRow): MapResult {
   const note = (r.notes ?? "").trim();
   return {
     ok: true,
-    product: { id, vendorId: v.id, name, sku, category, pack, unit, price, catchWeight: byWeight, heavy, availability: "in" },
+    product: { id, vendorId: v.id, name, sku, category, pack, unit, price, catchWeight: byWeight && unit !== "case", heavy, availability: "in" },
     flag: note || undefined,
   };
 }

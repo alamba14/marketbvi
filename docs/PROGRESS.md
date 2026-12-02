@@ -6,7 +6,9 @@
 
 ## Catalog import (started 2/12)
 - [x] Importer for the vendor product list (`MarketBVI_products_import.csv`, 1,749 products from the 29/10 vendors chat): `npm run catalog:import -- file.csv` → `supabase/catalog_import.sql` + `docs/catalog-import-report.md`. Rules in `src/domain/catalogImport.ts` (tested): unit price wins, per-lb items sold by weight, bottles for wine/spirits, case when only a case price exists; mixed categories decided by product name; unknown vendors and unpriced rows reported, never guessed; adds vendors Supa Valu, OneMart, Botella, Mangia, Mr Fish with placeholder drop points/days/minimums (to confirm); upserts by vendor + SKU, deletes nothing.
-- [ ] Waiting for the file: the CSV/XLSX lived in the earlier chat's workspace; founder to attach it here.
+- [x] (2/12) Founder sent the latest catalogue (2/12 version): `data/catalog/MarketBVI_Catalogue_products_import.csv` (1,749 rows, 10 vendors) + `MarketBVI_Vendor_Catalogue.xlsx`. Import result: 1,738 products, 11 skipped (no price: Supa Valu dairy), 118 flagged notes kept — see `docs/catalog-import-report.md`. Exact mapping of the sheet's 74 categories; beer/water/soft drinks by the case; RiteWay "unit = case/pack" rows as cases.
+- [x] **Catalog import screen** for admins (`/team/catalog`, account menu → Catalog import; `/api/catalog/import`): upload CSV → preview → Import. Removes the 31 demo products (never one an order uses). Shop shows 30 per group with "Show all".
+- [ ] Founder runs the first live import from the screen (no orders yet, so the demo products go).
 - Prices are mostly public retail (Mangia's are trade, prepared for Biras Creek). Vendors correct prices when confirming (flow 2); real trade price lists per vendor are the next data step.
 
 ## Design B pass (branch `design-b`, 1/12)
