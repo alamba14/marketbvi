@@ -1,5 +1,13 @@
 # Going live on Supabase + Vercel — setup steps
 
+## Status (1/12/2026) — live at https://marketbvi.vercel.app
+- Supabase project `MarketBVI` (looqraehnxlatvqfbjpd, us-west-2): tables + demo data loaded; founder account = admin.
+- The app connects with its **own database login `marketbvi_app`** (not the owner password), through the **transaction pooler `aws-1-us-west-2.pooler.supabase.com:6543`** (newer projects use `aws-1-…`; `aws-0-…` gives "tenant/user not found"). The login bypasses row-level security because the server checks every permission itself (src/server/permissions.ts).
+- Vercel project `marketbvi` (team MBVI, Hobby) linked to GitHub: every push to `main` deploys. Production settings set: NEXT_PUBLIC_DATA_SOURCE, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, DATABASE_URL, CRON_SECRET. Previews run the demo.
+- Scheduled job `marketbvi-due-jobs` (pg_cron + pg_net) calls `https://marketbvi.vercel.app/api/cron/due` every 5 min with a 30 s timeout. Use the short address: `marketbvi-mbvi.vercel.app` is behind Vercel's own login.
+- Still to do by hand in the Supabase dashboard: turn off public sign-ups; set Site URL + `/reset` redirect (step 3).
+
+
 About 30–45 minutes, once. Nothing here goes in chat or in the repo: keys and passwords live only in Supabase and Vercel.
 
 ## 1. Create the Supabase project
