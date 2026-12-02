@@ -53,7 +53,8 @@
 - [x] Real sign-in: Supabase Auth email + password, show/hide, same message on "forgot password" whether or not the email exists, `/reset` page, pick a role when you have several, sign out
 - [x] Scheduled jobs endpoint `/api/cron/due` (protected by CRON_SECRET), run every 5 min by Supabase pg_cron (Vercel free plan only allows daily crons)
 - [x] **docs/SUPABASE_SETUP.md** — step-by-step for the founder: project, tables, auth settings, users + roles, Vercel env vars, check, scheduled jobs
-- [ ] **Founder:** follow docs/SUPABASE_SETUP.md (the sign-in itself can only be tested once the project exists)
+- [x] Supabase + Vercel set up and live at https://marketbvi.vercel.app (1/12, see docs/SUPABASE_SETUP.md → Status)
+- [ ] **Parked (founder 1/12):** testing email + password sign-in. Founder wants **Google sign-in** instead (Supabase Google provider) — do it later, together with turning off public sign-ups and setting the Site URL / redirect URLs. Until then an account with no membership can sign in but sees nothing (the server refuses every call).
 - [ ] Next: 2-step codes for required roles (Supabase MFA), photos to Supabase Storage, sign-in by mobile number, admin screens for users/roles (instead of SQL), Speedy's site check (approved)
 - Known limits to fix before scale: pgStore loads everything (fine for the pilot, then load open orders + current month); two people editing the same vendor order at the same second → last write wins (add a version check)
 
