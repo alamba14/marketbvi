@@ -1,7 +1,6 @@
 "use client";
 // Order desk: every box count that didn't match and every "no boat yet". Fix within 4 h.
 import { useState } from "react";
-import { AccountMenu } from "@/components/AccountMenu";
 import { Card, Empty, Pill, Screen, Title } from "@/components/ui";
 import { getRepo } from "@/data/repo";
 import { countdown, formatTimestamp } from "@/domain/dates";
@@ -47,7 +46,7 @@ export default function Problems() {
 
   return (
     <Screen>
-      <Title kicker="MarketBVI order desk" right={<AccountMenu />}>
+      <Title kicker="MarketBVI order desk">
         Problems
       </Title>
       {!loading && open.length === 0 && <Empty title="No problems">Every box count matches.</Empty>}
@@ -57,10 +56,10 @@ export default function Problems() {
           const phone = vendorPhone(p);
           return (
             <li key={p.id}>
-              <Card className={late ? "border-coral/60" : ""}>
-                <div className="flex items-start justify-between gap-2">
+              <Card className={late ? "shadow-[inset_4px_0_0_var(--color-coral)]" : ""}>
+                <div className="flex flex-col-reverse items-start gap-1.5">
                   <div>
-                    <p className="text-sm font-semibold text-ink/55">
+                    <p className="text-sm font-semibold text-mist">
                       {p.orderId} · {props.find((x) => x.id === p.propertyId)?.name}
                     </p>
                     <p className="font-display text-lg leading-snug font-bold">{p.kind === "no_boat" ? "No boat at Gun Creek" : "Box count off"}</p>
@@ -78,7 +77,7 @@ export default function Problems() {
                 </div>
                 {sorting === p.id ? (
                   <div className="mt-3 flex gap-2">
-                    <input value={resolution} onChange={(e) => setResolution(e.target.value)} placeholder="What happened?" className="h-11 flex-1 rounded-xl border border-line px-3" />
+                    <input value={resolution} onChange={(e) => setResolution(e.target.value)} placeholder="What happened?" className="h-11 flex-1 rounded-[14px] bg-sea px-3.5 outline-mango" />
                     <button onClick={() => sort(p.id)} className="min-h-11 rounded-xl bg-palm px-3 text-sm font-semibold text-white">
                       Save
                     </button>
@@ -89,12 +88,12 @@ export default function Problems() {
                       Sorted out
                     </button>
                     {p.kind === "count_off" && (
-                      <button onClick={() => getRepo().logOrderEvent(p.orderId, `Recount requested: ${p.text}`, actor)} className="min-h-11 rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm">
+                      <button onClick={() => getRepo().logOrderEvent(p.orderId, `Recount requested: ${p.text}`, actor)} className="min-h-11 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                         Ask for recount
                       </button>
                     )}
                     {phone && (
-                      <a href={`tel:${phone.replace(/\s/g, "")}`} className="flex min-h-11 items-center rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm">
+                      <a href={`tel:${phone.replace(/\s/g, "")}`} className="flex min-h-11 items-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                         Call
                       </a>
                     )}
@@ -109,11 +108,11 @@ export default function Problems() {
       {sorted.length > 0 && (
         <details className="mt-6">
           <summary className="cursor-pointer text-lg font-bold">Sorted ({sorted.length})</summary>
-          <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-white">
+          <ul className="mt-2 divide-y divide-line rounded-card bg-white">
             {sorted.map((p) => (
               <li key={p.id} className="px-4 py-3 text-[15px]">
                 <p className="font-semibold">{p.text}</p>
-                <p className="text-sm text-ink/60">
+                <p className="text-sm text-mist">
                   {p.resolution} · {p.sortedBy} · {p.sortedAt && formatTimestamp(p.sortedAt)}
                 </p>
               </li>

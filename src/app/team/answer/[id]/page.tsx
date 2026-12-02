@@ -1,6 +1,7 @@
 "use client";
 // Order desk answers changes with the chef on the phone. Logged as "MarketBVI · … for <property>".
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { useParams } from "next/navigation";
 import { OrderMessages } from "@/components/OrderMessages";
 import { OrderVendorCards } from "@/components/OrderVendorCards";
@@ -30,7 +31,7 @@ export default function TeamAnswer() {
 
   return (
     <Screen>
-      <Link href="/team" className="mb-2 inline-block text-sm font-semibold text-palm">← Order desk</Link>
+      <Link href="/team" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"><Icon name="back" size={20} /> Order desk</Link>
       <Title kicker={`${order.id} · for ${formatDay(order.requestedDate)}`}>{property.name}, with the chef</Title>
       <Card className="mb-1 bg-sand/60 text-[15px]">
         {pending ? `${pending} change${pending === 1 ? "" : "s"} to answer.` : "Everything is answered."} Each answer is logged as <b>MarketBVI · {session.userName} for {property.name}</b>.

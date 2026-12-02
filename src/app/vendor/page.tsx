@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AccountMenu } from "@/components/AccountMenu";
 import { vendorStatusLabel } from "@/components/status";
 import { Empty, Pill, Screen, Title } from "@/components/ui";
 import { countdown, formatDay, friendlyTime } from "@/domain/dates";
@@ -33,7 +32,7 @@ export default function VendorToday() {
 
   return (
     <Screen>
-      <Title kicker={vendor?.name} right={<AccountMenu />}>
+      <Title kicker={vendor?.name}>
         Today
       </Title>
 
@@ -44,8 +43,8 @@ export default function VendorToday() {
         const late = confirmBy < now;
         return (
           <section key={day} className="mb-6">
-            <div className="mb-2 flex items-end justify-between">
-              <h2 className="text-xl font-bold">For {formatDay(day)}</h2>
+            <div className="mt-6 mb-2.5 flex flex-col items-start gap-1.5">
+              <h2 className="text-[21px] font-bold">For {formatDay(day)}</h2>
               <Pill tone={late ? "coral" : "mango"}>
                 Pack and confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} · {countdown(confirmBy, now)}
               </Pill>
@@ -57,15 +56,15 @@ export default function VendorToday() {
                 const pend = pendingCount(vo);
                 return (
                   <li key={vo.id}>
-                    <Link href={`/vendor/orders/${vo.id}`} className="block rounded-2xl border border-line bg-white p-4 active:scale-[0.99]">
+                    <Link href={`/vendor/orders/${vo.id}`} className="block rounded-card bg-white p-4 active:scale-[0.99]">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-ink/60">{vo.id}</span>
+                        <span className="text-sm font-semibold text-mist">{vo.id}</span>
                         <Pill tone={vo.status === "sent" ? st.tone : pend ? "mango" : st.tone}>
                           {vo.status === "sent" ? st.vendor : pend ? `Kitchen answering ${pend}` : changeCount(vo) ? "Answers in" : st.vendor}
                         </Pill>
                       </div>
                       <p className="mt-1 font-display text-xl font-bold">{props.find((p) => p.id === vo.propertyId)?.name}</p>
-                      <p className="text-sm text-ink/65">
+                      <p className="text-sm text-mist">
                         {vo.lines.length} line{vo.lines.length === 1 ? "" : "s"} · {usd(goods)} · {routeLabel[vo.shipment.route]}, drop by {vo.shipment.dropBy}
                       </p>
                     </Link>

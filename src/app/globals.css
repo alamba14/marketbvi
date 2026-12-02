@@ -1,16 +1,24 @@
 @import "tailwindcss";
 
+/* Design B: pale sea, island sand, chart ink, palm, mango (moving / due soon), coral (late, mismatch). */
 @theme {
   --color-sea: #e6efec;
+  --color-sea2: #dceae6;
   --color-sand: #efe5cc;
   --color-ink: #12343b;
+  --color-mist: #5e7b7f;
   --color-palm: #1e4d3a;
   --color-palm-dark: #163a2c;
+  --color-palm-soft: #dce9e3;
   --color-mango: #f2a33a;
+  --color-mango-soft: #fcefd8;
+  --color-mango-ink: #8a5a0b;
   --color-coral: #b5472b;
-  --color-line: #d5e0dc;
+  --color-coral-soft: #f6ddd5;
+  --color-line: #cfdfda;
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 20px;
 }
 
 html,
@@ -18,6 +26,8 @@ body {
   background: var(--color-sea);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.45;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -26,5 +36,53 @@ h2,
 h3,
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--color-mango);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* map motion */
+.map-flow {
+  animation: map-flow 1.2s linear infinite;
+}
+@keyframes map-flow {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+.map-pulse {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: map-pulse 2.2s ease-out infinite;
+}
+@keyframes map-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-flow,
+  .map-pulse {
+    animation: none;
+  }
 }

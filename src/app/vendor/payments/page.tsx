@@ -1,7 +1,6 @@
 "use client";
 // Vendor Payments: what each buyer owes this month, remittance advice when they pay, one tap "Received".
 import { useState } from "react";
-import { AccountMenu } from "@/components/AccountMenu";
 import { Card, Empty, Pill, Screen, Title } from "@/components/ui";
 import { getRepo } from "@/data/repo";
 import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
@@ -36,16 +35,16 @@ export default function Payments() {
 
   return (
     <Screen>
-      <Title kicker={vendor?.name} right={<AccountMenu />}>
+      <Title kicker={vendor?.name}>
         Payments
       </Title>
       <Card className="mb-3 bg-sand/60 text-[15px]">
         <b>No commission.</b> Buyers pay you 100% of every invoice, bank to bank, on your normal terms (month end). MarketBVI never holds your money.
       </Card>
-      {credits.length > 0 && <p className="mb-3 rounded-xl border border-mango/40 bg-white px-3 py-2 text-[15px] font-semibold">{credits.length} credit request{credits.length === 1 ? "" : "s"} to answer — see On the way.</p>}
+      {credits.length > 0 && <p className="mb-3 rounded-2xl bg-white px-3 py-2 text-[15px] font-semibold">{credits.length} credit request{credits.length === 1 ? "" : "s"} to answer — see On the way.</p>}
 
       <h2 className="mb-2 text-xl font-bold">This month, by buyer</h2>
-      {open.length === 0 && <p className="text-ink/55">Nothing open.</p>}
+      {open.length === 0 && <p className="text-mist">Nothing open.</p>}
       <ul className="space-y-2">
         {open.map(({ property, month, st }) => (
           <li key={`${property.id}${month}`}>
@@ -53,15 +52,15 @@ export default function Payments() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-semibold">{property.name}</p>
-                  <p className="text-sm text-ink/60">
+                  <p className="text-sm text-mist">
                     {monthLabel(month)} · {st.invoices.length} invoice{st.invoices.length === 1 ? "" : "s"} · pay date {formatDay(payDateFor(property, month))}
                   </p>
                 </div>
                 <p className="font-display text-xl font-bold tabular-nums">{usd(st.toPay)}</p>
               </div>
-              {st.credits > 0 && <p className="text-sm text-ink/65">− {usd(st.credits)} approved credits</p>}
+              {st.credits > 0 && <p className="text-sm text-mist">− {usd(st.credits)} approved credits</p>}
               {st.held > 0 && <p className="text-sm text-coral">{usd(st.held)} held while a credit is decided — paid next month if it goes your way</p>}
-              {st.waiting.length > 0 && <p className="text-sm text-ink/55">{st.waiting.length} more on the way (joins when checked in)</p>}
+              {st.waiting.length > 0 && <p className="text-sm text-mist">{st.waiting.length} more on the way (joins when checked in)</p>}
             </Card>
           </li>
         ))}
@@ -77,11 +76,11 @@ export default function Payments() {
           const late = !r.sentAt && daysLate(r.payDate, today) >= 3;
           return (
             <li key={r.id}>
-              <Card className={late ? "border-coral/50" : ""}>
+              <Card className={late ? "shadow-[inset_4px_0_0_var(--color-coral)]" : ""}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-semibold">{property?.name}</p>
-                    <p className="text-sm text-ink/60">
+                    <p className="text-sm text-mist">
                       {monthLabel(r.month)} · pay date {formatDay(r.payDate)}
                     </p>
                   </div>

@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
 import { DueJobs } from "@/components/DueJobs";
+import { TopBar } from "@/components/TopBar";
 import { useHydrated, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 
@@ -22,12 +23,13 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
   return (
     <>
       <DueJobs />
+      <TopBar />
       {children}
       <BottomTabs
         tabs={[
-          { href: "/vendor", label: "Today", icon: "📦", exact: true, badge: queue.filter((v) => v.status === "sent").length },
-          { href: "/vendor/on-the-way", label: "On the way", icon: "⛴" },
-          { href: "/vendor/payments", label: "Payments", icon: "💵" },
+          { href: "/vendor", label: "Today", icon: "box", exact: true, badge: queue.filter((v) => v.status === "sent").length },
+          { href: "/vendor/on-the-way", label: "On the way", icon: "map" },
+          { href: "/vendor/payments", label: "Payments", icon: "pay" },
         ]}
       />
     </>

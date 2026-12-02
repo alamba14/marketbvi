@@ -2,7 +2,6 @@
 // Order desk Pay day: month-end approvals per property, failed card charges,
 // credits to decide (disputed or unanswered 48 h), weekly adjustments.
 import { useState } from "react";
-import { AccountMenu } from "@/components/AccountMenu";
 import { Card, Pill, Screen, Title } from "@/components/ui";
 import { getRepo } from "@/data/repo";
 import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
@@ -61,25 +60,25 @@ export default function TeamPay() {
 
   return (
     <Screen>
-      <Title kicker="MarketBVI order desk" right={<AccountMenu />}>
+      <Title kicker="MarketBVI order desk">
         Pay day
       </Title>
       {msg && <p className="mb-3 rounded-xl bg-white px-3 py-2 text-sm font-semibold">{msg}</p>}
 
       <h2 className="text-xl font-bold">Month-end approvals</h2>
-      <p className="mb-2 text-sm text-ink/60">Preview 2 days before pay day · call approvers not done by noon · vendors see &ldquo;late&rdquo; from +3 days.</p>
-      {runRows.length === 0 && <p className="text-ink/55">No statements yet.</p>}
+      <p className="mb-2 text-sm text-mist">Preview 2 days before pay day · call approvers not done by noon · vendors see &ldquo;late&rdquo; from +3 days.</p>
+      {runRows.length === 0 && <p className="text-mist">No statements yet.</p>}
       <ul className="space-y-2">
         {runRows.map(({ property, month, run, status, total }) => {
           const late = daysLate(payDateFor(property, month), today);
           const lastOrder = orders.filter((o) => o.propertyId === property.id).sort((a, b) => b.placedAt.localeCompare(a.placedAt))[0];
           return (
             <li key={`${property.id}${month}`}>
-              <Card className={status === "late" ? "border-coral/50" : ""}>
-                <div className="flex items-start justify-between gap-2">
+              <Card className={status === "late" ? "shadow-[inset_4px_0_0_var(--color-coral)]" : ""}>
+                <div className="flex flex-col-reverse items-start gap-1.5">
                   <div>
                     <p className="font-semibold">{property.name}</p>
-                    <p className="text-sm text-ink/60">
+                    <p className="text-sm text-mist">
                       {monthLabel(month)} · pay date {formatDay(payDateFor(property, month))} · {property.approver} (backup {property.backupApprover})
                     </p>
                   </div>
@@ -92,12 +91,12 @@ export default function TeamPay() {
                   </span>
                 </div>
                 {run && (
-                  <p className="mt-1 text-sm text-ink/65">
+                  <p className="mt-1 text-sm text-mist">
                     {run.lines.filter((l) => l.receivedAt).length} of {run.lines.length} vendors marked received
                   </p>
                 )}
                 {(!run || !run.sentAt) && lastOrder && (
-                  <button onClick={() => act(() => getRepo().logOrderEvent(lastOrder.id, `Reminder to ${property.approver} and ${property.backupApprover}: approve ${monthLabel(month)} for vendors`, actor), "Reminder sent")} className="mt-2 min-h-10 rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm">
+                  <button onClick={() => act(() => getRepo().logOrderEvent(lastOrder.id, `Reminder to ${property.approver} and ${property.backupApprover}: approve ${monthLabel(month)} for vendors`, actor), "Reminder sent")} className="mt-2 min-h-10 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                     Remind approver
                   </button>
                 )}
@@ -109,24 +108,24 @@ export default function TeamPay() {
 
       <h2 className="mt-8 text-xl font-bold">Failed card charges</h2>
       {failed.length === 0 ? (
-        <p className="mt-1 text-ink/55">None.</p>
+        <p className="mt-1 text-mist">None.</p>
       ) : (
         <ul className="mt-2 space-y-2">
           {failed.map((c) => (
             <li key={c.id}>
-              <Card className="border-coral/50">
-                <div className="flex items-start justify-between gap-2">
+              <Card className="shadow-[inset_0_0_0_2px_var(--color-coral-soft)]">
+                <div className="flex flex-col-reverse items-start gap-1.5">
                   <div>
                     <p className="font-semibold">
                       {propName(c.propertyId)} · {c.orderId ?? `week of ${c.weekOf}`}
                     </p>
-                    <p className="text-sm text-ink/60">
+                    <p className="text-sm text-mist">
                       {c.failReason} · {c.card} · {c.attempts} attempt{c.attempts === 1 ? "" : "s"} · first {c.firstFailedAt && formatTimestamp(c.firstFailedAt)}
                     </p>
                   </div>
                   <span className="font-semibold tabular-nums">{usd(c.amount)}</span>
                 </div>
-                <p className="mt-1 text-sm text-ink/65">Order still goes out. Approver and backup are told. New orders pause after {paySettings.pauseOrdersAfterFailedDays} days.</p>
+                <p className="mt-1 text-sm text-mist">Order still goes out. Approver and backup are told. New orders pause after {paySettings.pauseOrdersAfterFailedDays} days.</p>
                 <button onClick={() => act(() => getRepo().retryCharge(c.id, actor), "Retried")} className="mt-2 min-h-10 rounded-xl bg-coral px-3 text-sm font-semibold text-white">
                   Retry now
                 </button>
@@ -137,9 +136,9 @@ export default function TeamPay() {
       )}
 
       <h2 className="mt-8 text-xl font-bold">Credits to decide</h2>
-      <p className="text-sm text-ink/60">Disputed by the vendor, or unanswered after {paySettings.vendorCreditAnswerHours} h. Decide from the photos. Never blocks the rest of the payment.</p>
+      <p className="text-sm text-mist">Disputed by the vendor, or unanswered after {paySettings.vendorCreditAnswerHours} h. Decide from the photos. Never blocks the rest of the payment.</p>
       {decide.length === 0 ? (
-        <p className="mt-1 text-ink/55">None.</p>
+        <p className="mt-1 text-mist">None.</p>
       ) : (
         <ul className="mt-2 space-y-2">
           {decide.map(({ vo, c }) => (
@@ -148,7 +147,7 @@ export default function TeamPay() {
                 <p className="font-semibold">
                   {propName(vo.propertyId)} ← {vendorName(vo.vendorId)}: {reasonLabel[c.reason]} {c.qty} × {vo.lines.find((l) => l.id === c.lineId)?.name}
                 </p>
-                <p className="text-sm text-ink/60">
+                <p className="text-sm text-mist">
                   {usd(c.amount)} · {c.status === "disputed" ? `Disputed: ${c.disputeReason}` : "Vendor hasn't answered"}
                   {c.note && ` · kitchen: “${c.note}”`}
                 </p>
@@ -160,7 +159,7 @@ export default function TeamPay() {
                   <button onClick={() => act(() => getRepo().decideCredit(vo.id, c.id, "approved", actor), "Credit approved")} className="min-h-11 rounded-xl bg-palm text-sm font-semibold text-white">
                     Approve credit
                   </button>
-                  <button onClick={() => act(() => getRepo().decideCredit(vo.id, c.id, "rejected", actor), "No credit — vendor paid in full")} className="min-h-11 rounded-xl border border-palm/25 text-sm font-semibold text-palm">
+                  <button onClick={() => act(() => getRepo().decideCredit(vo.id, c.id, "rejected", actor), "No credit — vendor paid in full")} className="min-h-11 rounded-xl text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                     No credit
                   </button>
                 </div>
@@ -171,17 +170,17 @@ export default function TeamPay() {
       )}
 
       <h2 className="mt-8 text-xl font-bold">Weekly adjustments</h2>
-      <p className="text-sm text-ink/60">One card refund or top-up per buyer per week: service charge recalculated on what was delivered after credits. Runs every Monday.</p>
-      <button onClick={() => act(() => getRepo().runAdjustments(actor, true), "Adjustments made")} className="mt-2 min-h-11 rounded-xl border border-palm/25 px-4 text-sm font-semibold text-palm">
+      <p className="text-sm text-mist">One card refund or top-up per buyer per week: service charge recalculated on what was delivered after credits. Runs every Monday.</p>
+      <button onClick={() => act(() => getRepo().runAdjustments(actor, true), "Adjustments made")} className="mt-2 min-h-11 rounded-xl px-4 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
         Run adjustments now
       </button>
-      <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-white">
-        {adjustments.length === 0 && <li className="px-4 py-3 text-ink/55">None yet.</li>}
+      <ul className="mt-2 divide-y divide-line rounded-card bg-white">
+        {adjustments.length === 0 && <li className="px-4 py-3 text-mist">None yet.</li>}
         {adjustments.map((c) => (
           <li key={c.id} className="flex justify-between gap-2 px-4 py-3 text-[15px]">
             <span>
               {propName(c.propertyId)} · week of {c.weekOf && formatDay(c.weekOf)}
-              <span className="block text-sm text-ink/60">{c.covers?.map((x) => x.orderId).join(", ")}</span>
+              <span className="block text-sm text-mist">{c.covers?.map((x) => x.orderId).join(", ")}</span>
             </span>
             <span className="tabular-nums">{c.amount < 0 ? `− ${usd(-c.amount)}` : usd(c.amount)}</span>
           </li>

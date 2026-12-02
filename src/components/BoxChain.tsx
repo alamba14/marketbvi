@@ -14,7 +14,7 @@ export function BoxChain({ vo, compact }: { vo: VendorOrder; compact?: boolean }
           title={[s.label, s.by, s.receiver].filter(Boolean).join(" · ")}
           className={cx(
             "flex min-w-0 flex-1 flex-col items-center rounded-lg px-0.5 py-1 text-center",
-            s.ok === null ? "bg-sea text-ink/40" : s.ok ? "bg-palm/15 text-palm" : "bg-coral/15 text-coral",
+            s.ok === null ? "bg-sea text-ink/40" : s.ok ? "bg-palm-soft text-palm" : "bg-coral/15 text-coral",
           )}
         >
           <span className="font-display text-base leading-tight font-bold">

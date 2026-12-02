@@ -1,7 +1,6 @@
 "use client";
 // Vendor: where each of my orders is, from drop to the kitchen, with the box count at each step.
 import Link from "next/link";
-import { AccountMenu } from "@/components/AccountMenu";
 import { BoxChain } from "@/components/BoxChain";
 import { Empty, Pill, Screen, Title } from "@/components/ui";
 import { formatDay } from "@/domain/dates";
@@ -23,11 +22,11 @@ export default function OnTheWay() {
 
   return (
     <Screen>
-      <Title kicker={vendors.find((v) => v.id === vendorId)?.name} right={<AccountMenu />}>
+      <Title kicker={vendors.find((v) => v.id === vendorId)?.name}>
         On the way
       </Title>
       {credits.length > 0 && (
-        <p className="mb-3 rounded-xl border border-mango/40 bg-white px-3 py-2 text-[15px] font-semibold">
+        <p className="mb-3 rounded-2xl bg-white px-3 py-2 text-[15px] font-semibold">
           {credits.length} credit request{credits.length === 1 ? "" : "s"} to answer — open the order below.
         </p>
       )}
@@ -40,13 +39,13 @@ export default function OnTheWay() {
           const openCredits = vo.credits.filter((c) => c.status === "requested").length;
           return (
             <li key={vo.id}>
-              <Link href={`/vendor/orders/${vo.id}`} className="block rounded-2xl border border-line bg-white p-4">
+              <Link href={`/vendor/orders/${vo.id}`} className="block rounded-card bg-white p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-ink/60">{vo.id}</span>
+                  <span className="text-sm font-semibold text-mist">{vo.id}</span>
                   {openCredits ? <Pill tone="mango">{openCredits} credit{openCredits === 1 ? "" : "s"} to answer</Pill> : off ? <Pill tone="coral">Count off</Pill> : <Pill tone="palm">{last?.label}</Pill>}
                 </div>
                 <p className="mt-1 font-display text-xl font-bold">{props.find((p) => p.id === vo.propertyId)?.name}</p>
-                <p className="text-sm text-ink/65">
+                <p className="text-sm text-mist">
                   {formatDay(vo.shipment.deliveryDate)} · {routeLabel[vo.shipment.route]}
                 </p>
                 <BoxChain vo={vo} />

@@ -1,6 +1,8 @@
 "use client";
 // Real sign-in (NEXT_PUBLIC_DATA_SOURCE=supabase): email + password (Supabase Auth), then pick a role.
 // Accounts are created by MarketBVI at the setup visit (docs/SUPABASE_SETUP.md); there is no public sign-up yet.
+import { IslandMap } from "@/components/IslandMap";
+import { Logo } from "@/components/TopBar";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { getRepo } from "@/data/repo";
@@ -84,26 +86,28 @@ export function RealSignIn() {
   }
 
   return (
-    <Screen className="pt-10">
-      <p className="font-display text-4xl font-bold">
-        Market<span className="text-coral">BVI</span>
-      </p>
-      <p className="mt-2 mb-8 text-lg text-ink/70">Every Tortola vendor, one cart.</p>
+    <Screen className="pt-6">
+      <div className="mb-6">
+        <Logo />
+        <h1 className="mt-7 text-[36px] leading-[1.04] font-bold tracking-[-0.025em]">Every Tortola vendor, one cart.</h1>
+        <p className="mt-2 text-[16px] text-mist">Sign in to order, confirm, deliver and get paid.</p>
+        <IslandMap legs={[{ route: "speedys_gun_creek", at: "departed", propertyId: "saba-rock" }, { route: "barge", at: "departed", propertyId: "little-dix" }]} />
+      </div>
 
       {me ? (
         <>
           <h2 className="mb-1 text-lg font-bold">Hi {me.name.split(/[ @]/)[0]}, continue as</h2>
           {me.memberships.length === 0 && (
-            <Card className="text-ink/70">Your account isn&rsquo;t linked to a property or vendor yet. MarketBVI will set this up at your setup visit.</Card>
+            <Card className="text-mist">Your account isn&rsquo;t linked to a property or vendor yet. MarketBVI will set this up at your setup visit.</Card>
           )}
           <div className="grid gap-2">
             {me.memberships.map((m, i) => {
               const where = m.propertyId ? names.properties.find((p) => p.id === m.propertyId)?.name : m.vendorId ? names.vendors.find((v) => v.id === m.vendorId)?.name : "MarketBVI";
               return (
-                <button key={i} onClick={() => go(m, me.name)} className="flex items-center justify-between rounded-2xl border border-line bg-white px-4 py-3 text-left">
+                <button key={i} onClick={() => go(m, me.name)} className="flex items-center justify-between rounded-card bg-white px-4 py-3 text-left">
                   <span>
                     <span className="block font-semibold">{where ?? m.propertyId ?? m.vendorId}</span>
-                    <span className="text-sm text-ink/60">{roleLabel[m.role]}</span>
+                    <span className="text-sm text-mist">{roleLabel[m.role]}</span>
                   </span>
                   <span className="text-palm">→</span>
                 </button>
@@ -124,13 +128,13 @@ export function RealSignIn() {
         >
           <label className="block">
             <span className="text-sm font-semibold">Email</span>
-            <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-line bg-white px-3 text-[16px] outline-none focus:border-palm" />
+            <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 h-12 w-full rounded-2xl bg-white px-3 text-[16px] outline-none outline-mango" />
           </label>
           <label className="block">
             <span className="text-sm font-semibold">Password</span>
             <div className="mt-1 flex gap-2">
-              <input type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 flex-1 rounded-xl border border-line bg-white px-3 text-[16px] outline-none focus:border-palm" />
-              <button type="button" onClick={() => setShow(!show)} className="min-h-12 rounded-xl border border-line bg-white px-3 text-sm font-semibold">
+              <input type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 flex-1 rounded-2xl bg-white px-3 text-[16px] outline-none outline-mango" />
+              <button type="button" onClick={() => setShow(!show)} className="min-h-12 rounded-2xl bg-white px-3 text-sm font-semibold">
                 {show ? "Hide" : "Show"}
               </button>
             </div>
@@ -142,7 +146,7 @@ export function RealSignIn() {
           <button type="button" onClick={forgot} className="text-sm font-semibold text-palm">
             Forgot password?
           </button>
-          {info && <p className="text-sm text-ink/70">{info}</p>}
+          {info && <p className="text-sm text-mist">{info}</p>}
         </form>
       )}
     </Screen>

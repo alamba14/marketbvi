@@ -13,6 +13,7 @@ import { creditTotal, readyToCheckIn, reasonLabel } from "@/domain/delivery";
 import Link from "next/link";
 import { BoxChain } from "./BoxChain";
 import { vendorStatusLabel } from "./status";
+import { ProductIcon } from "./ProductIcon";
 import { Card, Pill, Row, Stepper, cx } from "./ui";
 
 interface Props {
@@ -47,24 +48,24 @@ export function OrderVendorCards({ vendorOrders, vendors, products, property, ac
 
   return (
     <>
-      {error && <p className="mt-3 rounded-xl border border-coral/30 bg-white px-3 py-2 text-sm font-semibold text-coral">{error}</p>}
+      {error && <p className="mt-3 rounded-xl bg-coral-soft px-3 py-2.5 text-sm font-semibold text-coral">{error}</p>}
       {sorted.map((vo) => {
         const st = vendorStatusLabel[vo.status];
         const removed = vo.status === "removed";
         const open = now < answerDeadline(vo);
         return (
-          <Card key={vo.id} className={cx("mt-3", removed && "opacity-55")}>
+          <Card key={vo.id} className={cx("mt-2.5", removed && "opacity-55")}>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="text-lg font-bold">{vendorName(vo.vendorId)}</h2>
-                <p className="text-sm text-ink/65">
-                  {routeLabel[vo.shipment.route]} · {formatDay(vo.shipment.deliveryDate)}, {vo.shipment.arrivesAt}, around {friendlyTime(vo.shipment.eta)}
+                <h2 className="text-[19px] font-bold">{vendorName(vo.vendorId)}</h2>
+                <p className="text-[13.5px] text-mist">
+                  {routeLabel[vo.shipment.route]}, {formatDay(vo.shipment.deliveryDate)}
                 </p>
               </div>
               <Pill tone={st.tone}>{st.buyer}</Pill>
             </div>
 
-            <ul className="mt-2 divide-y divide-line text-[15px]">
+            <ul className="mt-2 text-[15px]">
               {vo.lines.map((l) => (
                 <LineView
                   key={l.id}
@@ -83,7 +84,7 @@ export function OrderVendorCards({ vendorOrders, vendors, products, property, ac
             </ul>
 
             {vo.newDayOffer && (
-              <div className="mt-2 rounded-xl bg-sea/70 p-3">
+              <div className="mt-2 rounded-2xl bg-mango-soft p-3">
                 <p className="text-sm font-semibold text-coral">
                   Can&rsquo;t make {formatDay(vo.newDayAnswer?.from ?? vo.shipment.deliveryDate)} — offers {formatDay(vo.newDayOffer)}
                 </p>
@@ -103,7 +104,7 @@ export function OrderVendorCards({ vendorOrders, vendors, products, property, ac
 
             {!removed && vo.boxesPacked !== null && <BoxChain vo={vo} />}
             {checkInHref && readyToCheckIn(vo) && (
-              <Link href={checkInHref(vo)} className="mt-3 flex min-h-12 items-center justify-center rounded-xl bg-palm font-semibold text-white">
+              <Link href={checkInHref(vo)} className="mt-3 flex min-h-12 items-center justify-center rounded-2xl bg-palm font-semibold text-white">
                 Check in {vendorName(vo.vendorId)}
               </Link>
             )}
@@ -116,17 +117,22 @@ export function OrderVendorCards({ vendorOrders, vendors, products, property, ac
             {vo.credits.length > 0 && (
               <ul className="mt-1 text-sm">
                 {vo.credits.map((c) => (
-                  <li key={c.id} className={c.status === "disputed" ? "text-coral" : c.status === "approved" ? "text-palm" : "text-ink/70"}>
+                  <li key={c.id} className={c.status === "disputed" ? "text-coral" : c.status === "approved" ? "text-palm" : "text-mist"}>
                     Credit {usd(c.amount)} · {reasonLabel[c.reason]} {c.qty} × {vo.lines.find((l) => l.id === c.lineId)?.name} —{" "}
                     {c.status === "requested" ? "waiting for the vendor (48 h)" : c.status === "approved" ? "approved" : `disputed: ${c.disputeReason}`}
                   </li>
                 ))}
               </ul>
             )}
-            {!removed && <Row strong label={vo.status === "sent" ? "Goods" : "Goods to be sent"} value={usd(finalGoods(vo))} />}
+            {!removed && (
+              <div className="mt-1 flex justify-between border-t border-line pt-3 font-semibold">
+                <span>{vo.status === "sent" ? "Goods" : "Goods to be sent"}</span>
+                <span className="tabular">{usd(finalGoods(vo))}</span>
+              </div>
+            )}
             {creditTotal(vo, "approved") > 0 && <Row label="Approved credits" value={`− ${usd(creditTotal(vo, "approved"))}`} />}
-            {vo.boxesPacked !== null && !removed && <p className="text-sm text-ink/60">{vo.boxesPacked} box{vo.boxesPacked === 1 ? "" : "es"} packed</p>}
-            {vo.vendorNote && <p className="mt-1 rounded-lg bg-sand/60 px-3 py-2 text-sm">{vendorName(vo.vendorId)}: {vo.vendorNote}</p>}
+            {vo.boxesPacked !== null && !removed && <p className="text-[13.5px] text-mist">{vo.boxesPacked} box{vo.boxesPacked === 1 ? "" : "es"} packed</p>}
+            {vo.vendorNote && <p className="mt-2 rounded-xl bg-sea px-3 py-2.5 text-[14px]">{vendorName(vo.vendorId)}: {vo.vendorNote}</p>}
           </Card>
         );
       })}
@@ -135,7 +141,7 @@ export function OrderVendorCards({ vendorOrders, vendors, products, property, ac
 }
 
 const answerBtn = (primary: boolean) =>
-  cx("min-h-11 rounded-xl px-3 text-sm font-semibold disabled:opacity-40", primary ? "bg-palm text-white" : "border border-palm/25 bg-white text-palm");
+  cx("min-h-11 rounded-xl px-3 text-[14.5px] font-semibold disabled:opacity-35", primary ? "bg-palm text-white" : "bg-transparent text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]");
 
 function LineView({
   line, vo, property, vendors, products, canAnswer, late, onAnswer, addedForName, allVendorOrders,
@@ -150,20 +156,24 @@ function LineView({
   const change = line.change;
 
   return (
-    <li className="py-2">
-      <div className="flex justify-between gap-3">
-        <span className={cx(struck && "text-ink/45 line-through")}>
-          {line.qtyOrdered} {line.unit} · {line.name}
+    <li className="border-b border-line py-3 last:border-b-0">
+      <div className="flex items-center gap-3">
+        <ProductIcon category={products.find((p) => p.id === line.productId)?.category ?? "dry"} name={line.name} size={38} />
+        <span className={cx("min-w-0 flex-1", struck && "text-mist line-through")}>
+          <b className="block leading-snug font-semibold">{line.name}</b>
+          <span className="text-[13.5px] text-mist">
+            {line.qtyOrdered} {line.unit}, {line.pack}
+            {addedForName && `, instead of ${addedForName}`}
+          </span>
         </span>
-        <span className="tabular-nums text-ink/70">{usd(line.price * line.qtyOrdered)}</span>
+        <span className="tabular text-mist">{usd(line.price * line.qtyOrdered)}</span>
       </div>
-      {addedForName && <p className="text-xs text-ink/55">Instead of {addedForName}</p>}
 
       {change && (
-        <div className="mt-1">
-          <p className="text-sm font-semibold text-coral">{describeChange(line)}</p>
+        <div className="mt-2 ml-[50px]">
+          <p className="text-[14px] font-semibold text-mango-ink">{describeChange(line)}</p>
           {line.answer ? (
-            <p className="mt-0.5 text-sm font-semibold text-palm">✓ {describeAnswer(line)}</p>
+            <p className="mt-0.5 text-[14px] font-semibold text-palm">✓ {describeAnswer(line)}</p>
           ) : (
             <>
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -213,7 +223,7 @@ function FindElsewhere({
     return <p className="mt-2 rounded-lg bg-sea px-3 py-2 text-sm">Nothing similar can arrive on {formatDay(vo.shipment.deliveryDate)}. Tap &ldquo;That&rsquo;s fine&rdquo;, or ask the order desk.</p>;
   }
   return (
-    <div className="mt-2 rounded-xl bg-sea p-3">
+    <div className="mt-2 rounded-2xl bg-sea p-3">
       <p className="text-sm font-semibold">
         {missingQty(line)} {line.unit} missing — same day, same boat:
       </p>
@@ -226,11 +236,11 @@ function FindElsewhere({
             <li key={o.product.id} className="flex items-center gap-2 py-2">
               <div className="min-w-0 flex-1 text-sm">
                 <p className="font-semibold">{o.product.name}</p>
-                <p className="text-ink/60">
+                <p className="text-mist">
                   {o.vendor.name} · {o.product.pack} · {usd(o.product.price)}/{o.product.unit}
                 </p>
-                {!o.sameUnit && <p className="text-xs text-[#8a560f]">Sold per {o.product.unit} — set how many</p>}
-                {existing && <p className="text-xs text-ink/55">Joins your {o.vendor.name} order</p>}
+                {!o.sameUnit && <p className="text-xs text-mango-ink">Sold per {o.product.unit} — set how many</p>}
+                {existing && <p className="text-xs text-mist">Joins your {o.vendor.name} order</p>}
                 {short > 0 && (
                   <p className="text-xs font-semibold text-coral">
                     {o.vendor.name}&rsquo;s minimum is {usd(o.vendor.minimumOrder)} — add {usd(short)} more

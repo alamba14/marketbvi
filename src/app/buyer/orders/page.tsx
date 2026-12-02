@@ -1,48 +1,78 @@
 "use client";
 import Link from "next/link";
-import { AccountMenu } from "@/components/AccountMenu";
-import { orderSteps } from "@/components/status";
-import { ButtonLink, Empty, Pill, Screen, Title } from "@/components/ui";
-import { formatDay, formatTimestamp } from "@/domain/dates";
+import { headline, headlineTone } from "@/components/orderText";
+import { ButtonLink, Chevron, Empty, Pill, Screen, SectionLabel, Title } from "@/components/ui";
+import { dayWord, formatDay } from "@/domain/dates";
 import { usd } from "@/domain/money";
+import type { Order, VendorOrder } from "@/domain/types";
 import { useSession } from "@/state/stores";
+import { useNow } from "@/state/useNow";
 import { useRepo } from "@/state/useRepo";
+
+type Full = { order: Order; vendorOrders: VendorOrder[] };
 
 export default function Orders() {
   const propertyId = useSession((s) => s.session!.propertyId!);
-  const { data: property } = useRepo((r) => r.getProperty(propertyId), [propertyId]);
-  const { data: orders, loading } = useRepo((r) => r.listOrders(propertyId), [propertyId]);
+  const now = useNow();
+  const { data: full = [], loading } = useRepo(
+    async (r) => Promise.all((await r.listOrders(propertyId)).map((o) => r.getOrder(propertyId, o.id))).then((xs) => xs.filter((x): x is Full => x !== null)),
+    [propertyId],
+  );
+  const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
+  const vName = (id: string) => vendors.find((v) => v.id === id)?.name ?? id;
+  const isDone = (f: Full) => f.order.status === "checked_in" || f.order.status === "closed";
+  const open = full.filter((f) => !isDone(f)).sort((a, b) => a.order.requestedDate.localeCompare(b.order.requestedDate));
+  const past = full.filter(isDone).sort((a, b) => b.order.requestedDate.localeCompare(a.order.requestedDate));
+
+  const row = (f: Full) => {
+    const goods = f.order.estimatedCharges.reduce((n, d) => n + d.charges.goods, 0);
+    const rel = dayWord(f.order.requestedDate, now);
+    return (
+      <li key={f.order.id}>
+        <Link href={`/buyer/orders/${f.order.id}`} className="flex min-h-16 w-full items-center gap-2.5 py-3.5">
+          <span className="min-w-0 flex-1">
+            <span className="flex justify-between gap-2.5">
+              <b className="font-display text-[16.5px] font-bold">
+                {formatDay(f.order.requestedDate)}
+                {(rel === "Today" || rel === "Tomorrow") && <small className="font-sans text-[13px] font-medium text-mist"> {rel.toLowerCase()}</small>}
+              </b>
+              <b className="tabular">{usd(goods)}</b>
+            </span>
+            <span className="mt-1 flex flex-wrap items-center gap-2">
+              <Pill tone={headlineTone(f.order, f.vendorOrders)}>{headline(f.order, f.vendorOrders)}</Pill>
+            </span>
+            <span className="mt-1.5 block text-[13.5px] text-mist">
+              {f.order.id} · {[...new Set(f.vendorOrders.filter((v) => v.status !== "removed").map((v) => vName(v.vendorId)))].join(", ")}
+            </span>
+          </span>
+          <Chevron />
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <Screen>
-      <Title kicker={property?.name} right={<AccountMenu />}>
-        Orders
-      </Title>
-      {!loading && !orders?.length && (
+      <Title>Orders</Title>
+      {!loading && !full.length && (
         <Empty title="No orders yet">
-          <ButtonLink href="/buyer/shop" className="mt-2">Start an order</ButtonLink>
+          <ButtonLink href="/buyer/shop" className="mt-3">
+            Start an order
+          </ButtonLink>
         </Empty>
       )}
-      <ul className="space-y-3">
-        {orders?.map((o) => {
-          const goods = o.estimatedCharges.reduce((n, d) => n + d.charges.goods, 0);
-          const step = orderSteps.find((s) => s.key === o.status)?.label ?? o.status;
-          return (
-            <li key={o.id}>
-              <Link href={`/buyer/orders/${o.id}`} className="block rounded-2xl border border-line bg-white p-4 active:scale-[0.99]">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-ink/60">{o.id}</span>
-                  <Pill tone="mango">{step}</Pill>
-                </div>
-                <p className="mt-1 font-display text-xl font-bold">For {formatDay(o.requestedDate)}</p>
-                <p className="text-sm text-ink/65">
-                  {o.vendorOrderIds.length} vendor{o.vendorOrderIds.length === 1 ? "" : "s"} · {usd(goods)} goods · placed {formatTimestamp(o.placedAt)}
-                </p>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      {open.length > 0 && (
+        <>
+          <SectionLabel>On the way</SectionLabel>
+          <ul className="rounded-card bg-white px-3.5 [&>li]:border-b [&>li]:border-line [&>li:last-child]:border-b-0">{open.map(row)}</ul>
+        </>
+      )}
+      {past.length > 0 && (
+        <>
+          <SectionLabel>Delivered</SectionLabel>
+          <ul className="rounded-card bg-white px-3.5 [&>li]:border-b [&>li]:border-line [&>li:last-child]:border-b-0">{past.map(row)}</ul>
+        </>
+      )}
     </Screen>
   );
 }

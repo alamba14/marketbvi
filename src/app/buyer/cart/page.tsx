@@ -1,21 +1,20 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { Icon } from "@/components/Icon";
+import { IslandMap, type MapLeg } from "@/components/IslandMap";
 import { ProductIcon } from "@/components/ProductIcon";
-import { Button, ButtonLink, Card, Empty, Pill, Row, Screen, Stepper, Title, cx } from "@/components/ui";
+import { Button, ButtonLink, Chevron, Row, Screen, SectionLabel, Stepper, Title, cx } from "@/components/ui";
 import { getRepo } from "@/data/repo";
-import { countdown, dayChip, formatDay, friendlyTime, eveningBefore } from "@/domain/dates";
+import { countdown, dayChip, dayWord, formatDay, friendlyTime, eveningBefore } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import { deliveryDayOptions, minimumShortfalls, orderCutoff, planOrder, routeLabel } from "@/domain/planner";
 import { feeSettings, plannerSettings } from "@/domain/settings";
-import type { PlannedShipment } from "@/domain/types";
 import { useCart, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 
-const dropLabel: Record<PlannedShipment["dropPoint"], string> = {
-  speedys_road_town: "Speedy's Road Town",
-  trellis_bay_barge: "Trellis Bay barge dock",
-};
+const lowerRel = (w: string) => (w === "Today" || w === "Tomorrow" ? w.toLowerCase() : `on ${w}`);
 
 export default function CartPage() {
   const router = useRouter();
@@ -27,6 +26,7 @@ export default function CartPage() {
   const cart = useCart((s) => s.carts[propertyId]);
   const { setQty, setDay, setNote, clear } = useCart();
   const [sending, setSending] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
 
@@ -50,11 +50,9 @@ export default function CartPage() {
   if (!lines.length) {
     return (
       <Screen>
-        <Title kicker={property?.name}>Your order</Title>
-        <Empty title="Nothing here yet">
-          <p className="mb-4">Add products from any vendor — they all go in this one order.</p>
-          <ButtonLink href="/buyer/shop">Go to Shop</ButtonLink>
-        </Empty>
+        <Title>Your order</Title>
+        <p className="py-6 text-mist">Your order is empty. Add products from any vendor — they all go in this one order.</p>
+        <ButtonLink href="/buyer/shop">Go to Shop</ButtonLink>
       </Screen>
     );
   }
@@ -93,166 +91,156 @@ export default function CartPage() {
     }
   }
 
+  const legs: MapLeg[] = active.map((x) => ({ route: x.route, at: null, propertyId }));
+  const shortName = property.name.replace("Rosewood ", "");
+
   return (
     <Screen>
-      <Title kicker={property.name}>Your order</Title>
+      <Link href="/buyer/shop" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm">
+        <Icon name="back" size={20} /> Shop
+      </Link>
+      <Title>Your order</Title>
 
       {/* 1. The only choice the buyer makes: the day */}
-      <Card>
-        <h2 className="text-lg font-bold">When do you need it?</h2>
-        <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
-          {days.map((d) => {
-            const c = dayChip(d);
-            return (
-              <button
-                key={d}
-                onClick={() => setDay(propertyId, d)}
-                className={cx("flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl border", d === day ? "border-palm bg-palm text-white" : "border-line bg-white")}
-              >
-                <span className="text-xs font-semibold opacity-80">{c.top}</span>
-                <span className="font-display text-lg font-bold">{c.bottom}</span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-3 text-sm text-ink/65">
-          Order by {friendlyTime(plannerSettings.orderCutoff)} {formatDay(eveningBefore(day))} ·{" "}
-          <span className="font-semibold text-ink">{countdown(cutoff, now)}</span>
-        </p>
+      <SectionLabel>When do you need it?</SectionLabel>
+      <div className="no-scrollbar flex gap-2 overflow-x-auto">
+        {days.map((d) => {
+          const c = dayChip(d);
+          return (
+            <button
+              key={d}
+              onClick={() => setDay(propertyId, d)}
+              aria-pressed={d === day}
+              className={cx("min-w-[58px] flex-1 rounded-2xl px-1.5 py-2.5 text-center", d === day ? "bg-palm text-white" : "bg-white")}
+            >
+              <span className={cx("block text-[12.5px]", d === day ? "text-[#cfe3d8]" : "text-mist")}>{c.top}</span>
+              <span className="block font-display text-[19px] font-bold">{c.bottom.split("/")[0]}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2.5 text-[14px] text-mist">
+        Order by {friendlyTime(plannerSettings.orderCutoff)} {formatDay(eveningBefore(day))}, <b className="font-semibold text-ink">{countdown(cutoff, now)}</b>
+      </p>
 
-        <div className="mt-4 rounded-xl bg-sea p-3">
+      <section className="my-3.5 rounded-card bg-white px-2 pt-2 pb-3.5">
+        <IslandMap legs={legs} focus label={shortName} className="relative aspect-[1.6] overflow-hidden rounded-2xl bg-sea2" />
+        <div className="px-2">
           {arrivalKeys.size === 1 && active[0] ? (
-            <p className="font-display text-xl leading-snug font-bold">
-              Arrives {formatDay(active[0].deliveryDate)} at {active[0].arrivesAt}, around {friendlyTime(active[0].eta)}
+            <p className="mt-2.5">
+              <b>Arrives {lowerRel(dayWord(active[0].deliveryDate, now))}</b> at {active[0].arrivesAt}, around {friendlyTime(active[0].eta)}.
             </p>
           ) : (
             <>
-              <p className="font-display text-xl font-bold">Arrives in {arrivalKeys.size} deliveries</p>
-              <ul className="mt-1 text-[15px]">
+              <p className="mt-2.5 font-bold">Arrives in {arrivalKeys.size} deliveries</p>
+              <ul className="text-[15px]">
                 {[...arrivalKeys].map((k) => {
                   const [d, at, eta] = k.split("|");
                   return (
                     <li key={k}>
-                      {formatDay(d)} · {at}, around {friendlyTime(eta)}
+                      {formatDay(d)}, {at}, around {friendlyTime(eta)}
                     </li>
                   );
                 })}
               </ul>
             </>
           )}
-          <p className="mt-1 text-sm text-ink/60">We plan the boats. Vendors confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} the night before.</p>
-        </div>
-      </Card>
-
-      {[...active, ...excluded].some((s) => s.note) && (
-        <div className="mt-3 space-y-2">
-          {active.filter((s) => s.note).map((s) => (
-            <p key={s.vendorId} className="rounded-xl border border-mango/40 bg-mango/10 px-3 py-2 text-sm">{s.note}</p>
+          <p className="mt-1 text-[13.5px] text-mist">We tell every vendor where and when to drop, and follow each box until it reaches you.</p>
+          {active.filter((x) => x.note).map((x) => (
+            <p key={x.vendorId} className="mt-2 rounded-xl bg-mango-soft px-3 py-2.5 text-[14px]">{x.note}</p>
           ))}
-          {excluded.map((s) => (
-            <p key={s.vendorId} className="rounded-xl border border-coral/30 bg-coral/5 px-3 py-2 text-sm text-coral">{s.note}</p>
+          {excluded.map((x) => (
+            <p key={x.vendorId} className="mt-2 rounded-xl bg-coral-soft px-3 py-2.5 text-[14px] text-coral">{x.note}</p>
           ))}
         </div>
-      )}
+      </section>
 
       {/* 2. Lines by vendor */}
-      {plan.shipments.map((s) => {
-        const vendor = vendorById.get(s.vendorId)!;
-        const vLines = lines.filter((l) => productById.get(l.productId)?.vendorId === s.vendorId);
-        const belowMin = shortfalls.find((m) => m.vendorId === s.vendorId);
-        return (
-          <Card key={s.vendorId} className={cx("mt-4", s.excluded && "opacity-60")}>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h2 className="text-lg font-bold">{vendor.name}</h2>
-                {!s.excluded && (
-                  <div className="mt-1 flex flex-wrap gap-1.5">
-                    <Pill tone="palm">{routeLabel[s.route]}</Pill>
-                    {s.deliveryDate !== day && <Pill tone="mango">{formatDay(s.deliveryDate)}</Pill>}
-                  </div>
-                )}
-              </div>
-              <p className="font-semibold tabular-nums">{usd(s.goods)}</p>
+      <SectionLabel>
+        {plan.shipments.length} vendor{plan.shipments.length === 1 ? "" : "s"}
+      </SectionLabel>
+      <div className="rounded-card bg-white px-4">
+        {plan.shipments.map((x) => {
+          const vendor = vendorById.get(x.vendorId)!;
+          const vLines = lines.filter((l) => productById.get(l.productId)?.vendorId === x.vendorId);
+          const belowMin = shortfalls.find((m) => m.vendorId === x.vendorId);
+          const isOpen = open === x.vendorId || !!belowMin;
+          return (
+            <div key={x.vendorId} className={cx("border-b border-line last:border-b-0", x.excluded && "opacity-60")}>
+              <button onClick={() => setOpen(isOpen && !belowMin ? null : x.vendorId)} aria-expanded={isOpen} className="flex min-h-14 w-full items-center gap-2.5 py-[15px] text-left">
+                <span className="flex-1">
+                  <b className="block">{vendor.name}</b>
+                  <span className={cx("block text-[13.5px]", belowMin ? "font-semibold text-coral" : "text-mist")}>
+                    {(() => { const n = vLines.reduce((t, l) => t + l.qty, 0); return `${n} item${n === 1 ? "" : "s"}`; })()}
+                    {belowMin ? `, under their ${usd(belowMin.minimum)} minimum` : !x.excluded ? `, ${routeLabel[x.route]}` : ""}
+                    {x.deliveryDate !== day && !x.excluded ? `, comes ${dayWord(x.deliveryDate, now)}` : ""}
+                  </span>
+                </span>
+                <span className="tabular">{usd(x.goods)}</span>
+                <Chevron down={isOpen} />
+              </button>
+              {isOpen && (
+                <div className="pb-3">
+                  {belowMin && (
+                    <p className="mb-2 rounded-xl bg-coral-soft px-3 py-2.5 text-[14px] text-coral">
+                      Add {usd(belowMin.missing)} more from {vendor.name}, or remove these lines, to send your order.
+                    </p>
+                  )}
+                  <ul>
+                    {vLines.map((l) => {
+                      const pr = productById.get(l.productId)!;
+                      return (
+                        <li key={l.productId} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
+                          <ProductIcon category={pr.category} name={pr.name} size={42} />
+                          <div className="min-w-0 flex-1">
+                            <p className="leading-snug font-semibold">{pr.name}</p>
+                            <p className="text-[13.5px] text-mist tabular">
+                              {pr.pack}, {usd(pr.price)}/{pr.unit}
+                              {pr.catchWeight && ", estimate"}
+                            </p>
+                          </div>
+                          <Stepper value={l.qty} onChange={(n) => setQty(propertyId, pr.id, n)} />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {!x.excluded && (
+                    <input
+                      value={cart?.notes[x.vendorId] ?? ""}
+                      onChange={(e) => setNote(propertyId, x.vendorId, e.target.value)}
+                      placeholder={`A note for ${vendor.name} (optional)`}
+                      className="mt-2 min-h-12 w-full rounded-[14px] bg-sea px-3.5 text-[15px] outline-mango"
+                    />
+                  )}
+                </div>
+              )}
             </div>
-            {belowMin && (
-              <p className="mt-2 rounded-lg border border-coral/30 bg-coral/5 px-3 py-2 text-sm text-coral">
-                {vendor.name}&rsquo;s minimum is {usd(belowMin.minimum)}. Add {usd(belowMin.missing)} more, or remove these lines, to send your order.
-              </p>
-            )}
-            <ul className="mt-2 divide-y divide-line">
-              {vLines.map((l) => {
-                const p = productById.get(l.productId)!;
-                return (
-                  <li key={l.productId} className="flex items-center gap-3 py-2.5">
-                    <ProductIcon category={p.category} size={38} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{p.name}</p>
-                      <p className="text-sm text-ink/60 tabular-nums">
-                        {p.pack} · {usd(p.price)}/{p.unit}
-                        {p.catchWeight && " · est."}
-                      </p>
-                    </div>
-                    <Stepper value={l.qty} unit={p.unit} onChange={(n) => setQty(propertyId, p.id, n)} />
-                  </li>
-                );
-              })}
-            </ul>
-            {!s.excluded && (
-              <input
-                value={cart?.notes[s.vendorId] ?? ""}
-                onChange={(e) => setNote(propertyId, s.vendorId, e.target.value)}
-                placeholder={`Note for ${vendor.name} (optional)`}
-                className="mt-2 h-11 w-full rounded-lg border border-line bg-sea/40 px-3 text-[15px] outline-none focus:border-palm"
-              />
-            )}
-          </Card>
-        );
-      })}
+          );
+        })}
+      </div>
 
-      {/* 3. The plan, collapsed */}
-      <details className="mt-4 rounded-2xl border border-line bg-white p-4">
-        <summary className="cursor-pointer font-semibold">How it gets to you</summary>
-        <ol className="mt-3 space-y-3 text-[15px]">
-          {active.map((s) => (
-            <li key={s.vendorId}>
-              <p className="font-semibold">{vendorById.get(s.vendorId)?.name}</p>
-              <p className="text-ink/70">
-                Drops at {dropLabel[s.dropPoint]} by {s.dropBy}
-                {s.sailing ? ` → ${s.sailing} Speedy's sailing` : " → barge"} → {s.arrivesAt} around {friendlyTime(s.eta)} · about {s.estBoxes} box{s.estBoxes === 1 ? "" : "es"}
-              </p>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-3 text-sm text-ink/55">Box counts are estimates until each vendor packs. Every box is counted again at every hand-over.</p>
-      </details>
-
-      {/* 4. Money, clearly split */}
-      <Card className="mt-4">
-        <Row label="Goods (paid to vendors by bank at month end)" value={usd(totals.goods)} />
-        <div className="my-2 border-t border-line" />
-        <p className="mb-1 text-sm font-semibold text-ink/60">MarketBVI, charged to your card when vendors confirm</p>
-        <Row label={`Service charge ${serviceRates.join(" / ")}%`} value={usd(totals.service)} />
+      {/* 3. Money, clearly split */}
+      <section className="mt-[18px] py-1">
+        <Row label="Goods" value={usd(totals.goods)} />
+        <Row label={`Service charge, ${serviceRates.join(" / ")}%`} value={usd(totals.service)} />
         {totals.gunCreek > 0 && <Row label="Gun Creek hand-over" value={usd(totals.gunCreek)} />}
         {totals.freight > 0 && <Row label="Speedy's freight" value={usd(totals.freight)} />}
-        <Row label={`Card fee ${(feeSettings.cardFeeRate * 100).toFixed(1)}%`} value={usd(totals.cardFee)} />
-        <Row strong label="To your card (estimate)" value={usd(totals.total)} />
-        <p className="mt-1 text-xs text-ink/55">Final amount uses the vendors&rsquo; confirmed boxes and quantities. Vendors pay no commission.</p>
-      </Card>
+        <Row label={`Card fee, ${(feeSettings.cardFeeRate * 100).toFixed(1)}%`} value={usd(totals.cardFee)} />
+        <Row strong label="On your card" value={usd(totals.total)} />
+        <p className="mt-1.5 text-[13.5px] text-mist">
+          You pay the vendors {usd(totals.goods)} from your bank on pay day. {usd(totals.total)} goes on your card when the vendors confirm, using their confirmed boxes and quantities. Vendors pay no commission.
+        </p>
+      </section>
 
       {error && <p className="mt-3 text-center font-semibold text-coral">{error}</p>}
-
-      <div className="fixed inset-x-0 bottom-16 z-10 bg-gradient-to-t from-sea via-sea to-transparent px-4 pt-4 pb-3">
-        <div className="mx-auto max-w-md">
-          {shortfalls.length > 0 && (
-            <p className="mx-auto mb-2 w-fit rounded-full bg-white px-3 py-1 text-center text-sm font-semibold text-coral shadow-sm">
-              {shortfalls.length === 1 ? `${shortfalls[0].vendorName} is below its minimum` : `${shortfalls.length} vendors are below their minimum`}
-            </p>
-          )}
-          <Button full onClick={send} disabled={sending || active.length === 0 || shortfalls.length > 0} className="h-14 text-base">
-            {sending ? "Sending…" : `Send order to ${active.length} vendor${active.length === 1 ? "" : "s"}`}
-          </Button>
-        </div>
-      </div>
+      {shortfalls.length > 0 && (
+        <p className="mt-3 text-center text-[14px] font-semibold text-coral">
+          {shortfalls.length === 1 ? `${shortfalls[0].vendorName} is below its minimum` : `${shortfalls.length} vendors are below their minimum`}
+        </p>
+      )}
+      <Button size="big" onClick={send} disabled={sending || active.length === 0 || shortfalls.length > 0}>
+        {sending ? "Sending…" : `Place order with ${active.length} vendor${active.length === 1 ? "" : "s"}`}
+      </Button>
     </Screen>
   );
 }

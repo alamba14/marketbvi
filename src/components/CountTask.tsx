@@ -65,7 +65,7 @@ export function CountTask({
 
   return (
     <Card className="mt-3">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-col-reverse items-start gap-1.5">
         <h3 className="font-display text-lg font-bold">{heading}</h3>
         <Pill tone={tone}>{when}</Pill>
       </div>
@@ -76,8 +76,8 @@ export function CountTask({
             <li key={i.vo.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <p className="font-semibold">{i.title}</p>
-                {i.subtitle && <p className="text-sm text-ink/60">{i.subtitle}</p>}
-                <p className={cx("text-xs", v !== (i.vo.boxesPacked ?? 0) ? "font-semibold text-coral" : "text-ink/50")}>
+                {i.subtitle && <p className="text-sm text-mist">{i.subtitle}</p>}
+                <p className={cx("text-xs", v !== (i.vo.boxesPacked ?? 0) ? "font-semibold text-coral" : "text-mist")}>
                   Packed {i.vo.boxesPacked} · last count {i.start}
                 </p>
               </div>
@@ -92,7 +92,7 @@ export function CountTask({
           value={receiver}
           onChange={(e) => setReceiver(e.target.value)}
           placeholder={receiverPlaceholder ?? "Handed to (name)"}
-          className="mt-2 h-12 w-full rounded-xl border border-line px-3 text-[16px] outline-none focus:border-palm"
+          className="mt-2 h-12 w-full rounded-[14px] bg-sea px-3.5 outline-mango text-[16px] outline-none outline-mango"
         />
       )}
       {needPhoto && (

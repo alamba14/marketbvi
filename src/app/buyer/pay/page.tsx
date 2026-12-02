@@ -2,7 +2,6 @@
 // Buyer Pay: what is owed to whom this month, one approval for the bank file,
 // and every MarketBVI card charge and refund. Goods money never goes through MarketBVI.
 import { useState } from "react";
-import { AccountMenu } from "@/components/AccountMenu";
 import { Button, Card, Empty, Pill, Row, Screen, Title, cx } from "@/components/ui";
 import { DemoCardButtons } from "@/components/demo/DemoCardButtons";
 import { dataSource } from "@/lib/supabase";
@@ -64,7 +63,7 @@ export default function Pay() {
 
   return (
     <Screen>
-      <Title kicker={property.name} right={<AccountMenu />}>
+      <Title kicker={property.name}>
         Pay
       </Title>
 
@@ -75,7 +74,7 @@ export default function Pay() {
           {months.length > 1 && (
             <div className="mb-3 flex gap-2">
               {months.map((m) => (
-                <button key={m} onClick={() => setPicked(m)} className={cx("h-9 rounded-full px-4 text-sm font-semibold", m === month ? "bg-ink text-white" : "border border-line bg-white")}>
+                <button key={m} onClick={() => setPicked(m)} className={cx("h-9 rounded-full px-4 text-sm font-semibold", m === month ? "bg-ink text-white" : "bg-white")}>
                   {monthLabel(m)}
                 </button>
               ))}
@@ -96,7 +95,7 @@ export default function Pay() {
 
           <Card className="mt-3">
             <h2 className="text-lg font-bold">By vendor</h2>
-            <p className="text-sm text-ink/60">Each vendor&rsquo;s invoices minus approved credits. Vendors pay no commission and receive this in full.</p>
+            <p className="text-sm text-mist">Each vendor&rsquo;s invoices minus approved credits. Vendors pay no commission and receive this in full.</p>
             <ul className="mt-2 divide-y divide-line">
               {(run
                 ? run.lines.map((l) => ({ vendorId: l.vendorId, toPay: l.total, held: l.held.reduce((n, h) => n + h.amount, 0), invoices: l.invoices.map((i) => ({ number: `INV-${i.vendorOrderId}`, amount: i.amount, date: "" })), credits: l.credits.reduce((n, c) => n + c.amount, 0), released: l.released.reduce((n, x) => n + x.amount, 0), receivedAt: l.receivedAt }))
@@ -106,7 +105,7 @@ export default function Pay() {
                   <button onClick={() => setOpen(open === l.vendorId ? null : l.vendorId)} className="flex w-full items-start justify-between gap-2 text-left">
                     <span>
                       <span className="block font-semibold">{vendorName(l.vendorId)}</span>
-                      <span className="text-sm text-ink/60">
+                      <span className="text-sm text-mist">
                         {l.invoices.length} invoice{l.invoices.length === 1 ? "" : "s"}
                         {l.credits > 0 && ` · − ${usd(l.credits)} credits`}
                         {l.released > 0 && ` · + ${usd(l.released)} released`}
@@ -134,7 +133,7 @@ export default function Pay() {
                 </li>
               ))}
             </ul>
-            {!run && waiting > 0 && <p className="mt-1 text-sm text-ink/60">{waiting} deliver{waiting === 1 ? "y is" : "ies are"} waiting for check-in and will join once checked in (or accepted after 48 h).</p>}
+            {!run && waiting > 0 && <p className="mt-1 text-sm text-mist">{waiting} deliver{waiting === 1 ? "y is" : "ies are"} waiting for check-in and will join once checked in (or accepted after 48 h).</p>}
           </Card>
 
           {error && <p className="mt-3 text-center text-sm font-semibold text-coral">{error}</p>}
@@ -145,7 +144,7 @@ export default function Pay() {
                 <Button full className="h-14 text-base" disabled={toPay <= 0} onClick={() => act(() => getRepo().approvePaymentRun(propertyId, month, actor))}>
                   Approve {usd(toPay)} to {statements.filter((s) => s.toPay > 0).length} vendor{statements.filter((s) => s.toPay > 0).length === 1 ? "" : "s"}
                 </Button>
-                {today < previewDateFor(property, month) && toPay > 0 && <p className="text-center text-xs text-ink/55">Usually approved from {formatDay(previewDateFor(property, month))}. Approving now closes {monthLabel(month)} for these invoices.</p>}
+                {today < previewDateFor(property, month) && toPay > 0 && <p className="text-center text-xs text-mist">Usually approved from {formatDay(previewDateFor(property, month))}. Approving now closes {monthLabel(month)} for these invoices.</p>}
               </>
             )}
             {run && (
@@ -174,14 +173,14 @@ export default function Pay() {
         <div className="flex items-center justify-between gap-2">
           <span>
             <span className="block font-semibold">{card ? `${card.brand} •••• ${card.last4}` : "No card on file"}</span>
-            <span className="text-sm text-ink/60">Charged per order when vendors confirm. The card processor holds the card.</span>
+            <span className="text-sm text-mist">Charged per order when vendors confirm. The card processor holds the card.</span>
           </span>
         </div>
         {dataSource === "mock" && <DemoCardButtons propertyId={propertyId} actor={actor} />}
       </Card>
 
       {charges.length === 0 ? (
-        <p className="mt-3 text-ink/55">No charges yet.</p>
+        <p className="mt-3 text-mist">No charges yet.</p>
       ) : (
         <ul className="mt-3 space-y-2">
           {charges.map((c) => (
@@ -197,11 +196,11 @@ function ChargeRow({ c, onRetry }: { c: CardCharge; onRetry: () => void }) {
   const title = c.kind === "order" ? `${c.orderId} · ${c.deliveryDate && formatDay(c.deliveryDate)}` : `Weekly adjustment · week of ${c.weekOf && formatDay(c.weekOf)}`;
   return (
     <li>
-      <Card className={c.status === "failed" ? "border-coral/50" : ""}>
+      <Card className={c.status === "failed" ? "shadow-[inset_4px_0_0_var(--color-coral)]" : ""}>
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="font-semibold">{title}</p>
-            <p className="text-sm text-ink/60">
+            <p className="text-sm text-mist">
               {c.card} · {formatTimestamp(c.lastAttemptAt)}
             </p>
           </div>

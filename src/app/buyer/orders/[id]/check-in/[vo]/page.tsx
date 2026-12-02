@@ -1,6 +1,7 @@
 "use client";
 // Kitchen check-in: count the boxes first, then each line OK or Problem (photo, except short), sign.
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { BigCounter } from "@/components/BigCounter";
@@ -41,7 +42,7 @@ export default function CheckInPage() {
   if (!readyToCheckIn(vo)) {
     return (
       <Screen>
-        <Link href={`/buyer/orders/${id}`} className="mb-2 inline-block text-sm font-semibold text-palm">← Order</Link>
+        <Link href={`/buyer/orders/${id}`} className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"><Icon name="back" size={20} /> Order</Link>
         <Empty title={vo.checkIn ? "Already checked in" : "Not here yet"}>{vo.checkIn ? `By ${vo.checkIn.signedBy}.` : "Check-in opens when the boxes reach you."}</Empty>
       </Screen>
     );
@@ -76,10 +77,10 @@ export default function CheckInPage() {
 
   return (
     <Screen className="pb-44">
-      <Link href={`/buyer/orders/${id}`} className="mb-2 inline-block text-sm font-semibold text-palm">← Order</Link>
+      <Link href={`/buyer/orders/${id}`} className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"><Icon name="back" size={20} /> Order</Link>
       <Title kicker={`${vo.id} · ${formatDay(vo.shipment.deliveryDate)}`}>Check in {vendor?.name}</Title>
       <Card>
-        <p className="text-[15px] text-ink/70">{handedTo ? `Handed to ${handedTo} at Gun Creek.` : `At ${vo.shipment.arrivesAt}.`} Count the boxes before you open them.</p>
+        <p className="text-[15px] text-mist">{handedTo ? `Handed to ${handedTo} at Gun Creek.` : `At ${vo.shipment.arrivesAt}.`} Count the boxes before you open them.</p>
         <BoxChain vo={vo} />
       </Card>
 
@@ -93,9 +94,9 @@ export default function CheckInPage() {
           <label className="mt-4 flex items-center justify-between gap-3 text-[15px]">
             <span>
               <span className="font-semibold">Cooler temperature</span>
-              <span className="block text-xs text-ink/55">Chilled and frozen boxes, °F (optional)</span>
+              <span className="block text-xs text-mist">Chilled and frozen boxes, °F (optional)</span>
             </span>
-            <input value={tempF} onChange={(e) => setTempF(e.target.value)} inputMode="decimal" placeholder="°F" className="h-11 w-20 rounded-xl border border-line px-2 text-right" />
+            <input value={tempF} onChange={(e) => setTempF(e.target.value)} inputMode="decimal" placeholder="°F" className="h-11 w-20 rounded-xl bg-sea px-2 text-right" />
           </label>
         )}
       </Card>
@@ -103,7 +104,7 @@ export default function CheckInPage() {
       <Card className="mt-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">2 · Each line</h2>
-          <button onClick={() => setLines(Object.fromEntries(toCheck.map(({ line }) => [line.id, { lineId: line.id, result: "ok" as const }])))} className="min-h-10 rounded-xl bg-palm/10 px-3 text-sm font-semibold text-palm">
+          <button onClick={() => setLines(Object.fromEntries(toCheck.map(({ line }) => [line.id, { lineId: line.id, result: "ok" as const }])))} className="min-h-10 rounded-xl bg-palm-soft px-3 text-sm font-semibold text-palm">
             All good
           </button>
         </div>
@@ -114,19 +115,19 @@ export default function CheckInPage() {
             return (
               <li key={line.id} className="py-3">
                 <div className="flex items-center gap-3">
-                  {product && <ProductIcon category={product.category} size={38} />}
+                  {product && <ProductIcon category={product.category} name={product.name} size={38} />}
                   <div className="min-w-0 flex-1">
                     <p className="leading-snug font-semibold">{send.name}</p>
-                    <p className="text-sm text-ink/60">
+                    <p className="text-sm text-mist">
                       {send.qty} {send.unit} · {usd(send.price)}/{send.unit}
                     </p>
                   </div>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
-                  <button onClick={() => set(line.id, { result: "ok", reason: undefined, qty: undefined })} className={cx("min-h-11 rounded-xl text-sm font-semibold", r?.result === "ok" ? "bg-palm text-white" : "border border-palm/25 text-palm")}>
+                  <button onClick={() => set(line.id, { result: "ok", reason: undefined, qty: undefined })} className={cx("min-h-11 rounded-xl text-sm font-semibold", r?.result === "ok" ? "bg-palm text-white" : "border text-palm")}>
                     OK
                   </button>
-                  <button onClick={() => set(line.id, { result: "problem", qty: r?.qty ?? send.qty })} className={cx("min-h-11 rounded-xl text-sm font-semibold", r?.result === "problem" ? "bg-coral text-white" : "border border-coral/30 text-coral")}>
+                  <button onClick={() => set(line.id, { result: "problem", qty: r?.qty ?? send.qty })} className={cx("min-h-11 rounded-xl text-sm font-semibold", r?.result === "problem" ? "bg-coral text-white" : "border text-coral")}>
                     Problem
                   </button>
                 </div>
@@ -134,7 +135,7 @@ export default function CheckInPage() {
                   <div className="mt-2 space-y-3 rounded-xl bg-sea p-3">
                     <div className="flex flex-wrap gap-2">
                       {reasons.map((k) => (
-                        <button key={k} onClick={() => set(line.id, { reason: k })} className={cx("min-h-10 rounded-full px-3 text-sm font-semibold", r.reason === k ? "bg-ink text-white" : "border border-line bg-white")}>
+                        <button key={k} onClick={() => set(line.id, { reason: k })} className={cx("min-h-10 rounded-full px-3 text-sm font-semibold", r.reason === k ? "bg-ink text-white" : "bg-white")}>
                           {reasonLabel[k]}
                         </button>
                       ))}
@@ -143,9 +144,9 @@ export default function CheckInPage() {
                       <span className="text-sm">How many?</span>
                       <Stepper zeroAsAdd={false} value={r.qty ?? 0} max={send.qty} unit={send.unit} onChange={(q) => set(line.id, { qty: q })} />
                     </div>
-                    <input value={r.note ?? ""} onChange={(e) => set(line.id, { note: e.target.value || undefined })} placeholder="Note (optional)" className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm" />
+                    <input value={r.note ?? ""} onChange={(e) => set(line.id, { note: e.target.value || undefined })} placeholder="Note (optional)" className="h-11 w-full rounded-2xl bg-white px-3 text-sm" />
                     <PhotoInput value={r.photo} onChange={(photo) => set(line.id, { photo })} label={r.reason === "short" ? "Photo (optional)" : "Photo (required)"} />
-                    {r.qty ? <p className="text-sm text-ink/65">Credit requested: {usd(r.qty * send.price)}</p> : null}
+                    {r.qty ? <p className="text-sm text-mist">Credit requested: {usd(r.qty * send.price)}</p> : null}
                   </div>
                 )}
               </li>
@@ -156,11 +157,11 @@ export default function CheckInPage() {
 
       <Card className="mt-3">
         <h2 className="text-lg font-bold">3 · Sign</h2>
-        <input value={signedBy} onChange={(e) => setSignedBy(e.target.value)} placeholder="Your name" className="mt-2 h-12 w-full rounded-xl border border-line px-3 text-[16px]" />
+        <input value={signedBy} onChange={(e) => setSignedBy(e.target.value)} placeholder="Your name" className="mt-2 h-12 w-full rounded-[14px] bg-sea px-3.5 outline-mango text-[16px]" />
       </Card>
 
       {tried && (errors.length > 0 || error) && (
-        <div className="mt-3 rounded-xl border border-coral/30 bg-white px-3 py-2 text-sm text-coral">
+        <div className="mt-3 rounded-2xl bg-white px-3 py-2 text-sm text-coral">
           {[...errors, ...(error ? [error] : [])].map((e) => (
             <p key={e}>{e}</p>
           ))}

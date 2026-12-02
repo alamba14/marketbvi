@@ -1,7 +1,6 @@
 "use client";
 // Contracted driver: only today's Spanish Town pickups and Gun Creek hand-overs. No prices, no money.
 import { useState } from "react";
-import { AccountMenu } from "@/components/AccountMenu";
 import { CountTask } from "@/components/CountTask";
 import { DayChips, deliveryDaysOf } from "@/components/DayChips";
 import { Card, Screen, Title } from "@/components/ui";
@@ -39,11 +38,11 @@ export default function Driver() {
 
   return (
     <Screen className="pb-10">
-      <Title kicker={`${session.userName} · ${formatDay(day)}`} right={<AccountMenu />}>
+      <Title kicker={`${session.userName} · ${formatDay(day)}`}>
         Today&rsquo;s run
       </Title>
       <DayChips days={days} value={day} onChange={setPicked} />
-      {todays.length === 0 && <Card className="text-ink/65">No Gun Creek deliveries planned.</Card>}
+      {todays.length === 0 && <Card className="text-mist">No Gun Creek deliveries planned.</Card>}
 
       <h2 className="mt-2 text-xl font-bold">1 · Spanish Town ferry dock</h2>
       <CountTask
@@ -55,16 +54,16 @@ export default function Driver() {
         button="Collected — save counts"
         done={
           notYetOnFerry.length ? (
-            <p className="text-ink/65">{notYetOnFerry.length} drop{notYetOnFerry.length === 1 ? "" : "s"} not on the ferry yet. They appear here when the order desk marks the ferry as left.</p>
+            <p className="text-mist">{notYetOnFerry.length} drop{notYetOnFerry.length === 1 ? "" : "s"} not on the ferry yet. They appear here when the order desk marks the ferry as left.</p>
           ) : (
-            <p className="text-ink/65">Nothing left to collect.</p>
+            <p className="text-mist">Nothing left to collect.</p>
           )
         }
       />
 
       <h2 className="mt-6 text-xl font-bold">2 · Gun Creek hand-overs · {speedys.normal.gunCreek}</h2>
-      <p className="text-sm text-ink/60">Wait up to {deliverySettings.gunCreekWaitMinutes} min for each property&rsquo;s boat. Keep cold boxes in the van cooler.</p>
-      {handProps.length === 0 && <Card className="mt-3 text-ink/65">Collect at Spanish Town first.</Card>}
+      <p className="text-sm text-mist">Wait up to {deliverySettings.gunCreekWaitMinutes} min for each property&rsquo;s boat. Keep cold boxes in the van cooler.</p>
+      {handProps.length === 0 && <Card className="mt-3 text-mist">Collect at Spanish Town first.</Card>}
       {handProps.map((pid) => {
         const property = props.find((p) => p.id === pid)!;
         return (
@@ -86,7 +85,7 @@ export default function Driver() {
                   await getRepo().reportNoBoat(pid, day, actor);
                   setNoBoat((s) => ({ ...s, [pid]: true }));
                 }}
-                className="mt-2 min-h-11 w-full rounded-xl border border-coral/40 text-sm font-semibold text-coral disabled:opacity-50"
+                className="mt-2 min-h-11 w-full rounded-xl text-[14.5px] font-semibold text-coral shadow-[inset_0_0_0_1.5px_var(--color-coral)] disabled:opacity-50"
               >
                 {noBoat[pid] ? "Order desk told — keep waiting" : "No boat yet"}
               </button>

@@ -90,3 +90,21 @@ export function formatTime(d: Date): string {
   const l = local(d);
   return friendlyTime(`${l.getUTCHours()}:${String(l.getUTCMinutes()).padStart(2, "0")}`);
 }
+
+/** "Today" / "Tomorrow" / "Thursday" (within a week) / "Thursday 11/12". */
+export function dayWord(iso: string, now: Date = new Date()): string {
+  const today = todayISO(now);
+  if (iso === today) return "Today";
+  if (iso === addDays(today, 1)) return "Tomorrow";
+  if (iso === addDays(today, -1)) return "Yesterday";
+  const d = new Date(iso + "T00:00:00Z");
+  const t = new Date(today + "T00:00:00Z");
+  const days = Math.round((d.getTime() - t.getTime()) / DAY_MS);
+  return days > 0 && days < 7 ? WEEKDAYS[d.getUTCDay()] : formatDay(iso);
+}
+
+/** "Good morning" / "Good afternoon" / "Good evening", Tortola time. */
+export function greeting(now: Date = new Date()): string {
+  const h = local(now).getUTCHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}

@@ -2,7 +2,6 @@
 // Order desk, first screen: which vendors haven't confirmed tonight.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AccountMenu } from "@/components/AccountMenu";
 import { Card, Empty, Pill, Screen, Title, cx } from "@/components/ui";
 import { getRepo } from "@/data/repo";
 import { changeCount, confirmUrgency, confirmedGoods } from "@/domain/confirm";
@@ -51,11 +50,11 @@ export default function TeamConfirmations() {
 
   return (
     <Screen>
-      <Title kicker="MarketBVI order desk" right={<AccountMenu />}>
+      <Title kicker="MarketBVI order desk">
         Tonight
       </Title>
       <h2 className="mb-1 text-2xl font-bold">Vendor confirmations</h2>
-      <p className="mb-4 text-ink/65">
+      <p className="mb-4 text-mist">
         Vendors confirm by {friendlyTime(plannerSettings.vendorConfirmBy)}. From {friendlyTime(plannerSettings.orderDeskCallAt)}, call anyone still open.
         {open.length > 0 && (
           <span className="font-semibold text-ink">
@@ -67,7 +66,7 @@ export default function TeamConfirmations() {
 
       {!loading && all.length === 0 && <Empty title="No orders yet">Orders appear here as soon as kitchens send them.</Empty>}
       {!loading && all.length > 0 && open.length === 0 && (
-        <Card className="mb-4 border-palm/30 bg-palm text-white">
+        <Card className="mb-4 bg-palm text-white">
           <p className="font-display text-xl font-bold">Every vendor has confirmed</p>
         </Card>
       )}
@@ -79,12 +78,12 @@ export default function TeamConfirmations() {
           const due = tortolaInstant(eveningBefore(vo.shipment.deliveryDate), plannerSettings.vendorConfirmBy);
           return (
             <li key={vo.id}>
-              <Card className={cx(u === "late" && "border-coral/50")}>
-                <div className="flex items-start justify-between gap-2">
+              <Card className={cx(u === "late" ? "shadow-[inset_4px_0_0_var(--color-coral)]" : u === "due_now" ? "shadow-[inset_4px_0_0_var(--color-mango)]" : "shadow-[inset_4px_0_0_var(--color-line)]")}>
+                <div className="flex flex-col-reverse items-start gap-1.5">
                   <div>
-                    <p className="text-sm font-semibold text-ink/55">{vo.id}</p>
+                    <p className="text-sm font-semibold text-mist">{vo.id}</p>
                     <p className="font-display text-xl font-bold">{vendor?.name}</p>
-                    <p className="text-sm text-ink/65">
+                    <p className="text-sm text-mist">
                       for {propName(vo)} · {formatDay(vo.shipment.deliveryDate)} · {vo.lines.length} line{vo.lines.length === 1 ? "" : "s"} · {usd(confirmedGoods(vo))}
                     </p>
                   </div>
@@ -98,23 +97,23 @@ export default function TeamConfirmations() {
                 </div>
                 <div className="mt-2 rounded-lg bg-sea px-3 py-2 text-sm">
                   <span className="font-semibold">Time limit:</span> confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} {formatDay(eveningBefore(vo.shipment.deliveryDate))}.{" "}
-                  <span className="text-ink/65">If missed: the chef doesn&rsquo;t know tonight what&rsquo;s coming.</span>
+                  <span className="text-mist">If missed: the chef doesn&rsquo;t know tonight what&rsquo;s coming.</span>
                 </div>
                 <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
                   <Link href={`/team/confirm/${vo.id}`} className="flex min-h-11 items-center justify-center rounded-xl bg-palm px-3 text-sm font-semibold text-white">
                     Confirmed by phone
                   </Link>
-                  <a href={`tel:${vendor?.phone.replace(/\s/g, "")}`} className="flex min-h-11 items-center justify-center rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm">
+                  <a href={`tel:${vendor?.phone.replace(/\s/g, "")}`} className="flex min-h-11 items-center justify-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                     Call
                   </a>
                   <button
                     onClick={() => getRepo().remindVendor(vo.id, { who: session.userName })}
-                    className="min-h-11 rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm"
+                    className="min-h-11 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]"
                   >
                     Remind{vo.reminders ? ` (${vo.reminders})` : ""}
                   </button>
                 </div>
-                <p className="mt-1 text-xs text-ink/50">{vendor?.phone}</p>
+                <p className="mt-1 text-xs text-mist">{vendor?.phone}</p>
               </Card>
             </li>
           );
@@ -122,21 +121,21 @@ export default function TeamConfirmations() {
       </ul>
 
       <h2 className="mt-8 mb-1 text-2xl font-bold">Chefs answer changes</h2>
-      <p className="mb-3 text-ink/65">
+      <p className="mb-3 text-mist">
         By {friendlyTime(plannerSettings.changesAnswerBy)}. Call from {friendlyTime(plannerSettings.chefCallAt)}; at {friendlyTime(plannerSettings.changesAnswerBy)} the 9:30 rule answers whatever is left.
       </p>
       {chefs.length === 0 ? (
-        <p className="text-ink/55">No changes waiting for a chef.</p>
+        <p className="text-mist">No changes waiting for a chef.</p>
       ) : (
         <ul className="space-y-3">
           {chefs.map((c) => (
             <li key={c.orderId}>
-              <Card className={cx(c.urgency !== "waiting" && "border-coral/50")}>
-                <div className="flex items-start justify-between gap-2">
+              <Card className={cx(c.urgency !== "waiting" && "shadow-[inset_4px_0_0_var(--color-coral)]")}>
+                <div className="flex flex-col-reverse items-start gap-1.5">
                   <div>
-                    <p className="text-sm font-semibold text-ink/55">{c.orderId}</p>
+                    <p className="text-sm font-semibold text-mist">{c.orderId}</p>
                     <p className="font-display text-xl font-bold">{propName(c.first)}</p>
-                    <p className="text-sm text-ink/65">
+                    <p className="text-sm text-mist">
                       {c.pending} change{c.pending === 1 ? "" : "s"} from {c.vos.map((v) => vendorOf(v)?.name).join(", ")} · for {formatDay(c.first.shipment.deliveryDate)}
                     </p>
                   </div>
@@ -150,7 +149,7 @@ export default function TeamConfirmations() {
                 </div>
                 <div className="mt-2 rounded-lg bg-sea px-3 py-2 text-sm">
                   <span className="font-semibold">Time limit:</span> {friendlyTime(plannerSettings.changesAnswerBy)} {formatDay(eveningBefore(c.first.shipment.deliveryDate))}.{" "}
-                  <span className="text-ink/65">If missed: the 9:30 rule — send what&rsquo;s available, decline swaps and price rises, accept a new day.</span>
+                  <span className="text-mist">If missed: the 9:30 rule — send what&rsquo;s available, decline swaps and price rises, accept a new day.</span>
                 </div>
                 <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
                   {c.urgency === "rule" ? (
@@ -162,7 +161,7 @@ export default function TeamConfirmations() {
                       Answer with the chef
                     </Link>
                   )}
-                  <button onClick={() => getRepo().remindBuyer(c.orderId, { who: session.userName })} className="min-h-11 rounded-xl border border-palm/25 px-3 text-sm font-semibold text-palm">
+                  <button onClick={() => getRepo().remindBuyer(c.orderId, { who: session.userName })} className="min-h-11 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                     Remind the chef
                   </button>
                 </div>
@@ -175,7 +174,7 @@ export default function TeamConfirmations() {
       {confirmed.length > 0 && (
         <details className="mt-6" open={open.length === 0}>
           <summary className="cursor-pointer text-lg font-bold">Confirmed ({confirmed.length})</summary>
-          <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-white">
+          <ul className="mt-2 divide-y divide-line rounded-card bg-white">
             {confirmed.map((vo) => {
               const n = changeCount(vo);
               return (
@@ -184,7 +183,7 @@ export default function TeamConfirmations() {
                     <span className="block font-semibold">
                       {vendorOf(vo)?.name} → {propName(vo)}
                     </span>
-                    <span className="text-sm text-ink/60">
+                    <span className="text-sm text-mist">
                       {vo.id} · {vo.boxesPacked} box{vo.boxesPacked === 1 ? "" : "es"} · by {vo.confirmedBy}
                     </span>
                   </span>

@@ -31,7 +31,7 @@ export function PhotoInput({ value, onChange, label = "Add photo" }: { value?: s
         // eslint-disable-next-line @next/next/no-img-element
         <img src={value} alt="Photo" className="h-14 w-14 rounded-lg object-cover" />
       ) : null}
-      <button type="button" onClick={() => ref.current?.click()} className="min-h-11 rounded-xl border border-palm/25 bg-white px-3 text-sm font-semibold text-palm">
+      <button type="button" onClick={() => ref.current?.click()} className="min-h-11 rounded-2xl bg-white px-3 text-sm font-semibold text-palm">
         📷 {value ? "Retake" : label}
       </button>
       {value && (

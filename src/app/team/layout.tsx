@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
 import { DueJobs } from "@/components/DueJobs";
+import { TopBar } from "@/components/TopBar";
 import { pendingCount } from "@/domain/answers";
 import { useHydrated, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
@@ -24,13 +25,14 @@ export default function TeamLayout({ children }: { children: React.ReactNode }) 
   return (
     <>
       <DueJobs />
+      <TopBar who="MarketBVI team" />
       {children}
       <BottomTabs
         tabs={[
-          { href: "/team", label: "Tonight", icon: "☎", exact: true, badge: all.filter((v) => v.status === "sent" || pendingCount(v) > 0).length },
-          { href: "/team/day", label: "Delivery day", icon: "⛴" },
-          { href: "/team/problems", label: "Problems", icon: "⚠", badge: problems.filter((p) => p.status === "open").length },
-          { href: "/team/pay", label: "Pay day", icon: "💵", badge: charges.filter((c) => c.status === "failed").length },
+          { href: "/team", label: "Tonight", icon: "moon", exact: true, badge: all.filter((v) => v.status === "sent" || pendingCount(v) > 0).length },
+          { href: "/team/day", label: "Delivery day", icon: "boat" },
+          { href: "/team/problems", label: "Problems", icon: "alert", badge: problems.filter((p) => p.status === "open").length },
+          { href: "/team/pay", label: "Pay day", icon: "pay", badge: charges.filter((c) => c.status === "failed").length },
         ]}
       />
     </>
