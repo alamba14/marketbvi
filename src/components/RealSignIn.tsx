@@ -39,7 +39,12 @@ export function RealSignIn() {
   const [emailOpen, setEmailOpen] = useState(false);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("signin") === "failed") setError("Google sign-in didn't finish. Try again.");
+    // Google or Supabase send people back here with the reason in the address (query or #hash).
+    const q = new URLSearchParams(window.location.search);
+    const h = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const why = q.get("error_description") ?? h.get("error_description") ?? q.get("error") ?? h.get("error");
+    if (why) setError(`Google sign-in didn't work: ${why.replace(/\+/g, " ")}. Ask the MarketBVI team to check the Google setup, or sign in with email.`);
+    else if (q.get("signin") === "failed") setError("Google sign-in didn't finish. Try again.");
   }, []);
 
   async function google() {

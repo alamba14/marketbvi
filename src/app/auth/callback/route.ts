@@ -6,10 +6,14 @@ import { supabaseServer } from "@/lib/supabase";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const code = req.nextUrl.searchParams.get("code");
+  const params = req.nextUrl.searchParams;
+  const code = params.get("code");
   const home = new URL("/", req.nextUrl.origin);
+  // Google or Supabase refused (e.g. the Google app is still in testing): pass the reason on to the sign-in screen.
+  const refused = params.get("error_description") ?? params.get("error");
+  if (refused) home.searchParams.set("error_description", refused);
   if (!code) return NextResponse.redirect(home);
   const { error } = await supabaseServer(await cookies()).auth.exchangeCodeForSession(code);
-  if (error) home.searchParams.set("signin", "failed");
+  if (error) home.searchParams.set("error_description", error.message);
   return NextResponse.redirect(home);
 }
