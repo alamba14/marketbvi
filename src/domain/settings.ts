@@ -52,8 +52,9 @@ export const speedysTimetable = [
 export const plannedSailings = {
   normal: { from: "Road Town", sails: "10:40", dropBy: "10:00" }, // default for every Speedy's drop
   early: { from: "Road Town", sails: "09:00", dropBy: "08:30" }, // cold-sensitive orders (not yet used by the planner)
-  backupRoadTown: { from: "Road Town", sails: "13:30", dropBy: "13:00" },
-  backupTrellisBay: { from: "Trellis Bay", sails: "13:00", dropBy: "12:30" },
+  // Backups when the 10:40 is missed, full or cancelled. Arrival times are estimates to confirm with Speedy's and the driver.
+  backupRoadTown: { from: "Road Town", sails: "13:30", dropBy: "13:00", spanishTown: "14:05", gunCreek: "14:35" },
+  backupTrellisBay: { from: "Trellis Bay", sails: "13:00", dropBy: "12:30", spanishTown: "13:30", gunCreek: "14:00" },
 } as const;
 
 export const barge = { dropBy: "10:00", departs: "11:00", arrives: "14:00" } as const;
@@ -64,6 +65,8 @@ export const deliverySettings = {
   autoAcceptHours: 48,
   coldCategories: ["frozen", "seafood", "meat", "dairy"] as string[],
   gunCreekWaitMinutes: 30,
+  /** A barge that isn't running: up to this many boxes go on Speedy's from Trellis Bay instead. */
+  bargeToSpeedysMaxBoxes: 8,
 };
 
 export const paySettings = {

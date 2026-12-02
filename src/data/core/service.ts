@@ -14,6 +14,7 @@ import { answerCredit, applyCheckIn, autoAcceptDue, autoAcceptInput, etaMessage,
 import { deliverySettings } from "@/domain/settings";
 import { formatDay, todayISO } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
+import { moveShipment as planMove } from "@/domain/reroute";
 import type { MarketRepo } from "../repo";
 import type { Catalog, DB, Store } from "./store";
 
@@ -613,6 +614,42 @@ const service: MarketService = {
     const property = properties.find((p) => p.id === order.propertyId)!;
     const at = new Date().toISOString();
     await store.commit(db, { ...db, orders: db.orders.map((o) => (o.id === orderId ? { ...o, events: [...o.events, { at, who: actor.who, text: `Reminder sent to ${property.name} to answer changes` }] } : o)) });
+  },
+
+  async moveShipment(vendorOrderId, move, actor) {
+    const db = await store.load();
+    const vo = db.vendorOrders.find((v) => v.id === vendorOrderId);
+    if (!vo) throw new Error("Order not found");
+    const property = properties.find((p) => p.id === vo.propertyId)!;
+    const vendor = vendors.find((v) => v.id === vo.vendorId)!;
+    const { shipment, text } = planMove(vo, move, property, vendor.name);
+    const at = new Date().toISOString();
+    const moved: VendorOrder = { ...vo, shipment };
+    const vendorOrders = db.vendorOrders.map((v) => (v.id === vo.id ? moved : v));
+
+    // Money: a move never charges the buyer twice. If the old day was already charged, the new day
+    // is marked as covered by it (the old charge moves with it when nothing else is left on that day);
+    // the weekly adjustment then settles the service charge on what was actually delivered.
+    let cardCharges = db.cardCharges;
+    const oldDay = vo.shipment.deliveryDate;
+    const newDay = shipment.deliveryDate;
+    if (oldDay !== newDay) {
+      const isOrderCharge = (c: CardCharge, d: string) => c.kind === "order" && c.orderId === vo.orderId && c.deliveryDate === d;
+      const oldCharge = cardCharges.find((c) => isOrderCharge(c, oldDay) && c.status === "charged");
+      const oldDayLeft = vendorOrders.some((v) => v.orderId === vo.orderId && v.status !== "removed" && v.shipment.deliveryDate === oldDay);
+      if (oldCharge && !oldDayLeft) {
+        cardCharges = cardCharges.map((c) => (c.id === oldCharge.id ? { ...c, deliveryDate: newDay } : c));
+      } else if (oldCharge && !cardCharges.some((c) => isOrderCharge(c, newDay))) {
+        cardCharges = [
+          { id: `CC-${vo.orderId}-${newDay}`, propertyId: vo.propertyId, kind: "order", orderId: vo.orderId, deliveryDate: newDay, service: 0, gunCreek: 0, freight: 0, cardFee: 0, amount: 0, status: "charged", attempts: 0, lastAttemptAt: at, card: oldCharge.card, processorRef: `moved-from-${oldDay}` },
+          ...cardCharges,
+        ];
+      }
+    }
+    const order = db.orders.find((o) => o.id === vo.orderId)!;
+    const orders = db.orders.map((o) => (o.id === order.id ? refreshOrder(o, vendorOrders, [{ at, ...actorFields(actor), text }]) : o));
+    await store.commit(db, { ...db, vendorOrders, orders, cardCharges });
+    return moved;
   },
 
   async remindVendor(vendorOrderId, actor) {

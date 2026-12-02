@@ -91,6 +91,7 @@ export const rules: Record<Method, Rule> = {
   listAllVendorOrders: (c) => isTeam(c) || isDriver(c),
   remindBuyer: team,
   remindVendor: team,
+  moveShipment: team,
 };
 
 export function allowed(c: Ctx, method: string, args: unknown[]): boolean {
@@ -118,6 +119,7 @@ export const actorArg: Partial<Record<Method, number>> = {
   markReceived: 2,
   remindBuyer: 1,
   remindVendor: 1,
+  moveShipment: 2,
 };
 
 /** The display name in the order thread: the signed-in user, prefixed for MarketBVI staff. */

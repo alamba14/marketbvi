@@ -112,12 +112,12 @@ export function buildTasks(d: TeamData): Task[] {
     });
   }
   // 4. Departures: Speedy's sailing per day, barge per property
-  for (const [date, xs] of group(live.filter((v) => v.shipment.route !== "barge" && nextStage(v) === "departed"), (v) => v.shipment.deliveryDate)) {
-    const sails = xs[0].shipment.sailing ?? speedys.normal.sails;
+  for (const [key, xs] of group(live.filter((v) => v.shipment.route !== "barge" && nextStage(v) === "departed"), (v) => `${v.shipment.deliveryDate}|${v.shipment.sailing ?? speedys.normal.sails}`)) {
+    const [date, sails] = key.split("|");
     T.push({
-      k: `ferry-${date}`, kind: "ferry", block: "ferry", vos: xs, orderIds: orderIds(xs), deliveryDate: date,
+      k: `ferry-${key}`, kind: "ferry", block: "ferry", vos: xs, orderIds: orderIds(xs), deliveryDate: date,
       due: tortolaInstant(date, sails),
-      title: `Speedy's ${sails} from Road Town: check the receipt and send ETAs`,
+      title: `Speedy's ${ft(sails)} from ${sails === plannedSailings.backupTrellisBay.sails ? "Trellis Bay" : "Road Town"}: check the receipt and send ETAs`,
       sub: `${plural(xs.length, "drop")}, ${plural(boxes(xs), "box", "boxes")} on board`,
     });
   }
@@ -252,7 +252,7 @@ export function sortTasks(ts: Task[], now: Date): Task[] {
 }
 
 // ── The playbook: time limit, what happens if it's missed, and the fix steps ──
-export type FixAction = "confirmByPhone" | "riskChef" | "remindChef" | "answerWithChef" | "rule" | "backupTaxi" | "noBoat" | "newTime" | "leaveSp" | "recount" | "missingChef" | "sorted" | "remindKitchen" | "remindCredit" | "creditOk" | "remindPay" | "payLate";
+export type FixAction = "nextDay" | "viaRt2" | "viaTb" | "bargeToSp" | "confirmByPhone" | "riskChef" | "remindChef" | "answerWithChef" | "rule" | "backupTaxi" | "noBoat" | "newTime" | "leaveSp" | "recount" | "missingChef" | "sorted" | "remindKitchen" | "remindCredit" | "creditOk" | "remindPay" | "payLate";
 export interface Step {
   w: string;
   txt: string;
@@ -276,7 +276,7 @@ export function play(kind: Kind): Play {
       return { limit: `Vendor confirms by ${ft(plannerSettings.vendorConfirmBy)}`, miss: "The vendor may not pack, and the chef only finds out at delivery.", steps: [
         { w: ft(plannerSettings.orderDeskCallAt), txt: "Call the vendor. If they confirm on the phone, tap Confirmed by phone.", b: "Confirmed by phone", f: "confirmByPhone", call: true },
         { w: "8:45 pm", txt: "Still nothing: tell the chef these items are at risk, so the kitchen can plan around them.", b: "Tell the chef", f: "riskChef" },
-        { w: "9:00 pm", txt: "No answer by 9: move this vendor's part to the day after. The chef can still buy it from another vendor tonight.", b: "Move to the day after", soon: true },
+        { w: "9:00 pm", txt: "No answer by 9: move this vendor's part to the day after. The chef can still buy it from another vendor tonight.", b: "Move to the day after", f: "nextDay" },
       ] };
     case "answer":
       return { limit: `Chef answers by ${ft(plannerSettings.changesAnswerBy)}`, miss: "Vendors start packing in the morning without an answer.", steps: [
@@ -287,21 +287,21 @@ export function play(kind: Kind): Play {
     case "drops":
       return { limit: `Drop at Speedy's, Road Town by ${s.dropBy} for the ${s.sails} sailing (Trellis Bay by ${barge.dropBy} for the barge)`, miss: `Boxes miss the sailing. The next one is ${ft(plannedSailings.backupRoadTown.sails)}, Gun Creek about 2:35.`, steps: [
         { w: "9:45", txt: "Call every vendor who hasn't marked the drop (numbers above).", call: true },
-        { w: "10:15", txt: `Vendor can't make the ${s.sails}: move their boxes to the ${ft(plannedSailings.backupRoadTown.sails)} sailing. Each property gets the new time.`, b: `Move to the ${ft(plannedSailings.backupRoadTown.sails)} sailing`, soon: true },
-        { w: "Later", txt: "Vendor can't come today: move their part to tomorrow and tell the chef.", b: "Move to tomorrow", soon: true },
+        { w: "10:15", txt: `Vendor can't make the ${s.sails}: move their boxes to the ${ft(plannedSailings.backupRoadTown.sails)} sailing. Each property gets the new time.`, b: `Move to the ${ft(plannedSailings.backupRoadTown.sails)} sailing`, f: "viaRt2" },
+        { w: "Later", txt: "Vendor can't come today: move their part to tomorrow and tell the chef.", b: "Move to tomorrow", f: "nextDay" },
       ] };
     case "ferry":
       return { limit: `Sails ${s.sails} from Road Town`, miss: "Boxes wait for the next sailing and boats wait at Gun Creek.", steps: [
         { w: "Before it sails", txt: "Count each drop against Speedy's receipt. A different number goes to Problems by itself." },
-        { w: "Sailing cancelled", txt: `A runner takes the boxes to Speedy's, Trellis Bay for the ${ft(plannedSailings.backupTrellisBay.sails)} sailing. Gun Creek becomes about 2:00 pm.`, b: `Switch to Trellis Bay ${ft(plannedSailings.backupTrellisBay.sails)}`, soon: true },
-        { w: "Ferry full or cargo refused", txt: `Ask the clerk to put the boxes on the ${ft(plannedSailings.backupRoadTown.sails)} sailing. Gun Creek becomes about 2:35.`, b: `Switch to the ${ft(plannedSailings.backupRoadTown.sails)} sailing`, soon: true },
+        { w: "Sailing cancelled", txt: `A runner takes the boxes to Speedy's, Trellis Bay for the ${ft(plannedSailings.backupTrellisBay.sails)} sailing. Gun Creek becomes about 2:00 pm.`, b: `Switch to Trellis Bay ${ft(plannedSailings.backupTrellisBay.sails)}`, f: "viaTb" },
+        { w: "Ferry full or cargo refused", txt: `Ask the clerk to put the boxes on the ${ft(plannedSailings.backupRoadTown.sails)} sailing. Gun Creek becomes about 2:35.`, b: `Switch to the ${ft(plannedSailings.backupRoadTown.sails)} sailing`, f: "viaRt2" },
         { w: "After switching", txt: "Every property on board gets the new time. Call any boat that was already on its way." },
       ] };
     case "barge":
       return { limit: `Leaves Trellis Bay about ${barge.departs}`, miss: "The property gets nothing until the next barge day.", steps: [
         { w: "10:30", txt: "Call the barge receiver to check it's running." },
-        { w: "Not running", txt: "8 boxes or fewer: send them on Speedy's 1:00 pm from Trellis Bay to Gun Creek. Gun Creek charge applies.", b: "Send on Speedy's instead", soon: true },
-        { w: "Too big", txt: "Move to the next barge day and tell the chef.", b: "Move to the day after", soon: true },
+        { w: "Not running", txt: "8 boxes or fewer: send them on Speedy's 1:00 pm from Trellis Bay to Gun Creek. Gun Creek charge applies.", b: "Send on Speedy's instead", f: "bargeToSp" },
+        { w: "Too big", txt: "Move to the next barge day and tell the chef.", b: "Move to the day after", f: "nextDay" },
       ] };
     case "collect":
       return { limit: `Off the ferry at Spanish Town about ${s.spanishTown}`, miss: "Chilled and frozen boxes sit in the heat on the dock.", steps: [

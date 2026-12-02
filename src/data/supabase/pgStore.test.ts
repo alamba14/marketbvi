@@ -64,6 +64,9 @@ async function scenario(svc: MarketService) {
   const rw2 = (await svc.getVendorOrder("riteway", rw.id))!;
   await svc.confirmVendorOrder("riteway", rw2.id, { ...draftConfirmation(rw2), boxesPacked: 2, heavyBoxesPacked: 1 }, { who: "RW" });
   await svc.remindVendor(rw.id, { who: "Kay" });
+  // The order desk moves The French Deli: backup sailing, then the day after (charges must not double).
+  await svc.moveShipment(fd.id, { kind: "sailing", to: "backupRoadTown" }, { who: "Kay" });
+  await svc.moveShipment(fd.id, { kind: "next_day" }, { who: "Kay" });
 
   for (const stage of ["dropped", "departed", "collected", "handed_over"] as const) {
     await svc.recordCheckpoints([{ vendorOrderId: rw.id, stage, count: 2, receiver: "Ana", photo: "data:image/jpeg;base64,AA" }], { who: "x" });

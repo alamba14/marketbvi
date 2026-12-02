@@ -1,6 +1,7 @@
 // The ONLY data interface the UI uses. Today it's backed by dummy data in the
 // browser (src/data/mock). When flows 1–5 work, add src/data/supabase and
 // swap the implementation in getRepo() — the UI doesn't change.
+import type { Move } from "@/domain/reroute";
 import type { ConfirmInput } from "@/domain/confirm";
 import type { CheckInInput } from "@/domain/delivery";
 import type { CardCharge, CardOnFile, Cart, Order, PaymentRun, Problem, Product, Property, Stage, Vendor, VendorOrder } from "@/domain/types";
@@ -101,6 +102,9 @@ export interface MarketRepo {
   remindBuyer(orderId: string, actor: Actor): Promise<void>;
   /** Order desk: log a reminder sent to the vendor. */
   remindVendor(vendorOrderId: string, actor: Actor): Promise<void>;
+  /** Order desk: move one vendor's shipment (the day after, a backup sailing, barge → Speedy's) before it leaves.
+   *  The buyer is never charged twice for a move; the weekly adjustment settles the service charge. */
+  moveShipment(vendorOrderId: string, move: Move, actor: Actor): Promise<VendorOrder>;
 
   /** Demo only: wipe orders. */
   resetDemo(): Promise<void>;

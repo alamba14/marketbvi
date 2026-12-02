@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { getRepo, type Actor } from "@/data/repo";
+import type { Move } from "@/domain/reroute";
 import type { Vendor, VendorOrder } from "@/domain/types";
 import { CountTask } from "../CountTask";
 import { Icon } from "../Icon";
@@ -52,7 +53,6 @@ export function FixSteps({ kind, run, phone }: { kind: Kind; run?: (f: FixAction
                   {s.b}
                 </button>
               )}
-              {s.b && s.soon && <span className="inline-flex min-h-11 items-center rounded-xl bg-sea px-3.5 text-[13.5px] text-mist">{s.b}: coming next</span>}
               {s.call && phone && (
                 <a className={ghost} href={`tel:${phone.replace(/\s/g, "")}`}>
                   Call {phone}
@@ -97,9 +97,26 @@ export function TaskCard({ t, first, ctx }: { t: Task; first?: boolean; ctx: Tas
   const each = (text: (vo: VendorOrder) => string, ok: string) => act(() => Promise.all([...new Map(t.vos.map((v) => [v.orderId, v])).values()].map((v) => repo.logOrderEvent(v.orderId, text(v), ctx.actor))), ok);
   const toOrders = (text: string, ok: string) => act(() => Promise.all(t.orderIds.slice(-1).map((id) => repo.logOrderEvent(id, text, ctx.actor))), ok);
 
+  /** Moves apply to the shipments still on the ground (for drops: the vendors who haven't dropped yet). */
+  const movable = () => t.vos.filter((v) => !v.checkpoints.some((c) => c.stage === "departed") && (t.kind !== "drops" || !v.checkpoints.some((c) => c.stage === "dropped")));
+  const moveAll = (move: Move, ok: string) =>
+    act(async () => {
+      const vs = movable();
+      if (!vs.length) throw new Error("Nothing left to move here");
+      for (const v of vs) await repo.moveShipment(v.id, move, ctx.actor);
+    }, ok);
+
   function run(f: FixAction) {
     const vo = t.vos[0];
     switch (f) {
+      case "nextDay":
+        return moveAll({ kind: "next_day" }, "Moved to the next day. The chef has the new day");
+      case "viaRt2":
+        return moveAll({ kind: "sailing", to: "backupRoadTown" }, "Moved to the 1:30 sailing. Each property has the new time");
+      case "viaTb":
+        return moveAll({ kind: "sailing", to: "backupTrellisBay" }, "Switched to Speedy's 1:00 from Trellis Bay. Each property has the new time");
+      case "bargeToSp":
+        return moveAll({ kind: "barge_to_speedys" }, "Switched to Speedy's. The property has the new time");
       case "confirmByPhone":
         if (vo) router.push(`/team/confirm/${vo.id}`);
         return;
