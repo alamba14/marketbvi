@@ -4,6 +4,11 @@
 
 - [x] (1/12) Added Ikigai and The Mangrove (restaurants at Biras Creek, North Sound → Gun Creek, no barge) to the demo data and the live Supabase database. Approvers and bank: to confirm at the setup visit.
 
+## Catalog import (started 2/12)
+- [x] Importer for the vendor product list (`MarketBVI_products_import.csv`, 1,749 products from the 29/10 vendors chat): `npm run catalog:import -- file.csv` → `supabase/catalog_import.sql` + `docs/catalog-import-report.md`. Rules in `src/domain/catalogImport.ts` (tested): unit price wins, per-lb items sold by weight, bottles for wine/spirits, case when only a case price exists; mixed categories decided by product name; unknown vendors and unpriced rows reported, never guessed; adds vendors Supa Valu, OneMart, Botella, Mangia, Mr Fish with placeholder drop points/days/minimums (to confirm); upserts by vendor + SKU, deletes nothing.
+- [ ] Waiting for the file: the CSV/XLSX lived in the earlier chat's workspace; founder to attach it here.
+- Prices are mostly public retail (Mangia's are trade, prepared for Biras Creek). Vendors correct prices when confirming (flow 2); real trade price lists per vendor are the next data step.
+
 ## Design B pass (branch `design-b`, 1/12)
 - [x] Design B look across the app: pale sea + white cards (no borders), mist for quiet text, Bricolage headings, palm main button, mango = moving / due soon, coral = late
 - [x] Top bar with the logo and an account chip (sign out / switch account) on every signed-in screen; line icons in the tabs with a mango dot for the open tab
@@ -13,7 +18,8 @@
 - [x] Ported from the design B artifact: order desk **Orders by stage** (7-stage strip, stage sections with who/when/what to check, order cards with stage track, placed/delivery/route, next step, facts, inline tasks, vendors) and **To do** (priority filters, Do next, blocks in the order the day runs, time limit box, "Not working? Steps to fix it", the playbook, Done today); team tabs Orders · To do · Delivery day · Pay day (Problems opens from tasks); vendor **Today** ("N things to do": pack and confirm, waiting for the kitchen, drop off inline), **On the way** (map + list), **Payments** (next pay day total, credit requests, coming on pay day, paid); buyer **Pay** ("Still to settle", pay day card with track, history, card charges). Real rules kept where the prototype differs (month-end statement, not weekly).
 - [x] (2/12) Order desk can move a shipment before it leaves (`moveShipment`, src/domain/reroute.ts): the day after (Mon–Sat, or the next barge day), the 1:30 from Road Town, the 1:00 from Trellis Bay (runner), barge → Speedy's from Trellis Bay (up to 8 boxes). Wired into the To do fix steps; every move is logged to the order and the chef sees the new day and time.
   - Money: a move never charges twice. If the old day was charged, the charge moves with the shipment (nothing else left that day) or the new day is marked as covered ($0); the weekly adjustment settles the service charge.
-  - **To confirm with the founder:** an extra Gun Creek run or Speedy's freight caused by a move (e.g. barge → Speedy's after the card charge) is not billed to the buyer — MarketBVI absorbs it. Backup sailing arrival times (1:30 → Gun Creek ~2:35, 1:00 Trellis Bay → ~2:00) are estimates to confirm with Speedy's and the driver.
+  - **Founder (2/12):** extra delivery is charged only for a buyer cancellation/change with < 12 h notice, or when it's the buyer's fault and applicable (`deliverySettings.extraDeliveryNoticeHours`). Today's order desk moves are all vendor/transport causes → not charged. Backup sailing times confirmed for now.
+  - Later: buyer-initiated change/cancel of a delivery (needs the 12 h rule).
 - [ ] Not ported: AI order assistant / voice drafts (E13) and the Drafts tab; Mobbin/Refero reference pass (connectors not connected)
 
 ## Done

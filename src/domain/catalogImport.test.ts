@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { categoryFor, mapRow, parseCsv, planImport } from "./catalogImport";
+
+const head = "id,vendor,vendor_type,category,sku,product,size,pack_qty,unit_price,case_price,price_type,source,captured,notes";
+
+describe("vendor catalog import", () => {
+  it("reads the sheet, quotes and all", () => {
+    const rows = parseCsv(`${head}\n1,RiteWay,Market,Produce,RW123,"Limes, Persian",per lb,,3.29,,per lb,riteway.vg,2026-10-29,\n2,Caribbean Cellars,Beverage,Wine,CC9,"Whispering Angel ""Rosé""",750 ml,12,29.50,330.00,unit,PDF,2025-03,"unit x pack != case"\n`);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ vendor: "RiteWay", product: "Limes, Persian", unit_price: "3.29" });
+    expect(rows[1].product).toBe('Whispering Angel "Rosé"');
+  });
+
+  it("per-lb items are sold by weight; bottles by the bottle; case-only lines by the case", () => {
+    const lb = mapRow({ vendor: "RiteWay", category: "Seafood", sku: "SAL1", product: "Atlantic salmon fillet", size: "per lb", unit_price: "13.99", price_type: "per lb" });
+    expect(lb.ok && lb.product).toMatchObject({ id: "rw-sal1", vendorId: "riteway", category: "seafood", unit: "lb", pack: "per lb", price: 13.99, catchWeight: true });
+    const wine = mapRow({ vendor: "Caribbean Cellars", category: "Wine", sku: "CC9", product: "Whispering Angel", size: "750 ml", pack_qty: "12", unit_price: "$29.50", case_price: "330" });
+    expect(wine.ok && wine.product).toMatchObject({ unit: "bottle", pack: "750 ml", price: 29.5, category: "wine_spirits" });
+    const caseOnly = mapRow({ vendor: "TICO", category: "Beer", sku: "CARIB24", product: "Carib lager", size: "12 oz", pack_qty: "24", case_price: "38.00" });
+    expect(caseOnly.ok && caseOnly.product).toMatchObject({ unit: "case", pack: "Case of 24 × 12 oz", price: 38, heavy: true, category: "beverage" });
+  });
+
+  it("never guesses: unknown vendors and missing prices are reported, not loaded", () => {
+    expect(mapRow({ vendor: "Bobby's", product: "Milk", unit_price: "5" })).toEqual({ ok: false, reason: "Unknown vendor “Bobby's”" });
+    expect(mapRow({ vendor: "Supa Valu", category: "Dairy", product: "Cream cheese", unit_price: "" })).toEqual({ ok: false, reason: "No price" });
+  });
+
+  it("maps the sheet's categories onto the app's nine", () => {
+    expect(categoryFor({ vendor: "x", product: "Frozen shrimp", category: "Frozen seafood" })).toBe("frozen");
+    expect(categoryFor({ vendor: "x", product: "Parma prosciutto leg", category: "Meat/Seafood/Cheese" })).toBe("meat");
+    expect(categoryFor({ vendor: "x", product: "Bottarga", category: "Meat/Seafood/Cheese" })).toBe("seafood");
+    expect(categoryFor({ vendor: "x", product: "Parma prosciutto leg", category: "" })).toBe("meat");
+    expect(categoryFor({ vendor: "x", product: "Lavazza beans", category: "Coffee/Tea/Breakfast" })).toBe("beverage");
+    expect(categoryFor({ vendor: "x", product: "De Cecco spaghetti", category: "Pasta & Sauces" })).toBe("dry");
+  });
+
+  it("plans the whole file: counts per vendor, flagged notes kept, duplicate SKUs made unique", () => {
+    const plan = planImport([
+      { vendor: "Mangia", category: "Pasta & Sauces", sku: "P1", product: "Spaghetti", size: "5 kg", unit_price: "24" },
+      { vendor: "Mangia", category: "Pasta & Sauces", sku: "P1", product: "Spaghetti no. 5", size: "5 kg", unit_price: "25" },
+      { vendor: "Mangia", category: "Spreads", product: "Nutella mini portions", size: "120 x 15 g", unit_price: "0.50", notes: "Price likely per portion - confirm" },
+      { vendor: "Mr Fish", product: "Wahoo", unit_price: "" },
+    ]);
+    expect(plan.byVendor).toEqual({ mangia: 3 });
+    expect(new Set(plan.products.map((p) => p.sku)).size).toBe(3);
+    expect(plan.flagged).toEqual([{ id: expect.stringMatching(/^mg-/), name: "Nutella mini portions", note: "Price likely per portion - confirm" }]);
+    expect(plan.skipped).toEqual([{ row: 5, vendor: "Mr Fish", product: "Wahoo", reason: "No price" }]);
+    expect(plan.vendors.map((v) => v.id)).toEqual(["mangia"]);
+  });
+});

@@ -65,6 +65,13 @@ export const deliverySettings = {
   autoAcceptHours: 48,
   coldCategories: ["frozen", "seafood", "meat", "dairy"] as string[],
   gunCreekWaitMinutes: 30,
+  /**
+   * Extra delivery (founder, 2/12): the buyer pays an extra Gun Creek run / Speedy's freight only when
+   * they cancel or change with less than this many hours' notice, or when it was the buyer's fault
+   * (and the charge applies to the route). Moves caused by a vendor, the ferry, the barge or MarketBVI
+   * are never charged — all of today's order desk moves are of that kind.
+   */
+  extraDeliveryNoticeHours: 12,
   /** A barge that isn't running: up to this many boxes go on Speedy's from Trellis Bay instead. */
   bargeToSpeedysMaxBoxes: 8,
 };

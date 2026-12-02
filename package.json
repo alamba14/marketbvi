@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:seed-sql": "node --experimental-strip-types --no-warnings scripts/gen-seed-sql.mts",
-    "db:setup-sql": "node --experimental-strip-types --no-warnings scripts/gen-setup-sql.mts"
+    "db:setup-sql": "node --experimental-strip-types --no-warnings scripts/gen-setup-sql.mts",
+    "catalog:import": "node --experimental-strip-types --no-warnings scripts/import-catalog.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
