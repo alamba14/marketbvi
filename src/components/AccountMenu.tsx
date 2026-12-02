@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { dataSource, supabaseBrowser } from "@/lib/supabase";
@@ -27,6 +28,11 @@ export function AccountMenu({ label }: { label?: string }) {
           <div className="absolute top-12 right-0 z-40 w-60 rounded-2xl bg-white p-2 shadow-[0_12px_34px_rgba(18,52,59,0.22)]">
             <p className="px-3 pt-2 pb-1 text-[13.5px] text-mist">Signed in as</p>
             <p className="px-3 pb-2 font-semibold">{session.userName}</p>
+            {session.kind === "team" && (
+              <Link href="/team/people" onClick={() => setOpen(false)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+                <Icon name="user" size={18} /> People and access
+              </Link>
+            )}
             <button
               onClick={async () => {
                 signOut();

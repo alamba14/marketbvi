@@ -18,6 +18,7 @@ export interface Membership {
 export interface Ctx {
   userId: string;
   name: string;
+  email?: string;
   memberships: Membership[];
 }
 

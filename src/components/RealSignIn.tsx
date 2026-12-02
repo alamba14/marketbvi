@@ -1,6 +1,7 @@
 "use client";
-// Real sign-in (NEXT_PUBLIC_DATA_SOURCE=supabase): email + password (Supabase Auth), then pick a role.
-// Accounts are created by MarketBVI at the setup visit (docs/SUPABASE_SETUP.md); there is no public sign-up yet.
+// Real sign-in (NEXT_PUBLIC_DATA_SOURCE=supabase): Google first, email + password as a fallback (Supabase Auth),
+// then pick a role. Anyone can sign in with Google, but they see nothing until a MarketBVI admin gives them a role
+// (Team → People).
 import { IslandMap } from "@/components/IslandMap";
 import { Logo } from "@/components/TopBar";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,7 @@ import type { Property, Session, Vendor } from "@/domain/types";
 import { supabaseBrowser } from "@/lib/supabase";
 import type { Membership } from "@/server/permissions";
 import { useSession } from "@/state/stores";
-import { Button, Card, Screen } from "./ui";
+import { Button, Card, Chevron, Screen } from "./ui";
 
 const roleLabel: Record<Membership["role"], string> = {
   chef: "Chef", purchasing: "Purchasing", accounts: "Accounts", owner: "Owner / GM", receiver: "Receiving",
@@ -35,6 +36,17 @@ export function RealSignIn() {
   const [busy, setBusy] = useState(false);
   const [me, setMe] = useState<{ name: string; memberships: Membership[] } | null>(null);
   const [names, setNames] = useState<{ properties: Property[]; vendors: Vendor[] }>({ properties: [], vendors: [] });
+  const [emailOpen, setEmailOpen] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("signin") === "failed") setError("Google sign-in didn't finish. Try again.");
+  }, []);
+
+  async function google() {
+    setError(null);
+    const { error } = await supabaseBrowser().auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/auth/callback` } });
+    if (error) setError("Google sign-in isn't switched on yet. Use your email for now.");
+  }
 
   const go = useCallback(
     (m: Membership, name: string) => {
@@ -53,8 +65,10 @@ export function RealSignIn() {
       go(body.memberships[0], body.name);
       return true;
     }
-    const [properties, vendors] = await Promise.all([getRepo().listProperties(), getRepo().listVendors()]);
-    setNames({ properties, vendors });
+    if (body.memberships.length) {
+      const [properties, vendors] = await Promise.all([getRepo().listProperties(), getRepo().listVendors()]);
+      setNames({ properties, vendors });
+    }
     setMe(body);
     return true;
   }, [go]);
@@ -96,9 +110,14 @@ export function RealSignIn() {
 
       {me ? (
         <>
-          <h2 className="mb-1 text-lg font-bold">Hi {me.name.split(/[ @]/)[0]}, continue as</h2>
+          <h2 className="mb-2 text-lg font-bold">Hi {me.name.split(/[ @]/)[0]}{me.memberships.length ? ", continue as" : ""}</h2>
           {me.memberships.length === 0 && (
-            <Card className="text-mist">Your account isn&rsquo;t linked to a property or vendor yet. MarketBVI will set this up at your setup visit.</Card>
+            <Card>
+              <p className="font-semibold">You&rsquo;re signed in. Access comes next.</p>
+              <p className="mt-1 text-[15px] text-mist">
+                Ask the MarketBVI order desk to give you access. They&rsquo;ll see your name in People and pick your hotel, restaurant or vendor. Then sign in again.
+              </p>
+            </Card>
           )}
           <div className="grid gap-2">
             {me.memberships.map((m, i) => {
@@ -109,7 +128,7 @@ export function RealSignIn() {
                     <span className="block font-semibold">{where ?? m.propertyId ?? m.vendorId}</span>
                     <span className="text-sm text-mist">{roleLabel[m.role]}</span>
                   </span>
-                  <span className="text-palm">→</span>
+                  <Chevron />
                 </button>
               );
             })}
@@ -119,12 +138,28 @@ export function RealSignIn() {
           </button>
         </>
       ) : (
+        <>
+          <button onClick={google} className="flex min-h-14 w-full items-center justify-center gap-3 rounded-[18px] bg-white text-[17px] font-semibold shadow-[0_1px_0_var(--color-line)]">
+            <svg width={20} height={20} viewBox="0 0 48 48" aria-hidden>
+              <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+              <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+              <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+              <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+            </svg>
+            Continue with Google
+          </button>
+          {error && !emailOpen && <p className="mt-2 text-sm font-semibold text-coral">{error}</p>}
+          {!emailOpen ? (
+            <button onClick={() => setEmailOpen(true)} className="mt-3 min-h-11 w-full text-center text-[15px] font-semibold text-palm underline underline-offset-[3px]">
+              Sign in with email instead
+            </button>
+          ) : (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
-          className="space-y-3"
+          className="mt-4 space-y-3"
         >
           <label className="block">
             <span className="text-sm font-semibold">Email</span>
@@ -148,6 +183,8 @@ export function RealSignIn() {
           </button>
           {info && <p className="text-sm text-mist">{info}</p>}
         </form>
+          )}
+        </>
       )}
     </Screen>
   );

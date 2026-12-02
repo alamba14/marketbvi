@@ -66,7 +66,9 @@
 - [x] Scheduled jobs endpoint `/api/cron/due` (protected by CRON_SECRET), run every 5 min by Supabase pg_cron (Vercel free plan only allows daily crons)
 - [x] **docs/SUPABASE_SETUP.md** — step-by-step for the founder: project, tables, auth settings, users + roles, Vercel env vars, check, scheduled jobs
 - [x] Supabase + Vercel set up and live at https://marketbvi.vercel.app (1/12, see docs/SUPABASE_SETUP.md → Status)
-- [ ] **Parked (founder 1/12):** testing email + password sign-in. Founder wants **Google sign-in** instead (Supabase Google provider) — do it later, together with turning off public sign-ups and setting the Site URL / redirect URLs. Until then an account with no membership can sign in but sees nothing (the server refuses every call).
+- [x] (2/12) **Fixed:** every database query with a text value hung on the live site (transaction pooler vs postgres.js); now the session pooler. The 5-minute job answers again.
+- [x] (2/12) Google sign-in (Continue with Google, email as fallback), `/auth/callback`, "access comes next" screen, **People and access** for admins (migration 0006: `people` + RLS fixes on memberships). Founder set up Google Cloud + Supabase providers.
+- [ ] ~~Parked (founder 1/12):~~ testing email + password sign-in. Founder wants **Google sign-in** instead (Supabase Google provider) — do it later, together with turning off public sign-ups and setting the Site URL / redirect URLs. Until then an account with no membership can sign in but sees nothing (the server refuses every call).
 - [ ] Next: 2-step codes for required roles (Supabase MFA), photos to Supabase Storage, sign-in by mobile number, admin screens for users/roles (instead of SQL), Speedy's site check (approved)
 - Known limits to fix before scale: pgStore loads everything (fine for the pilot, then load open orders + current month); two people editing the same vendor order at the same second → last write wins (add a version check)
 

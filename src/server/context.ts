@@ -19,6 +19,7 @@ export async function getCtx(getSql: () => Sql): Promise<Ctx | null> {
   return {
     userId: user.id,
     name: meta.full_name || meta.name || user.email || "User",
+    email: user.email ?? undefined,
     memberships: rows.map((r) => ({ role: r.role, propertyId: r.property_id, vendorId: r.vendor_id })),
   };
 }
