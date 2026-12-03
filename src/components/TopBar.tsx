@@ -19,7 +19,7 @@ export function Logo() {
 /** Logo left, account chip right. Shown on every signed-in screen. */
 export function TopBar({ who }: { who?: string }) {
   return (
-    <header className="mx-auto flex w-full max-w-md items-center justify-between px-5 pt-[18px] pb-1">
+    <header className="mx-auto flex w-full max-w-md items-center justify-between px-5 pt-[calc(18px+env(safe-area-inset-top))] pb-1">
       <Logo />
       <AccountMenu label={who} />
     </header>
