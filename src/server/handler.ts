@@ -2,6 +2,7 @@
 // run the business rules (core/service) → redact what this user may not see.
 import type { MarketService } from "@/data/core/service";
 import type { VendorOrder } from "@/domain/types";
+import { isPhotoName } from "@/lib/photos";
 import { actorArg, actorFor, allowed, isDriver, isTeam, type Ctx } from "./permissions";
 
 export class HttpError extends Error {
@@ -20,9 +21,20 @@ function redactForDriver(vos: VendorOrder[]): VendorOrder[] {
   }));
 }
 
+/** On the real database a photo is always a stored name (see src/lib/photos.ts), never an image in the row. */
+export function badPhoto(value: unknown, depth = 0): boolean {
+  if (depth > 6 || value === null || typeof value !== "object") return false;
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (k === "photo" && v !== undefined && v !== null && !(typeof v === "string" && isPhotoName(v))) return true;
+    if (typeof v === "object" && badPhoto(v, depth + 1)) return true;
+  }
+  return false;
+}
+
 export async function handle(svc: MarketService, ctx: Ctx, method: string, rawArgs: unknown[]): Promise<unknown> {
   if (method === "resetDemo" || method === "subscribe") throw new HttpError(400, "Not available");
   const args = [...rawArgs];
+  if (badPhoto(args)) throw new HttpError(400, "Photo not saved. Take it again.");
 
   // Who is acting is decided here, never by the browser.
   if (method === "placeOrder") args[1] = ctx.name;

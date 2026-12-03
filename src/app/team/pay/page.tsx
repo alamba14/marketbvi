@@ -1,4 +1,5 @@
 "use client";
+import { Photo } from "@/components/Photo";
 // Order desk Pay day: month-end approvals per property, failed card charges,
 // credits to decide (disputed or unanswered 48 h), weekly adjustments.
 import { useState } from "react";
@@ -152,8 +153,7 @@ export default function TeamPay() {
                   {c.note && ` · kitchen: “${c.note}”`}
                 </p>
                 {c.photo && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.photo} alt="Check-in photo" className="mt-2 h-28 rounded-lg object-cover" />
+                  <Photo value={c.photo} alt="Check-in photo" className="mt-2 h-28 rounded-lg object-cover" />
                 )}
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <button onClick={() => act(() => getRepo().decideCredit(vo.id, c.id, "approved", actor), "Credit approved")} className="min-h-11 rounded-xl bg-palm text-sm font-semibold text-white">

@@ -1,5 +1,5 @@
 // Test helper: a real Postgres (PGlite, in-process) with our migrations and seed applied.
-// Supabase's `auth` schema is stubbed with the two functions our policies use.
+// Supabase's `auth` and `storage` schemas are stubbed with what our migrations use.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -10,6 +10,11 @@ create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key, email text);
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create or replace function auth.role() returns text language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), 'authenticated') $$;
+do $$ begin if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if; end $$;
+create schema if not exists storage;
+create table if not exists storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+create table if not exists storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text not null, owner uuid);
+alter table storage.objects enable row level security;
 `;
 
 const root = path.resolve(__dirname, "../../../supabase");

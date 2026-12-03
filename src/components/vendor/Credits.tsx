@@ -1,4 +1,5 @@
 "use client";
+import { Photo } from "@/components/Photo";
 // Vendor answers credit requests from check-in (Approve / Dispute), within 48 h.
 import { useState } from "react";
 import { getRepo, type Actor } from "@/data/repo";
@@ -49,8 +50,7 @@ export function Credits({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
                 </Pill>
               </div>
               {c.photo && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.photo} alt="Photo from check-in" className="mt-2 h-28 rounded-lg object-cover" />
+                <Photo value={c.photo} alt="Photo from check-in" className="mt-2 h-28 rounded-lg object-cover" />
               )}
               {c.status === "requested" && disputing !== c.id && (
                 <div className="mt-2 grid grid-cols-2 gap-2">

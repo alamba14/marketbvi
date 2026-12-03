@@ -2,6 +2,8 @@
 
 **All 5 flows work end to end on dummy data. Next: the real stuff — login, permissions, payments, security, going live (see "Before go-live").**
 
+- [x] (3/12) **Photos in Supabase Storage** (migration 0007, private `photos` bucket): phones upload a 1280 px JPEG and the row keeps only its name; Storage only answers people with a role; the server refuses anything else as a photo. Demo mode still keeps small photos in the browser. Before this, every request loaded every photo.
+- [x] (3/12) Privacy page (draft, for the lawyer) at /privacy, for publishing Google sign-in.
 - [x] (1/12) Added Ikigai and The Mangrove (restaurants at Biras Creek, North Sound → Gun Creek, no barge) to the demo data and the live Supabase database. Approvers and bank: to confirm at the setup visit.
 
 ## Catalog import (started 2/12)
