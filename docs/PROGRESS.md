@@ -2,6 +2,7 @@
 
 **All 5 flows work end to end on dummy data. Next: the real stuff — login, permissions, payments, security, going live (see "Before go-live").**
 
+- [x] (3/12) **Two-step codes** (Supabase MFA, authenticator app — free, no texts): needed once per sign-in to approve a pay run, mark it sent to the bank, change the card on file, and to open People and access / Catalog import. Checked on the server (`twoStep` in permissions.ts + the admin routes, tested); the screens walk people through setup (open in app / scan / type key → 6-digit code). Lost phone: the team removes the old code (docs/SUPABASE_SETUP.md).
 - [x] (3/12) **Opens like a real app** (PWA): manifest + icons (`npm run icons` from scripts/app-icon.svg), full screen from the home screen, safe areas for iPhone, small service worker (pages always from the network, "No signal" screen offline, app files cached; data and sign-in never cached). Account menu → "Put on home screen" (Android: install prompt; iPhone: Share → Add to Home Screen how-to). Chrome reports it installable.
 - [x] (3/12) **Photos in Supabase Storage** (migration 0007, private `photos` bucket): phones upload a 1280 px JPEG and the row keeps only its name; Storage only answers people with a role; the server refuses anything else as a photo. Demo mode still keeps small photos in the browser. Before this, every request loaded every photo.
 - [x] (3/12) Privacy page (draft, for the lawyer) at /privacy, for publishing Google sign-in.

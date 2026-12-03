@@ -3,7 +3,7 @@
 import type { MarketService } from "@/data/core/service";
 import type { VendorOrder } from "@/domain/types";
 import { isPhotoName } from "@/lib/photos";
-import { actorArg, actorFor, allowed, isDriver, isTeam, type Ctx } from "./permissions";
+import { actorArg, actorFor, allowed, hasTwoStep, isDriver, isTeam, twoStep, type Ctx, type Method } from "./permissions";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -20,6 +20,8 @@ function redactForDriver(vos: VendorOrder[]): VendorOrder[] {
     credits: [],
   }));
 }
+
+export const TWO_STEP_NEEDED = "Type your two-step code first.";
 
 /** On the real database a photo is always a stored name (see src/lib/photos.ts), never an image in the row. */
 export function badPhoto(value: unknown, depth = 0): boolean {
@@ -55,6 +57,7 @@ export async function handle(svc: MarketService, ctx: Ctx, method: string, rawAr
   }
 
   if (!allowed(ctx, method, args)) throw new HttpError(403, "Not allowed");
+  if (twoStep.has(method as Method) && !hasTwoStep(ctx)) throw new HttpError(403, TWO_STEP_NEEDED);
   const fn = (svc as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[method];
   if (typeof fn !== "function") throw new HttpError(404, "Unknown action");
   const result = await fn(...args);

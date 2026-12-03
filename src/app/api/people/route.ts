@@ -4,6 +4,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { grant, listPeople, revoke, type Role } from "@/data/supabase/people";
 import { getCtx } from "@/server/context";
+import { hasTwoStep } from "@/server/permissions";
 import { serverSql } from "@/server/db";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ async function admin() {
   const ctx = await getCtx(serverSql);
   if (!ctx) return { error: NextResponse.json({ error: "Please sign in" }, { status: 401 }) };
   if (!ctx.memberships.some((m) => m.role === "admin")) return { error: NextResponse.json({ error: "Only MarketBVI admins can manage people" }, { status: 403 }) };
+  if (!hasTwoStep(ctx)) return { error: NextResponse.json({ error: "Type your two-step code first." }, { status: 403 }) };
   return { ctx };
 }
 

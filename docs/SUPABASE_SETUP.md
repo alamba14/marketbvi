@@ -97,3 +97,12 @@ To stop it: `select cron.unschedule('marketbvi-due-jobs');`
 - Google Cloud project **MarketBVI**, OAuth client (Web), redirect URI `https://looqraehnxlatvqfbjpd.supabase.co/auth/v1/callback`. Client ID and secret are only in Supabase → Authentication → Providers → Google.
 - Supabase URL configuration: Site URL `https://marketbvi.vercel.app`; redirect URLs `/auth/callback` and `/reset`. Public email sign-up off.
 - Anyone with a Google account can sign in, but sees nothing until an admin gives them a role in **Team → account menu → People and access** (`/team/people`, table `people`, migration 0006).
+
+
+## Two-step codes (approvers and admins)
+Approving a pay run, "I've sent it to the bank", changing the card, People and access and Catalog import need a
+6-digit code from an authenticator app (Google or Microsoft Authenticator), once per sign-in. Each person sets it up
+the first time the app asks. Supabase's authenticator-app codes (TOTP) are on by default; nothing to switch on.
+
+**Someone lost or changed their phone:** Supabase → Authentication → Users → find them → remove their
+authenticator factor (or ask Claude to do it). Next time they approve, the app walks them through setup again.

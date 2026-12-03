@@ -20,6 +20,8 @@ export interface Ctx {
   name: string;
   email?: string;
   memberships: Membership[];
+  /** "aal2" once the person typed a two-step code in this session (Supabase MFA). */
+  aal?: "aal1" | "aal2";
 }
 
 const TEAM: Role[] = ["order_desk", "account_manager", "admin"];
@@ -93,6 +95,14 @@ export const rules: Record<Method, Rule> = {
   remindVendor: team,
   moveShipment: team,
 };
+
+/**
+ * Actions that move money or give access need a two-step code in this session, on top of the rule above:
+ * approving a pay run, telling the app it went to the bank, changing the card on file.
+ * (Admin screens — People and access, Catalog import — check the same in their own routes.)
+ */
+export const twoStep: ReadonlySet<Method> = new Set<Method>(["approvePaymentRun", "markRunSent", "setCard"]);
+export const hasTwoStep = (c: Ctx) => c.aal === "aal2";
 
 export function allowed(c: Ctx, method: string, args: unknown[]): boolean {
   const rule = (rules as Record<string, Rule | undefined>)[method];

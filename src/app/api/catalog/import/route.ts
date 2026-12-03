@@ -5,6 +5,7 @@ import { parseCsv, planImport } from "@/domain/catalogImport";
 import { applyImport } from "@/data/supabase/catalogSql";
 import { products as demoProducts } from "@/data/mock/seed";
 import { getCtx } from "@/server/context";
+import { hasTwoStep } from "@/server/permissions";
 import { serverSql } from "@/server/db";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export async function POST(req: NextRequest) {
   const ctx = await getCtx(serverSql);
   if (!ctx) return NextResponse.json({ error: "Please sign in" }, { status: 401 });
   if (!ctx.memberships.some((m) => m.role === "admin")) return NextResponse.json({ error: "Only MarketBVI admins can import the catalog" }, { status: 403 });
+  if (!hasTwoStep(ctx)) return NextResponse.json({ error: "Type your two-step code first." }, { status: 403 });
   try {
     const { csv, apply } = (await req.json()) as { csv: string; apply?: boolean };
     if (!csv || csv.length > 5_000_000) throw new Error("Attach the catalog CSV (up to 5 MB)");

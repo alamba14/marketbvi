@@ -15,11 +15,13 @@ export async function getCtx(getSql: () => Sql): Promise<Ctx | null> {
     "select role, property_id, vendor_id from memberships where user_id = $1",
     [user.id],
   );
+  const { data: level } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const meta = (user.user_metadata ?? {}) as { full_name?: string; name?: string };
   return {
     userId: user.id,
     name: meta.full_name || meta.name || user.email || "User",
     email: user.email ?? undefined,
+    aal: level?.currentLevel === "aal2" ? "aal2" : "aal1",
     memberships: rows.map((r) => ({ role: r.role, propertyId: r.property_id, vendorId: r.vendor_id })),
   };
 }

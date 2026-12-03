@@ -2,14 +2,35 @@
 // Buyer Pay: what is owed to whom this month, one approval for the bank file,
 // and every MarketBVI card charge and refund. Goods money never goes through MarketBVI.
 import { useState } from "react";
-import { Button, Card, Chevron, Empty, Pill, Row, Screen, SectionLabel, Title, cx } from "@/components/ui";
+import {
+  Button,
+  Card,
+  Chevron,
+  Empty,
+  Pill,
+  Row,
+  Screen,
+  SectionLabel,
+  Title,
+  cx,
+} from "@/components/ui";
 import { finalGoods } from "@/domain/answers";
+import { TwoStepGate } from "@/components/TwoStep";
 import { DemoCardButtons } from "@/components/demo/DemoCardButtons";
 import { dataSource } from "@/lib/supabase";
 import { getRepo } from "@/data/repo";
 import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
 import { usd } from "@/domain/money";
-import { bankFileCsv, monthLabel, monthOf, payDateFor, previewDateFor, runStatus, runStatusLabel, statementsFor } from "@/domain/settle";
+import {
+  bankFileCsv,
+  monthLabel,
+  monthOf,
+  payDateFor,
+  previewDateFor,
+  runStatus,
+  runStatusLabel,
+  statementsFor,
+} from "@/domain/settle";
 import type { CardCharge } from "@/domain/types";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
@@ -30,25 +51,55 @@ export default function Pay() {
   const actor = { who: session.userName };
   const now = useNow();
   const today = todayISO(now);
-  const { data: property } = useRepo((r) => r.getProperty(propertyId), [propertyId]);
-  const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
-  const { data: full = [] } = useRepo(
-    async (r) => Promise.all((await r.listOrders(propertyId)).map((o) => r.getOrder(propertyId, o.id))).then((xs) => xs.flatMap((x) => (x ? x.vendorOrders : []))),
+  const { data: property } = useRepo(
+    (r) => r.getProperty(propertyId),
     [propertyId],
   );
-  const { data: runs = [] } = useRepo((r) => r.listPaymentRuns(propertyId), [propertyId]);
-  const { data: charges = [] } = useRepo((r) => r.listCardCharges(propertyId), [propertyId]);
+  const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
+  const { data: full = [] } = useRepo(
+    async (r) =>
+      Promise.all(
+        (await r.listOrders(propertyId)).map((o) =>
+          r.getOrder(propertyId, o.id),
+        ),
+      ).then((xs) => xs.flatMap((x) => (x ? x.vendorOrders : []))),
+    [propertyId],
+  );
+  const { data: runs = [] } = useRepo(
+    (r) => r.listPaymentRuns(propertyId),
+    [propertyId],
+  );
+  const { data: charges = [] } = useRepo(
+    (r) => r.listCardCharges(propertyId),
+    [propertyId],
+  );
   const { data: card } = useRepo((r) => r.getCard(propertyId), [propertyId]);
-  const months = [...new Set([...full.map((v) => monthOf(v.shipment.deliveryDate)), ...runs.map((r) => r.month)])].sort().reverse();
+  const months = [
+    ...new Set([
+      ...full.map((v) => monthOf(v.shipment.deliveryDate)),
+      ...runs.map((r) => r.month),
+    ]),
+  ]
+    .sort()
+    .reverse();
   const [picked, setPicked] = useState<string | null>(null);
   const month = picked && months.includes(picked) ? picked : months[0];
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
   if (!property) return null;
-  const vendorName = (id: string) => vendors.find((v) => v.id === id)?.name ?? id;
+  const vendorName = (id: string) =>
+    vendors.find((v) => v.id === id)?.name ?? id;
   const run = runs.find((r) => r.month === month);
-  const statements = month ? statementsFor(property, month, vendors, full, runs.filter((r) => r.month !== month)) : [];
+  const statements = month
+    ? statementsFor(
+        property,
+        month,
+        vendors,
+        full,
+        runs.filter((r) => r.month !== month),
+      )
+    : [];
   const toPay = statements.reduce((n, s) => n + s.toPay, 0);
   const status = month ? runStatus(property, month, run, today) : "open";
   const waiting = statements.reduce((n, s) => n + s.waiting.length, 0);
@@ -62,47 +113,125 @@ export default function Pay() {
     }
   }
 
-  const coming = statements.reduce((n, s) => n + s.waiting.reduce((m, v) => m + finalGoods(v), 0), 0);
+  const coming = statements.reduce(
+    (n, s) => n + s.waiting.reduce((m, v) => m + finalGoods(v), 0),
+    0,
+  );
   const held = statements.reduce((n, s) => n + s.held, 0);
   const total = (run ? run.total : toPay) + coming;
   const pay = month ? payDateFor(property, month) : today;
   const preview = month ? previewDateFor(property, month) : today;
-  const stage = run ? (run.sentAt ? 3 : 2) : today >= pay ? 1 : today >= preview ? 1 : 0;
+  const stage = run
+    ? run.sentAt
+      ? 3
+      : 2
+    : today >= pay
+      ? 1
+      : today >= preview
+        ? 1
+        : 0;
   const track: [string, string][] = [
     ["Preview", preview],
     ["You approve", pay],
     ["Your bank pays", pay],
   ];
-  const hist = runs.filter((r) => r.month !== month).sort((x, y) => y.month.localeCompare(x.month));
+  const hist = runs
+    .filter((r) => r.month !== month)
+    .sort((x, y) => y.month.localeCompare(x.month));
   const nVend = statements.filter((st) => st.toPay > 0).length;
   const lines = run
-    ? run.lines.map((l) => ({ vendorId: l.vendorId, toPay: l.total, held: l.held.reduce((n, h) => n + h.amount, 0), invoices: l.invoices.map((i) => ({ number: `INV-${i.vendorOrderId}`, amount: i.amount, date: "" })), credits: l.credits.reduce((n, c) => n + c.amount, 0), released: l.released.reduce((n, x) => n + x.amount, 0), receivedAt: l.receivedAt }))
-    : statements.map((st) => ({ vendorId: st.vendorId, toPay: st.toPay, held: st.held, invoices: st.invoices.map((i) => ({ number: i.number, amount: i.amount, date: i.vo.shipment.deliveryDate })), credits: st.credits, released: st.releasedTotal, receivedAt: undefined as string | undefined }));
-  const cardThisMonth = charges.filter((c) => c.status !== "failed" && (c.deliveryDate ?? c.weekOf ?? "").startsWith(month ?? "")).reduce((n, c) => n + c.amount, 0);
+    ? run.lines.map((l) => ({
+        vendorId: l.vendorId,
+        toPay: l.total,
+        held: l.held.reduce((n, h) => n + h.amount, 0),
+        invoices: l.invoices.map((i) => ({
+          number: `INV-${i.vendorOrderId}`,
+          amount: i.amount,
+          date: "",
+        })),
+        credits: l.credits.reduce((n, c) => n + c.amount, 0),
+        released: l.released.reduce((n, x) => n + x.amount, 0),
+        receivedAt: l.receivedAt,
+      }))
+    : statements.map((st) => ({
+        vendorId: st.vendorId,
+        toPay: st.toPay,
+        held: st.held,
+        invoices: st.invoices.map((i) => ({
+          number: i.number,
+          amount: i.amount,
+          date: i.vo.shipment.deliveryDate,
+        })),
+        credits: st.credits,
+        released: st.releasedTotal,
+        receivedAt: undefined as string | undefined,
+      }));
+  const cardThisMonth = charges
+    .filter(
+      (c) =>
+        c.status !== "failed" &&
+        (c.deliveryDate ?? c.weekOf ?? "").startsWith(month ?? ""),
+    )
+    .reduce((n, c) => n + c.amount, 0);
 
   return (
     <Screen>
       {!month ? (
         <>
           <Title>Pay</Title>
-          <Empty title="Nothing to pay yet">Each vendor&rsquo;s invoices collect here through the month.</Empty>
+          <Empty title="Nothing to pay yet">
+            Each vendor&rsquo;s invoices collect here through the month.
+          </Empty>
         </>
       ) : (
         <>
-          <Title size="money" kicker="Still to settle" sub="across vendors, before credits and fees">
+          <Title
+            size="money"
+            kicker="Still to settle"
+            sub="across vendors, before credits and fees"
+          >
             {usd(total)}
           </Title>
           <ul className="mt-1 mb-[18px]">
             {[
-              ["bg-palm", "Next pay day", "checked in, ready to approve", run ? run.total : toPay],
-              ["bg-mango", "On the way", `${waiting} deliver${waiting === 1 ? "y" : "ies"}, added after check-in`, coming],
-              ...(held ? [["bg-coral", "On hold", "credit being decided, within 48 h", held] as const] : []),
+              [
+                "bg-palm",
+                "Next pay day",
+                "checked in, ready to approve",
+                run ? run.total : toPay,
+              ],
+              [
+                "bg-mango",
+                "On the way",
+                `${waiting} deliver${waiting === 1 ? "y" : "ies"}, added after check-in`,
+                coming,
+              ],
+              ...(held
+                ? [
+                    [
+                      "bg-coral",
+                      "On hold",
+                      "credit being decided, within 48 h",
+                      held,
+                    ] as const,
+                  ]
+                : []),
             ].map(([dot, t, e, v]) => (
-              <li key={t as string} className="flex items-center gap-3 border-b border-line py-2.5">
-                <span className={cx("h-2.5 w-2.5 shrink-0 rounded-full", dot as string)} />
+              <li
+                key={t as string}
+                className="flex items-center gap-3 border-b border-line py-2.5"
+              >
+                <span
+                  className={cx(
+                    "h-2.5 w-2.5 shrink-0 rounded-full",
+                    dot as string,
+                  )}
+                />
                 <span className="flex-1">
                   {t}
-                  <em className="block text-[13.5px] text-mist not-italic">{e}</em>
+                  <em className="block text-[13.5px] text-mist not-italic">
+                    {e}
+                  </em>
                 </span>
                 <b className="font-semibold tabular">{usd(v as number)}</b>
               </li>
@@ -112,7 +241,14 @@ export default function Pay() {
           {months.length > 1 && (
             <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">
               {months.map((m) => (
-                <button key={m} onClick={() => setPicked(m)} className={cx("min-h-10 shrink-0 rounded-full px-3.5 text-[14.5px] font-medium", m === month ? "bg-ink text-white" : "bg-white")}>
+                <button
+                  key={m}
+                  onClick={() => setPicked(m)}
+                  className={cx(
+                    "min-h-10 shrink-0 rounded-full px-3.5 text-[14.5px] font-medium",
+                    m === month ? "bg-ink text-white" : "bg-white",
+                  )}
+                >
                   {monthLabel(m)}
                 </button>
               ))}
@@ -122,12 +258,26 @@ export default function Pay() {
           <section className="rounded-[24px] bg-white px-[18px] pt-[18px] pb-3">
             <div className="flex items-baseline justify-between gap-2.5">
               <h2 className="text-[21px] font-bold">{monthLabel(month)}</h2>
-              <span className="text-[14.5px] text-mist">{runStatusLabel[status]}</span>
+              <span className="text-[14.5px] text-mist">
+                {runStatusLabel[status]}
+              </span>
             </div>
             <ol className="mt-3.5 mb-1.5 flex gap-1.5">
               {track.map(([t, d], i) => (
-                <li key={t} className={cx("flex-1 border-t-4 pt-[7px] text-[13px] text-mist", i < stage ? "border-palm" : i === stage ? "border-mango" : "border-line")}>
-                  <b className="block text-[13.5px] font-semibold text-ink">{t}</b>
+                <li
+                  key={t}
+                  className={cx(
+                    "flex-1 border-t-4 pt-[7px] text-[13px] text-mist",
+                    i < stage
+                      ? "border-palm"
+                      : i === stage
+                        ? "border-mango"
+                        : "border-line",
+                  )}
+                >
+                  <b className="block text-[13.5px] font-semibold text-ink">
+                    {t}
+                  </b>
                   {formatDay(d).replace(/^(\w{3})\w*/, "$1")}
                 </li>
               ))}
@@ -135,12 +285,20 @@ export default function Pay() {
             <ul className="mt-2">
               {lines.map((l) => (
                 <li key={l.vendorId} className="border-b border-line">
-                  <button onClick={() => setOpen(open === l.vendorId ? null : l.vendorId)} aria-expanded={open === l.vendorId} className="flex min-h-14 w-full items-center gap-2.5 py-3 text-left">
+                  <button
+                    onClick={() =>
+                      setOpen(open === l.vendorId ? null : l.vendorId)
+                    }
+                    aria-expanded={open === l.vendorId}
+                    className="flex min-h-14 w-full items-center gap-2.5 py-3 text-left"
+                  >
                     <span className="flex-1">
                       {vendorName(l.vendorId)}
                       <em className="block text-[13px] text-mist not-italic">
-                        {l.invoices.length} invoice{l.invoices.length === 1 ? "" : "s"}
-                        {l.credits > 0 && `, ${usd(l.credits)} credit taken off`}
+                        {l.invoices.length} invoice
+                        {l.invoices.length === 1 ? "" : "s"}
+                        {l.credits > 0 &&
+                          `, ${usd(l.credits)} credit taken off`}
                         {l.released > 0 && `, ${usd(l.released)} released`}
                         {l.held > 0 && `, ${usd(l.held)} held back`}
                       </em>
@@ -151,12 +309,21 @@ export default function Pay() {
                   {open === l.vendorId && (
                     <ul className="mb-3 mr-7 border-t border-dashed border-line pb-1">
                       {l.invoices.map((i) => (
-                        <li key={i.number} className="flex gap-2 pt-2 text-[14px]">
+                        <li
+                          key={i.number}
+                          className="flex gap-2 pt-2 text-[14px]"
+                        >
                           <span className="flex-1">
                             {i.number}
-                            {i.date && <span className="text-mist">, {formatDay(i.date)}</span>}
+                            {i.date && (
+                              <span className="text-mist">
+                                , {formatDay(i.date)}
+                              </span>
+                            )}
                           </span>
-                          <b className="font-semibold tabular">{usd(i.amount)}</b>
+                          <b className="font-semibold tabular">
+                            {usd(i.amount)}
+                          </b>
                         </li>
                       ))}
                     </ul>
@@ -166,37 +333,83 @@ export default function Pay() {
               <li className="flex items-center gap-2.5 py-3">
                 <span className="flex-1">
                   MarketBVI charges
-                  <em className="block text-[13px] text-mist not-italic">already on your card, per order</em>
+                  <em className="block text-[13px] text-mist not-italic">
+                    already on your card, per order
+                  </em>
                 </span>
-                <b className="font-semibold text-mist tabular">{usd(cardThisMonth)}</b>
+                <b className="font-semibold text-mist tabular">
+                  {usd(cardThisMonth)}
+                </b>
               </li>
             </ul>
-            {error && <p className="mt-2 text-center text-[14px] font-semibold text-coral">{error}</p>}
-            {!run ? (
-              <>
-                <Button size="big" disabled={toPay <= 0} onClick={() => act(() => getRepo().approvePaymentRun(propertyId, month, actor))}>
-                  Approve {usd(toPay)} to {nVend} vendor{nVend === 1 ? "" : "s"}
-                </Button>
-                <p className="text-center text-[13.5px] text-mist">
-                  Approve by noon {formatDay(pay)}. Your bank ({property.bank}) sends each vendor its amount. Approver {property.approver}, backup {property.backupApprover}.
-                  {today < preview && toPay > 0 && ` Usually approved from ${formatDay(preview)}.`}
-                </p>
-              </>
+            {error && (
+              <p className="mt-2 text-center text-[14px] font-semibold text-coral">
+                {error}
+              </p>
+            )}
+            {run?.sentAt ? (
+              <p className="mt-3 text-center text-[14px] text-palm">
+                ✓ Approved by {run.approvedBy}, sent to the bank by {run.sentBy}
+                , {formatTimestamp(run.sentAt)}. Vendors get a remittance
+                advice.
+              </p>
+            ) : toPay <= 0 && !run ? (
+              <p className="mt-3 text-center text-[13.5px] text-mist">
+                Nothing to approve for this month yet.
+              </p>
             ) : (
-              <>
-                <Button variant="secondary" full className="mt-3" onClick={() => download(`${run.id}.csv`, bankFileCsv(run, property, vendors))}>
-                  Download bank file (CSV)
-                </Button>
-                {!run.sentAt ? (
-                  <Button size="big" onClick={() => act(() => getRepo().markRunSent(propertyId, run.id, actor))}>
-                    I&rsquo;ve sent it to the bank
-                  </Button>
+              <TwoStepGate what={run ? "send the payment" : "approve payments"}>
+                {!run ? (
+                  <>
+                    <Button
+                      size="big"
+                      disabled={toPay <= 0}
+                      onClick={() =>
+                        act(() =>
+                          getRepo().approvePaymentRun(propertyId, month, actor),
+                        )
+                      }
+                    >
+                      Approve {usd(toPay)} to {nVend} vendor
+                      {nVend === 1 ? "" : "s"}
+                    </Button>
+                    <p className="text-center text-[13.5px] text-mist">
+                      Approve by noon {formatDay(pay)}. Your bank (
+                      {property.bank}) sends each vendor its amount. Approver{" "}
+                      {property.approver}, backup {property.backupApprover}.
+                      {today < preview &&
+                        toPay > 0 &&
+                        ` Usually approved from ${formatDay(preview)}.`}
+                    </p>
+                  </>
                 ) : (
-                  <p className="mt-3 text-center text-[14px] text-palm">
-                    ✓ Approved by {run.approvedBy}, sent to the bank by {run.sentBy}, {formatTimestamp(run.sentAt)}. Vendors get a remittance advice.
-                  </p>
+                  <>
+                    <Button
+                      variant="secondary"
+                      full
+                      className="mt-3"
+                      onClick={() =>
+                        download(
+                          `${run.id}.csv`,
+                          bankFileCsv(run, property, vendors),
+                        )
+                      }
+                    >
+                      Download bank file (CSV)
+                    </Button>
+                    <Button
+                      size="big"
+                      onClick={() =>
+                        act(() =>
+                          getRepo().markRunSent(propertyId, run.id, actor),
+                        )
+                      }
+                    >
+                      I&rsquo;ve sent it to the bank
+                    </Button>
+                  </>
                 )}
-              </>
+              </TwoStepGate>
             )}
           </section>
         </>
@@ -211,14 +424,28 @@ export default function Pay() {
             const o = open === r.id;
             return (
               <li key={r.id} className="border-b border-line last:border-b-0">
-                <button onClick={() => setOpen(o ? null : r.id)} aria-expanded={o} className="flex min-h-14 w-full items-center gap-2.5 py-3.5 text-left">
+                <button
+                  onClick={() => setOpen(o ? null : r.id)}
+                  aria-expanded={o}
+                  className="flex min-h-14 w-full items-center gap-2.5 py-3.5 text-left"
+                >
                   <span className="min-w-0 flex-1">
                     <span className="flex justify-between gap-2.5">
-                      <b className="font-display text-[16.5px] font-bold">{monthLabel(r.month)}</b>
+                      <b className="font-display text-[16.5px] font-bold">
+                        {monthLabel(r.month)}
+                      </b>
                       <b className="tabular">{usd(r.total)}</b>
                     </span>
                     <span className="mt-1 flex flex-wrap items-center gap-2">
-                      <Pill tone={allRec ? "palm" : r.sentAt ? "mango" : "grey"}>{allRec ? "Paid" : r.sentAt ? `Paid, ${nrec} of ${r.lines.length} confirmed` : "Bank sending"}</Pill>
+                      <Pill
+                        tone={allRec ? "palm" : r.sentAt ? "mango" : "grey"}
+                      >
+                        {allRec
+                          ? "Paid"
+                          : r.sentAt
+                            ? `Paid, ${nrec} of ${r.lines.length} confirmed`
+                            : "Bank sending"}
+                      </Pill>
                       <small className="text-[12.5px] text-mist">
                         {r.lines.length} vendors, approved by {r.approvedBy}
                       </small>
@@ -229,9 +456,16 @@ export default function Pay() {
                 {o && (
                   <ul className="mr-7 border-t border-dashed border-line pb-3.5">
                     {r.lines.map((l) => (
-                      <li key={l.vendorId} className="flex gap-2 pt-2 text-[14px]">
+                      <li
+                        key={l.vendorId}
+                        className="flex gap-2 pt-2 text-[14px]"
+                      >
                         <span className="flex-1">{vendorName(l.vendorId)}</span>
-                        <span className={l.receivedAt ? "text-palm" : "text-mist"}>{l.receivedAt ? "received" : "waiting for vendor"}</span>
+                        <span
+                          className={l.receivedAt ? "text-palm" : "text-mist"}
+                        >
+                          {l.receivedAt ? "received" : "waiting for vendor"}
+                        </span>
                         <b className="font-semibold tabular">{usd(l.total)}</b>
                       </li>
                     ))}
@@ -242,21 +476,34 @@ export default function Pay() {
           })}
         </ul>
       ) : (
-        <p className="text-[13.5px] text-mist">Your past pay days will show here.</p>
+        <p className="text-[13.5px] text-mist">
+          Your past pay days will show here.
+        </p>
       )}
 
       <SectionLabel>MarketBVI charges</SectionLabel>
       <Card>
-        <span className="block font-semibold">{card ? `${card.brand} •••• ${card.last4}` : "No card on file"}</span>
-        <span className="text-[13.5px] text-mist">Charged per order when vendors confirm. The card processor holds the card.</span>
-        {dataSource === "mock" && <DemoCardButtons propertyId={propertyId} actor={actor} />}
+        <span className="block font-semibold">
+          {card ? `${card.brand} •••• ${card.last4}` : "No card on file"}
+        </span>
+        <span className="text-[13.5px] text-mist">
+          Charged per order when vendors confirm. The card processor holds the
+          card.
+        </span>
+        {dataSource === "mock" && (
+          <DemoCardButtons propertyId={propertyId} actor={actor} />
+        )}
       </Card>
       {charges.length === 0 ? (
         <p className="mt-3 text-mist">No charges yet.</p>
       ) : (
         <ul className="mt-3 space-y-2">
           {charges.map((c) => (
-            <ChargeRow key={c.id} c={c} onRetry={() => act(() => getRepo().retryCharge(c.id, actor))} />
+            <ChargeRow
+              key={c.id}
+              c={c}
+              onRetry={() => act(() => getRepo().retryCharge(c.id, actor))}
+            />
           ))}
         </ul>
       )}
@@ -265,10 +512,19 @@ export default function Pay() {
 }
 
 function ChargeRow({ c, onRetry }: { c: CardCharge; onRetry: () => void }) {
-  const title = c.kind === "order" ? `${c.orderId} · ${c.deliveryDate && formatDay(c.deliveryDate)}` : `Weekly adjustment · week of ${c.weekOf && formatDay(c.weekOf)}`;
+  const title =
+    c.kind === "order"
+      ? `${c.orderId} · ${c.deliveryDate && formatDay(c.deliveryDate)}`
+      : `Weekly adjustment · week of ${c.weekOf && formatDay(c.weekOf)}`;
   return (
     <li>
-      <Card className={c.status === "failed" ? "shadow-[inset_4px_0_0_var(--color-coral)]" : ""}>
+      <Card
+        className={
+          c.status === "failed"
+            ? "shadow-[inset_4px_0_0_var(--color-coral)]"
+            : ""
+        }
+      >
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="font-semibold">{title}</p>
@@ -277,22 +533,58 @@ function ChargeRow({ c, onRetry }: { c: CardCharge; onRetry: () => void }) {
             </p>
           </div>
           <span className="text-right">
-            <span className={cx("block font-semibold tabular-nums", c.amount < 0 && "text-palm")}>{c.amount < 0 ? `− ${usd(-c.amount)}` : usd(c.amount)}</span>
-            <Pill tone={c.status === "failed" ? "coral" : c.status === "refunded" ? "palm" : "grey"}>{c.status === "failed" ? "Failed" : c.status === "refunded" ? "Refunded" : "Charged"}</Pill>
+            <span
+              className={cx(
+                "block font-semibold tabular-nums",
+                c.amount < 0 && "text-palm",
+              )}
+            >
+              {c.amount < 0 ? `− ${usd(-c.amount)}` : usd(c.amount)}
+            </span>
+            <Pill
+              tone={
+                c.status === "failed"
+                  ? "coral"
+                  : c.status === "refunded"
+                    ? "palm"
+                    : "grey"
+              }
+            >
+              {c.status === "failed"
+                ? "Failed"
+                : c.status === "refunded"
+                  ? "Refunded"
+                  : "Charged"}
+            </Pill>
           </span>
         </div>
         <div className="mt-2 text-sm">
-          <Row label={c.kind === "order" ? "Service charge" : "Service charge recalculated"} value={usd(c.service)} />
-          {c.gunCreek > 0 && <Row label="Gun Creek hand-over" value={usd(c.gunCreek)} />}
-          {c.freight > 0 && <Row label="Speedy's freight" value={usd(c.freight)} />}
+          <Row
+            label={
+              c.kind === "order"
+                ? "Service charge"
+                : "Service charge recalculated"
+            }
+            value={usd(c.service)}
+          />
+          {c.gunCreek > 0 && (
+            <Row label="Gun Creek hand-over" value={usd(c.gunCreek)} />
+          )}
+          {c.freight > 0 && (
+            <Row label="Speedy's freight" value={usd(c.freight)} />
+          )}
           <Row label="Card fee 3.5%" value={usd(c.cardFee)} />
         </div>
         {c.status === "failed" && (
           <div className="mt-2">
             <p className="text-sm text-coral">
-              {c.failReason}. The order still goes out. We retry every 24 h; new orders pause after 3 days.
+              {c.failReason}. The order still goes out. We retry every 24 h; new
+              orders pause after 3 days.
             </p>
-            <button onClick={onRetry} className="mt-2 min-h-10 rounded-xl bg-coral px-3 text-sm font-semibold text-white">
+            <button
+              onClick={onRetry}
+              className="mt-2 min-h-10 rounded-xl bg-coral px-3 text-sm font-semibold text-white"
+            >
               Retry now
             </button>
           </div>
