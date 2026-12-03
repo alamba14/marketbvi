@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { OrderMessages } from "@/components/OrderMessages";
 import { OrderVendorCards } from "@/components/OrderVendorCards";
 import { Icon } from "@/components/Icon";
@@ -17,6 +17,7 @@ import { plannerSettings } from "@/domain/settings";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
+import { keepCheckInCopy, keepScreens } from "@/state/offlineCheckIn";
 
 function OrderDetail() {
   const { id } = useParams<{ id: string }>();
@@ -29,6 +30,12 @@ function OrderDetail() {
   const { data: property } = useRepo((r) => r.getProperty(propertyId), [propertyId]);
   const now = useNow();
   const { data: charges = [] } = useRepo((r) => r.listCardCharges(propertyId), [propertyId]);
+  // Keep what check-in needs on the phone, so the kitchen can check in with no signal.
+  useEffect(() => {
+    if (!data || !products.length) return;
+    keepCheckInCopy(data, vendors, products);
+    keepScreens(data.vendorOrders.filter((v) => !v.checkIn && ["dropped", "in_transit", "handed_over"].includes(v.status)).map((v) => `/buyer/orders/${data.order.id}/check-in/${v.id}`));
+  }, [data, vendors, products]);
 
   if (loading || !property) return null;
   if (!data)

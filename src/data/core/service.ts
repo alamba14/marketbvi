@@ -10,9 +10,9 @@ import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types
 import { adjustmentsDue, buildPaymentRun, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
 import { paySettings } from "@/domain/settings";
 import type { CardProcessor } from "./cardProcessor";
-import { answerCredit, applyCheckIn, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel } from "@/domain/delivery";
+import { answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel } from "@/domain/delivery";
 import { deliverySettings } from "@/domain/settings";
-import { formatDay, todayISO } from "@/domain/dates";
+import { formatDay, formatTime, todayISO } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
 import { moveShipment as planMove } from "@/domain/reroute";
 import type { MarketRepo } from "../repo";
@@ -427,8 +427,11 @@ const service: MarketService = {
     const db = await store.load();
     const vo = db.vendorOrders.find((v) => v.id === vendorOrderId && v.propertyId === propertyId);
     if (!vo) throw new Error("Order not found");
-    const at = new Date().toISOString();
-    const next = applyCheckIn(vo, input, actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : actor.who, at);
+    const now = new Date();
+    const { at, offline } = checkInTime(vo, input.offlineAt, now);
+    const { offlineAt: _sent, ...checked } = input;
+    void _sent;
+    const next = applyCheckIn(vo, checked, actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : actor.who, at);
     const vendor = vendors.find((v) => v.id === vo.vendorId)!;
     const property = properties.find((p) => p.id === propertyId)!;
     const vendorOrders = db.vendorOrders.map((v) => (v.id === next.id ? next : v));
@@ -437,7 +440,8 @@ const service: MarketService = {
       {
         at, ...actorFields(actor),
         text: `${vendor.name} checked in by ${next.checkIn!.signedBy}: ${input.boxes} box${input.boxes === 1 ? "" : "es"}` +
-          (newCredits.length ? `, ${newCredits.length} problem${newCredits.length === 1 ? "" : "s"} — credit requested: ` + newCredits.map((c) => `${reasonLabel[c.reason]} ${c.qty} × ${vo.lines.find((l) => l.id === c.lineId)?.name} (${usd(c.amount)})`).join("; ") : ", all good"),
+          (newCredits.length ? `, ${newCredits.length} problem${newCredits.length === 1 ? "" : "s"} — credit requested: ` + newCredits.map((c) => `${reasonLabel[c.reason]} ${c.qty} × ${vo.lines.find((l) => l.id === c.lineId)?.name} (${usd(c.amount)})`).join("; ") : ", all good")+
+          (offline ? ` (done at ${formatTime(new Date(at))} with no signal, sent at ${formatTime(now)})` : ""),
       },
     ];
     const problems = [...db.problems];

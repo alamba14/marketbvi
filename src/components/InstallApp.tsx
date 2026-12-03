@@ -15,7 +15,7 @@ const isIos = () => typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test
 /** Mounted once in the root layout. */
 export function AppShell() {
   useEffect(() => {
-    if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("/sw.js").catch(() => {});
     useInstall.setState({ installed: standalone() });
     const onPrompt = (e: Event) => {
       e.preventDefault();

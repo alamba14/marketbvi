@@ -175,6 +175,24 @@ export interface CheckInInput {
   tempF?: number;
   signedBy: string;
   lines: CheckInLine[];
+  /** When the kitchen actually checked in, if it was saved on the phone with no signal and sent later. */
+  offlineAt?: string;
+}
+
+/**
+ * When a check-in counts from. Normally now. A check-in saved with no signal keeps the time it was
+ * done, if that time is believable: not in the future, not before the boxes were last counted,
+ * and not more than the auto-accept window ago. Otherwise now.
+ */
+export function checkInTime(vo: VendorOrder, offlineAt: string | undefined, now: Date, s = deliverySettings): { at: string; offline: boolean } {
+  const nowIso = now.toISOString();
+  if (!offlineAt) return { at: nowIso, offline: false };
+  const t = Date.parse(offlineAt);
+  if (Number.isNaN(t)) return { at: nowIso, offline: false };
+  const last = [...vo.checkpoints].reverse()[0];
+  const earliest = Math.max(last ? Date.parse(last.at) : 0, now.getTime() - s.autoAcceptHours * HOUR);
+  if (t > now.getTime() + 5 * 60_000 || t < earliest) return { at: nowIso, offline: false };
+  return { at: new Date(Math.min(t, now.getTime())).toISOString(), offline: true };
 }
 
 /** Lines the kitchen checks: everything actually sent (qty > 0). */

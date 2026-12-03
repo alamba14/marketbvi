@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
 import { DueJobs } from "@/components/DueJobs";
+import { OutboxBanner, OutboxSync } from "@/components/Outbox";
 import { TopBar } from "@/components/TopBar";
 import { useRepo } from "@/state/useRepo";
 import { useCart, useHydrated, useSession } from "@/state/stores";
@@ -24,7 +25,9 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
   return (
     <>
       <DueJobs />
+      <OutboxSync />
       <TopBar who={property?.name.replace("Rosewood ", "")} />
+      <OutboxBanner />
       {children}
       <BottomTabs
         tabs={[

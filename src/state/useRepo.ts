@@ -7,7 +7,7 @@ export function useRepo<T>(load: (repo: MarketRepo) => Promise<T>, deps: unknown
   const [data, setData] = useState<T>();
   const [loading, setLoading] = useState(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const run = useCallback(() => load(getRepo()).then((d) => { setData(d); setLoading(false); }), deps);
+  const run = useCallback(() => load(getRepo()).then((d) => { setData(d); setLoading(false); }).catch(() => { /* no signal or refused: keep what's shown */ }), deps);
   useEffect(() => {
     run();
     return getRepo().subscribe(run);

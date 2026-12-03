@@ -1,9 +1,10 @@
 "use client";
 // Kitchen check-in: count the boxes first, then each line OK or Problem (photo, except short), sign.
+// Works with no signal: opens from the copy kept on the phone, saves to the outbox, sends later.
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BigCounter } from "@/components/BigCounter";
 import { BoxChain } from "@/components/BoxChain";
 import { PhotoInput } from "@/components/PhotoInput";
@@ -15,7 +16,27 @@ import { hasColdLines, linesToCheck, readyToCheckIn, reasonLabel, validateCheckI
 import { usd } from "@/domain/money";
 import type { CheckInLine, CheckInReason } from "@/domain/types";
 import { useSession } from "@/state/stores";
-import { useRepo } from "@/state/useRepo";
+import { isInlinePhoto } from "@/lib/photos";
+import { dropWaiting, isNoSignal, readCheckInCopy, saveForLater, sendWaiting, useOutbox, type CheckInCopy } from "@/state/offlineCheckIn";
+
+/** Live data when there is signal; the copy kept on the phone when there isn't. */
+function useCheckInData(propertyId: string, orderId: string, voId: string) {
+  const [state, setState] = useState<{ loading: boolean; copy?: Omit<CheckInCopy, "vendor" | "savedAt"> & { vendors: CheckInCopy["vendor"][] }; offline: boolean }>({ loading: true, offline: false });
+  useEffect(() => {
+    let live = true;
+    const repo = getRepo();
+    Promise.all([repo.getOrder(propertyId, orderId), repo.listVendors(), repo.listProducts(propertyId)])
+      .then(([data, vendors, products]) => live && setState({ loading: false, offline: false, copy: data ? { data, vendors, products } : undefined }))
+      .catch(() => {
+        const c = readCheckInCopy(voId);
+        if (live) setState({ loading: false, offline: true, copy: c ? { data: c.data, vendors: [c.vendor], products: c.products } : undefined });
+      });
+    return () => {
+      live = false;
+    };
+  }, [propertyId, orderId, voId]);
+  return state;
+}
 
 const reasons = Object.keys(reasonLabel) as CheckInReason[];
 
@@ -24,9 +45,11 @@ export default function CheckInPage() {
   const router = useRouter();
   const session = useSession((s) => s.session)!;
   const propertyId = session.propertyId!;
-  const { data, loading } = useRepo((r) => r.getOrder(propertyId, id), [propertyId, id]);
-  const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
-  const { data: products = [] } = useRepo((r) => r.listProducts(propertyId), [propertyId]);
+  const { loading, copy, offline } = useCheckInData(propertyId, id, voId);
+  const data = copy?.data;
+  const vendors = (copy?.vendors ?? []).filter(Boolean) as NonNullable<CheckInCopy["vendor"]>[];
+  const products = copy?.products ?? [];
+  const waiting = useOutbox((s) => s.items.find((i) => i.voId === voId));
   const [boxes, setBoxes] = useState(0);
   const [tempF, setTempF] = useState<string>("");
   const [lines, setLines] = useState<Record<string, CheckInLine>>({});
@@ -35,9 +58,36 @@ export default function CheckInPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  if (loading) return null;
+  if (loading) return <Screen><p className="mt-8 text-center text-mist">Opening check-in…</p></Screen>;
+  const back = (
+    <Link href={`/buyer/orders/${id}`} className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"><Icon name="back" size={20} /> Order</Link>
+  );
+  if (waiting)
+    return (
+      <Screen>
+        {back}
+        {waiting.failed ? (
+          <Empty title="This check-in wasn't accepted">
+            {waiting.failed}
+            <Button full className="mt-4" onClick={() => dropWaiting(voId)}>Check in again</Button>
+          </Empty>
+        ) : (
+          <Empty title="Saved on this phone">
+            Your check-in of {waiting.vendorName} is saved. It sends by itself when there is signal — keep the app on this phone until then.
+          </Empty>
+        )}
+      </Screen>
+    );
   const vo = data?.vendorOrders.find((v) => v.id === voId);
-  if (!data || !vo) return <Screen><Empty title="Delivery not found" /></Screen>;
+  if (!data || !vo)
+    return (
+      <Screen>
+        {back}
+        <Empty title={offline ? "No signal" : "Delivery not found"}>
+          {offline ? "This delivery wasn't kept on this phone. Open the order once with signal (before the boxes arrive) and check-in will work without signal." : undefined}
+        </Empty>
+      </Screen>
+    );
   const vendor = vendors.find((v) => v.id === vo.vendorId);
   if (!readyToCheckIn(vo)) {
     return (
@@ -66,10 +116,22 @@ export default function CheckInPage() {
     if (errors.length) return;
     setSaving(true);
     setError(null);
+    const later = () => {
+      saveForLater({ voId: vo!.id, orderId: id, propertyId, vendorName: vendor?.name ?? "this delivery", input, who: session.userName });
+      setSaving(false);
+    };
+    // No signal, or a photo that couldn't upload yet: save on the phone and let the outbox send it.
+    if (offline || input.lines.some((l) => l.photo && isInlinePhoto(l.photo))) {
+      later();
+      sendWaiting();
+      return;
+    }
     try {
       await getRepo().checkIn(propertyId, vo!.id, input, { who: session.userName });
+      sendWaiting();
       router.push(`/buyer/orders/${id}`);
     } catch (e) {
+      if (isNoSignal(e)) return later();
       setError(e instanceof Error ? e.message : "Something went wrong");
       setSaving(false);
     }
@@ -79,6 +141,11 @@ export default function CheckInPage() {
     <Screen className="pb-44">
       <Link href={`/buyer/orders/${id}`} className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"><Icon name="back" size={20} /> Order</Link>
       <Title kicker={`${vo.id} · ${formatDay(vo.shipment.deliveryDate)}`}>Check in {vendor?.name}</Title>
+      {offline && (
+        <div className="mb-3 rounded-2xl bg-sand px-4 py-3 text-[14.5px]">
+          <b>No signal.</b> Check in as usual — it&rsquo;s saved on this phone and sent when signal is back.
+        </div>
+      )}
       <Card>
         <p className="text-[15px] text-mist">{handedTo ? `Handed to ${handedTo} at Gun Creek.` : `At ${vo.shipment.arrivesAt}.`} Count the boxes before you open them.</p>
         <BoxChain vo={vo} />
@@ -145,7 +212,7 @@ export default function CheckInPage() {
                       <Stepper zeroAsAdd={false} value={r.qty ?? 0} max={send.qty} unit={send.unit} onChange={(q) => set(line.id, { qty: q })} />
                     </div>
                     <input value={r.note ?? ""} onChange={(e) => set(line.id, { note: e.target.value || undefined })} placeholder="Note (optional)" className="h-11 w-full rounded-2xl bg-white px-3 text-sm" />
-                    <PhotoInput value={r.photo} onChange={(photo) => set(line.id, { photo })} label={r.reason === "short" ? "Photo (optional)" : "Photo (required)"} />
+                    <PhotoInput keepOffline value={r.photo} onChange={(photo) => set(line.id, { photo })} label={r.reason === "short" ? "Photo (optional)" : "Photo (required)"} />
                     {r.qty ? <p className="text-sm text-mist">Credit requested: {usd(r.qty * send.price)}</p> : null}
                   </div>
                 )}

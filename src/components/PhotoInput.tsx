@@ -30,17 +30,25 @@ async function load(file: File): Promise<HTMLImageElement> {
   }
 }
 
-async function store(file: File): Promise<string> {
+async function store(file: File, keepOffline: boolean): Promise<string> {
   const img = await load(file);
   if (dataSource === "mock") return toCanvas(img, 640).toDataURL("image/jpeg", 0.6);
+  // No signal (check-in only): keep a smaller copy on the phone; the outbox uploads it later.
+  const onPhone = () => toCanvas(img, 960).toDataURL("image/jpeg", 0.6);
+  if (keepOffline && navigator.onLine === false) return onPhone();
   const blob = await new Promise<Blob>((res, rej) => toCanvas(img, 1280).toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/jpeg", 0.72));
   const name = newPhotoName(new Date(), crypto.randomUUID());
-  const { error } = await supabaseBrowser().storage.from(PHOTO_BUCKET).upload(name, blob, { contentType: "image/jpeg" });
-  if (error) throw error;
+  try {
+    const { error } = await supabaseBrowser().storage.from(PHOTO_BUCKET).upload(name, blob, { contentType: "image/jpeg" });
+    if (error) throw error;
+  } catch (e) {
+    if (keepOffline) return onPhone();
+    throw e;
+  }
   return name;
 }
 
-export function PhotoInput({ value, onChange, label = "Add photo" }: { value?: string; onChange: (photo: string | undefined) => void; label?: string }) {
+export function PhotoInput({ value, onChange, label = "Add photo", keepOffline = false }: { value?: string; onChange: (photo: string | undefined) => void; label?: string; keepOffline?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -71,7 +79,7 @@ export function PhotoInput({ value, onChange, label = "Add photo" }: { value?: s
           setBusy(true);
           setFailed(false);
           try {
-            onChange(await store(f));
+            onChange(await store(f, keepOffline));
           } catch {
             setFailed(true);
           } finally {
