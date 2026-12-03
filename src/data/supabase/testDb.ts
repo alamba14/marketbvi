@@ -5,7 +5,7 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import type { Sql } from "./pgStore";
 
-const AUTH_STUB = `
+export const SUPABASE_STUB = `
 create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key, email text);
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -42,7 +42,7 @@ export function pgliteSql(db: PGlite | Parameters<Parameters<PGlite["transaction
 /** Fresh database: auth stub → migrations 0001… → seed. */
 export async function freshDb(opts: { seed?: boolean } = {}): Promise<{ db: PGlite; sql: Sql }> {
   const db = new PGlite();
-  await db.exec(AUTH_STUB);
+  await db.exec(SUPABASE_STUB);
   for (const f of migrationFiles()) {
     try {
       await db.exec(readFileSync(f, "utf8"));
