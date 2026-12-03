@@ -44,6 +44,18 @@ export function AccountMenu({ label }: { label?: string }) {
                 <Icon name="phone" size={18} /> Texts sent
               </Link>
             )}
+            {dataSource === "supabase" && (
+              <button
+                onClick={() => {
+                  // Keep the sign-in; go back to the role list (several roles = several choices).
+                  signOut();
+                  router.push("/");
+                }}
+                className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left font-semibold text-palm hover:bg-sea"
+              >
+                <Icon name="list" size={18} /> Switch role
+              </button>
+            )}
             <InstallAppItem className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left font-semibold text-palm hover:bg-sea" />
             <button
               onClick={async () => {

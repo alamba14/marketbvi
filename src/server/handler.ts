@@ -62,6 +62,15 @@ export async function handle(svc: MarketService, ctx: Ctx, method: string, rawAr
   if (typeof fn !== "function") throw new HttpError(404, "Unknown action");
   const result = await fn(...args);
 
+  if (!isTeam(ctx) && (method === "listProperties" || method === "listVendors" || method === "listProducts")) {
+    const [props, vendors] = await Promise.all([svc.listProperties(), svc.listVendors()]);
+    const testIds = new Set([...props.filter((p) => p.test).map((p) => p.id), ...vendors.filter((v) => v.test).map((v) => v.id)]);
+    const rehearsing = ctx.memberships.some((m) => testIds.has(m.propertyId ?? "") || testIds.has(m.vendorId ?? ""));
+    if (!rehearsing) {
+      if (method === "listProducts") return (result as { vendorId: string }[]).filter((p) => !testIds.has(p.vendorId));
+      return (result as { id: string }[]).filter((x) => !testIds.has(x.id));
+    }
+  }
   if (isDriver(ctx) && !isTeam(ctx) && method === "listAllVendorOrders") return redactForDriver(result as VendorOrder[]);
   if (isDriver(ctx) && !isTeam(ctx) && method === "listAllOrders") return [];
   return result;

@@ -32,6 +32,8 @@ export interface Property {
   approver: string;
   backupApprover: string;
   bank: string;
+  /** Rehearsal kitchen (src/domain/rehearsal.ts): orders only from test vendors, hidden from real users. */
+  test?: boolean;
 }
 
 export interface Vendor {
@@ -46,6 +48,8 @@ export interface Vendor {
   /** Shown masked only. Demo values — real details are entered at the setup visit and stored encrypted. */
   bankName: string;
   accountMasked: string;
+  /** Rehearsal vendor: sells only to test kitchens, hidden from real users. */
+  test?: boolean;
 }
 
 export interface Product {

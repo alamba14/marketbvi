@@ -15,6 +15,7 @@ import { deliverySettings } from "@/domain/settings";
 import { formatDay, formatTime, todayISO } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
 import { moveShipment as planMove } from "@/domain/reroute";
+import { productsFor, worldMismatch } from "@/domain/rehearsal";
 import type { MarketRepo } from "../repo";
 import type { Catalog, DB, Store } from "./store";
 
@@ -103,8 +104,8 @@ const service: MarketService = {
   async listVendors() {
     return vendors;
   },
-  async listProducts() {
-    return products;
+  async listProducts(propertyId) {
+    return productsFor(properties.find((p) => p.id === propertyId), vendors, products);
   },
 
   async placeOrder(cart, placedBy) {
@@ -114,6 +115,11 @@ const service: MarketService = {
     if (new Date() >= orderCutoff(cart.deliveryDate)) throw new Error(`Orders for ${formatDay(cart.deliveryDate)} have closed — pick another day`);
     const lines = cart.lines.filter((l) => l.qty > 0);
     if (lines.length === 0) throw new Error("Your order is empty");
+    for (const l of lines) {
+      const v = vendors.find((x) => x.id === products.find((p) => p.id === l.productId)?.vendorId);
+      const mismatch = v && worldMismatch(property, v);
+      if (mismatch) throw new Error(mismatch);
+    }
     const failedLong = (await store.load()).cardCharges.find(
       (c) => c.propertyId === property.id && c.status === "failed" && Date.now() - Date.parse(c.firstFailedAt ?? c.lastAttemptAt) >= paySettings.pauseOrdersAfterFailedDays * 86_400_000,
     );
@@ -240,6 +246,9 @@ const service: MarketService = {
       if (!line) throw new Error("Line not found");
       const product = products.find((p) => p.id === target.productId);
       if (!product || product.vendorId === vo.vendorId) throw new Error("Pick a product from another vendor");
+      const pv = vendors.find((v) => v.id === product.vendorId);
+      const mismatch = pv && worldMismatch(property, pv);
+      if (mismatch) throw new Error(mismatch);
       if (!missingQty(line)) throw new Error("Nothing is missing on this line");
       if (!(target.qty > 0) || target.qty > 999) throw new Error("Check the quantity");
       const plan = planOrder({ property, vendors, products, lines: [{ productId: product.id, qty: target.qty }], requestedDate: vo.shipment.deliveryDate });

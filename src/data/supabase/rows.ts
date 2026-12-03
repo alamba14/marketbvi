@@ -163,10 +163,12 @@ const arr = (v: unknown): number[] | string[] => (Array.isArray(v) ? v : String(
 export const rowToProperty = (r: Row): Property => ({
   id: String(r.id), name: String(r.name), kind: r.kind as Property["kind"], area: r.area as Property["area"], deliveryPoint: r.delivery_point as Property["deliveryPoint"],
   bargeDays: arr(r.barge_days).map(Number) as Property["bargeDays"], payDayOfMonth: num(r.pay_day_of_month) ?? 5, approver: String(r.approver ?? ""), backupApprover: String(r.backup_approver ?? ""), bank: String(r.bank ?? ""),
+  ...(r.is_test ? { test: true } : {}),
 });
 export const rowToVendor = (r: Row): Vendor => ({
   id: String(r.id), name: String(r.name), short: String(r.short), dropPoints: arr(r.drop_points).map(String) as Vendor["dropPoints"], deliveryDays: arr(r.delivery_days).map(Number) as Vendor["deliveryDays"],
   minimumOrder: num(r.minimum_order) ?? 0, phone: String(r.phone ?? ""), bankName: String(r.bank_name ?? ""), accountMasked: r.account_last4 ? `•••• ${r.account_last4}` : "",
+  ...(r.is_test ? { test: true } : {}),
 });
 export const rowToProduct = (r: Row): Product => ({
   id: String(r.id), vendorId: String(r.vendor_id), name: String(r.name), sku: String(r.sku), category: r.category as Product["category"], pack: String(r.pack), unit: String(r.unit),
