@@ -1,8 +1,8 @@
 // People and access, for MarketBVI admins only.
 // GET → everyone who has signed in, with their roles. POST {userId, role, propertyId?, vendorId?} → give a role.
-// DELETE ?membership=<id> → take a role away (never the last admin).
+// PATCH {userId, phone, channel} → phone for text alerts. DELETE ?membership=<id> → take a role away (never the last admin).
 import { NextResponse, type NextRequest } from "next/server";
-import { grant, listPeople, revoke, type Role } from "@/data/supabase/people";
+import { grant, listPeople, revoke, setContact, type Person, type Role } from "@/data/supabase/people";
 import { getCtx } from "@/server/context";
 import { hasTwoStep } from "@/server/permissions";
 import { serverSql } from "@/server/db";
@@ -48,6 +48,18 @@ export async function DELETE(req: NextRequest) {
     const id = req.nextUrl.searchParams.get("membership");
     if (!id) throw new Error("Which role?");
     await revoke(serverSql(), id);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  const a = await admin();
+  if (a.error) return a.error;
+  try {
+    const b = (await req.json()) as { userId: string; phone: string; channel: Person["alertChannel"] };
+    await setContact(serverSql(), b);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return fail(e);

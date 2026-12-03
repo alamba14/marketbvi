@@ -20,6 +20,8 @@ Pilot: 3 kitchens on 1 March 2027, 10 by end of March; 6 vendors (RiteWay, Gourm
 
 Money rules for v1 (all settings, not code): service charge 15% (12% on orders over $3,000), $10 minimum, Gun Creek $35 up to 3 boxes + $8/extra box, Speedy's $6/box, $15/heavy box, card fee 3.5%. Vendors pay 0%. Goods money goes buyer → vendor by bank; MarketBVI never holds it.
 
+**Added by the founder (3/12/2026):** text alerts (SMS, WhatsApp later) for the deadlines in flows 1–5 — new order, 7 pm confirm reminder, changes to answer and the 9 pm reminder, boxes on the way / at Gun Creek, check-in reminder, credit requests, problems for the order desk, pay day. Alerts only; ordering by WhatsApp still waits for v2.
+
 ## Waits for v2 (do not build)
 - AI voice/text order assistant (E13)
 - Charter yachts and villas (MarketBVI as seller, card checkout)

@@ -106,3 +106,20 @@ the first time the app asks. Supabase's authenticator-app codes (TOTP) are on by
 
 **Someone lost or changed their phone:** Supabase → Authentication → Users → find them → remove their
 authenticator factor (or ask Claude to do it). Next time they approve, the app walks them through setup again.
+
+
+## Text alerts (Twilio)
+The 5-minute job texts alerts (new orders, reminders, boxes on the way, problems, pay day) to everyone with a
+phone in People and access. Until these three Vercel environment variables exist, alerts are only logged
+(Account menu → Texts sent, marked "Not sent").
+
+1. Create an account at twilio.com and upgrade it (trial accounts only text verified numbers).
+2. Buy a phone number with SMS (a US +1 number works for texting +1 284 numbers; check Twilio's BVI pricing).
+3. In Vercel → marketbvi → Settings → Environment Variables (Production), add:
+   - `TWILIO_ACCOUNT_SID` (starts with AC)
+   - `TWILIO_AUTH_TOKEN` (keep it secret: only in Vercel, never in chat or the repo)
+   - `TWILIO_FROM` (the number, as +1…; or a Messaging Service SID starting with MG)
+4. Redeploy, then Account menu → Texts sent → Send me a test text.
+
+WhatsApp: needs a WhatsApp sender approved by Meta and approved message templates for messages sent first by
+us. Until then keep people on Text.

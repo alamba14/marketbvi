@@ -24,6 +24,69 @@ const ROLES: { role: Role; label: string; group: "buyer" | "vendor" | "team" }[]
   { role: "account_manager", label: "MarketBVI account manager", group: "team" },
   { role: "admin", label: "MarketBVI admin (manages people)", group: "team" },
 ];
+const CHANNELS: { value: Person["alertChannel"]; label: string }[] = [
+  { value: "sms", label: "Text" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "off", label: "Off" },
+];
+
+/** Phone for text alerts: shown on each person, edited in place. */
+function Texts({ p, onSaved }: { p: Person; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [phone, setPhone] = useState(p.phone ?? "");
+  const [channel, setChannel] = useState<Person["alertChannel"]>(p.phone ? p.alertChannel : "sms");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!editing)
+    return (
+      <div className="mt-2.5 flex items-center justify-between gap-2 text-[14px]">
+        <span className={p.phone && p.alertChannel !== "off" ? "" : "text-mist"}>
+          Alerts: {p.phone ? `${p.phone} · ${CHANNELS.find((c) => c.value === p.alertChannel)?.label}` : "no phone yet"}
+        </span>
+        <button onClick={() => setEditing(true)} className="min-h-11 rounded-xl px-3 font-semibold text-palm">
+          {p.phone ? "Change" : "Add phone"}
+        </button>
+      </div>
+    );
+  return (
+    <div className="mt-3 space-y-2 rounded-2xl bg-sea p-3">
+      <label className="block text-[14px] font-semibold">
+        Mobile number
+        <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="340 1234 or +1 284 340 1234" className="mt-1 min-h-12 w-full rounded-[14px] bg-white px-3 font-normal" />
+      </label>
+      <div className="flex gap-1.5" role="radiogroup" aria-label="How to send alerts">
+        {CHANNELS.map((c) => (
+          <button key={c.value} role="radio" aria-checked={channel === c.value} onClick={() => setChannel(c.value)} className={cx("min-h-11 flex-1 rounded-xl text-[14px] font-semibold", channel === c.value ? "bg-palm text-white" : "bg-white text-palm")}>
+            {c.label}
+          </button>
+        ))}
+      </div>
+      {error && <p className="text-[14px] font-semibold text-coral">{error}</p>}
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            const res = await fetch("/api/people", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: p.userId, phone, channel }) });
+            const body = await res.json();
+            setBusy(false);
+            if (!res.ok) return setError(body.error);
+            setEditing(false);
+            onSaved();
+          }}
+        >
+          Save
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => setEditing(false)}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 const label = (r: Role) => ROLES.find((x) => x.role === r)?.label.split(" (")[0] ?? r;
 
 export default function People() {
@@ -104,6 +167,7 @@ export default function People() {
           ))}
         </ul>
       )}
+      <Texts p={p} onSaved={load} />
       {open === p.userId ? (
         <div className="mt-3 space-y-2 rounded-2xl bg-sea p-3">
           <label className="block text-[14px] font-semibold">

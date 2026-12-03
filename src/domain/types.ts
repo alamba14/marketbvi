@@ -1,3 +1,10 @@
+/** Who someone is for a property, a vendor or MarketBVI (memberships.role). */
+export type Role =
+  | "chef" | "purchasing" | "accounts" | "owner" | "receiver" // buyer (property)
+  | "vendor_admin" | "vendor_staff" // vendor
+  | "order_desk" | "account_manager" | "admin" // MarketBVI team
+  | "driver";
+
 // The data model for v1. Mirrors supabase/migrations/0001_init.sql.
 // Dates are ISO yyyy-mm-dd strings in America/Tortola; timestamps are ISO UTC.
 

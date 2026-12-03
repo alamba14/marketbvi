@@ -1,0 +1,98 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { localStore, mockRepo } from "../data/mock/mockRepo";
+import { properties, vendors } from "../data/mock/seed";
+import { alertsDue, normalizePhone, type AlertIntent } from "./alerts";
+import { draftConfirmation } from "./confirm";
+
+vi.useFakeTimers({ toFake: ["Date"] });
+afterAll(() => vi.useRealTimers());
+
+const sent = new Set<string>();
+async function due(at: string): Promise<AlertIntent[]> {
+  vi.setSystemTime(new Date(at));
+  const db = await localStore.load();
+  const out = alertsDue({ now: new Date(at), ...db, properties, vendors }, sent);
+  out.forEach((a) => a.keys.forEach((k) => sent.add(k))); // as the server records them
+  return out;
+}
+const kinds = (xs: AlertIntent[]) => xs.map((a) => a.kind);
+
+let voId = "";
+let orderId = "";
+beforeEach(async () => {
+  sent.clear();
+  await mockRepo.resetDemo();
+  vi.setSystemTime(new Date("2026-11-30T16:00:00Z")); // Mon 12:00 Tortola
+  const { order, vendorOrders } = await mockRepo.placeOrder(
+    { propertyId: "saba-rock", deliveryDate: "2026-12-01", lines: [{ productId: "rw-limes", qty: 2 }, { productId: "rw-mahi", qty: 10 }], notes: {} },
+    "Chef Marco",
+  );
+  orderId = order.id;
+  voId = vendorOrders[0].id;
+});
+
+describe("text alerts", () => {
+  it("tells the vendor about a new order once, with the link", async () => {
+    const [a, ...rest] = await due("2026-11-30T16:05:00Z");
+    expect(rest).toEqual([]);
+    expect(a).toMatchObject({ kind: "new_order", to: { kind: "vendor", vendorId: "riteway" } });
+    expect(a.text).toContain(voId);
+    expect(a.text).toContain("marketbvi.vercel.app/vendor");
+    expect(await due("2026-11-30T16:10:00Z")).toEqual([]);
+  });
+
+  it("waits for the morning and never texts at night", async () => {
+    vi.setSystemTime(new Date("2026-11-30T16:00:00Z"));
+    expect(await due("2026-12-01T03:00:00Z")).toEqual([]); // 11 pm
+    sent.clear();
+    expect(kinds(await due("2026-11-30T22:00:00Z"))).toContain("new_order"); // 6 pm
+  });
+
+  it("reminds an unconfirmed vendor at 7 pm, then the kitchen about changes and at 9 pm", async () => {
+    await due("2026-11-30T16:05:00Z");
+    expect(kinds(await due("2026-11-30T23:05:00Z"))).toEqual(["confirm_reminder"]); // 7:05 pm
+    const vo = (await mockRepo.getVendorOrder("riteway", voId))!;
+    const input = draftConfirmation(vo);
+    input.lines[vo.lines[0].id] = { qtyConfirmed: 1, change: null }; // short the limes
+    input.boxesPacked = 2;
+    await mockRepo.confirmVendorOrder("riteway", voId, input, { who: "RiteWay" });
+    const [c] = await due("2026-11-30T23:30:00Z");
+    expect(c).toMatchObject({ kind: "changes", to: { kind: "property", propertyId: "saba-rock" } });
+    expect(c.text).toContain("RiteWay 1 change");
+    expect(c.text).toContain(`/buyer/orders/${orderId}`);
+    expect(kinds(await due("2026-12-01T01:05:00Z"))).toEqual(["changes_reminder"]); // 9:05 pm
+    expect(await due("2026-12-01T01:20:00Z")).toEqual([]);
+  });
+
+  it("follows the boxes: on the way, at Gun Creek, then the order desk on a count problem", async () => {
+    const vo = (await mockRepo.getVendorOrder("riteway", voId))!;
+    const input = draftConfirmation(vo);
+    input.boxesPacked = 3;
+    await mockRepo.confirmVendorOrder("riteway", voId, input, { who: "RiteWay" });
+    await due("2026-11-30T20:00:00Z");
+    vi.setSystemTime(new Date("2026-12-01T14:00:00Z"));
+    await mockRepo.recordCheckpoints([{ vendorOrderId: voId, stage: "dropped", count: 3 }], { who: "RiteWay" }, { vendorId: "riteway" });
+    await mockRepo.recordCheckpoints([{ vendorOrderId: voId, stage: "departed", count: 3 }], { who: "Desk" });
+    const [w] = await due("2026-12-01T14:45:00Z");
+    expect(w.kind).toBe("on_the_way");
+    expect(w.text).toContain("3 boxes for Saba Rock");
+    vi.setSystemTime(new Date("2026-12-01T15:20:00Z"));
+    await mockRepo.recordCheckpoints([{ vendorOrderId: voId, stage: "collected", count: 3 }], { who: "Driver" });
+    vi.setSystemTime(new Date("2026-12-01T15:50:00Z"));
+    await mockRepo.recordCheckpoints([{ vendorOrderId: voId, stage: "handed_over", count: 2, receiver: "Capt. Joe" }], { who: "Driver" });
+    const out = await due("2026-12-01T15:55:00Z");
+    expect(kinds(out).sort()).toEqual(["at_gun_creek", "problem"]);
+    expect(out.find((a) => a.kind === "at_gun_creek")!.text).toContain("handed to Capt. Joe at Gun Creek, 11:50 am");
+    expect(out.find((a) => a.kind === "problem")!.to).toEqual({ kind: "team" });
+  });
+});
+
+describe("phone numbers", () => {
+  it("reads BVI numbers the way people type them", () => {
+    expect(normalizePhone("340 1234")).toBe("+12843401234");
+    expect(normalizePhone("(284) 340-1234")).toBe("+12843401234");
+    expect(normalizePhone("+1 284 340 1234")).toBe("+12843401234");
+    expect(normalizePhone("+44 7700 900123")).toBe("+447700900123");
+    expect(normalizePhone("12")).toBeNull();
+  });
+});

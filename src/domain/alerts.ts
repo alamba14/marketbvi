@@ -1,0 +1,162 @@
+// Which text alerts are due right now. Pure: the server sends them (src/server/alerts.ts).
+// Each alert carries one key per thing it tells someone about; a key is texted once, ever.
+// So the same check every 5 minutes never repeats itself, and texts that pile up while one
+// person is out of hours are grouped into one when the morning comes.
+import { answerDeadline, pendingCount } from "./answers";
+import { addDays, formatDay, formatTime, friendlyTime, todayISO, tortolaInstant, eveningBefore } from "./dates";
+import { checkInReminderDue, etaMessage, readyToCheckIn } from "./delivery";
+import { monthLabel, payDateFor, previewDateFor, statementsFor } from "./settle";
+import { alertSettings, plannerSettings } from "./settings";
+import type { Order, PaymentRun, Problem, Property, Role, Vendor, VendorOrder } from "./types";
+
+export type Audience =
+  | { kind: "vendor"; vendorId: string; roles: Role[] }
+  | { kind: "property"; propertyId: string; roles: Role[] }
+  | { kind: "team" };
+
+export type AlertKind = "new_order" | "confirm_reminder" | "changes" | "changes_reminder" | "on_the_way" | "at_gun_creek" | "check_in_reminder" | "credit" | "problem" | "pay_day" | "test";
+
+export interface AlertIntent {
+  kind: AlertKind;
+  keys: string[];
+  to: Audience;
+  text: string;
+}
+
+export interface AlertInput {
+  now: Date;
+  orders: Order[];
+  vendorOrders: VendorOrder[];
+  problems: Problem[];
+  payRuns: PaymentRun[];
+  properties: Property[];
+  vendors: Vendor[];
+}
+
+const HOUR = 3600_000;
+const ORDERERS: Role[] = ["chef", "purchasing", "owner"];
+const KITCHEN: Role[] = ["chef", "purchasing", "owner", "receiver"];
+const VENDORS: Role[] = ["vendor_admin", "vendor_staff"];
+const MONEY: Role[] = ["accounts", "purchasing", "owner"];
+
+/** Inside waking hours, Tortola time. Outside, alerts wait. */
+export function awake(now: Date, s = alertSettings): boolean {
+  const day = todayISO(now);
+  return now >= tortolaInstant(day, s.awakeFrom) && now < tortolaInstant(day, s.awakeTo);
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const names = (xs: string[]) => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+function groupBy<T>(xs: T[], key: (x: T) => string): T[][] {
+  const m = new Map<string, T[]>();
+  for (const x of xs) m.set(key(x), [...(m.get(key(x)) ?? []), x]);
+  return [...m.values()];
+}
+const lastAt = (vo: VendorOrder, stage: string) => [...vo.checkpoints].reverse().find((c) => c.stage === stage)?.at;
+
+export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = alertSettings): AlertIntent[] {
+  const { now, orders, vendorOrders, problems, properties, vendors } = input;
+  if (!awake(now, s)) return [];
+  const t = now.getTime();
+  const url = s.appUrl;
+  const prop = (id: string) => properties.find((p) => p.id === id);
+  const pName = (id: string) => prop(id)?.name.replace("Rosewood ", "") ?? id;
+  const vName = (id: string) => vendors.find((v) => v.id === id)?.name ?? id;
+  const order = (id: string) => orders.find((o) => o.id === id);
+  const fresh = (iso: string | undefined, hours: number) => !!iso && t - Date.parse(iso) < hours * HOUR && Date.parse(iso) <= t + 60_000;
+  const out: AlertIntent[] = [];
+  const add = (kind: AlertKind, keys: string[], to: Audience, text: string) => {
+    const unsent = keys.filter((k) => !sent.has(k));
+    if (unsent.length) out.push({ kind, keys: unsent, to, text });
+  };
+  const live = vendorOrders.filter((v) => v.status !== "removed");
+
+  // Vendors: new orders, grouped per vendor; then the 7 pm reminder.
+  const toConfirm = live.filter((v) => v.status === "sent" && fresh(order(v.orderId)?.placedAt, s.freshHours) && !sent.has(`new_order:${v.id}`));
+  for (const g of groupBy(toConfirm, (v) => v.vendorId)) {
+    const lines = g.map((v) => `${v.id} for ${pName(v.propertyId)}, ${formatDay(v.shipment.deliveryDate)}`);
+    add("new_order", g.map((v) => `new_order:${v.id}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
+      `MarketBVI: ${g.length === 1 ? "new order" : `${g.length} new orders`} — ${lines.join("; ")}. Please confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} the evening before: ${url}/vendor`);
+  }
+  const unconfirmed = live.filter((v) => {
+    if (v.status !== "sent") return false;
+    const by = tortolaInstant(eveningBefore(v.shipment.deliveryDate), plannerSettings.vendorConfirmBy).getTime();
+    return t >= by - s.vendorReminderBeforeMin * 60_000 && t < by;
+  });
+  for (const g of groupBy(unconfirmed, (v) => v.vendorId))
+    add("confirm_reminder", g.map((v) => `confirm_reminder:${v.id}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
+      `MarketBVI reminder: ${names(g.map((v) => `${v.id} (${pName(v.propertyId)})`))} still to confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} tonight: ${url}/vendor`);
+
+  // Kitchens: changes to answer (each confirmation once), then the 9 pm reminder per order.
+  const withChanges = live.filter((v) => pendingCount(v) > 0 && t < answerDeadline(v).getTime());
+  for (const g of groupBy(withChanges.filter((v) => !sent.has(`changes:${v.id}:${v.confirmedAt}`)), (v) => v.orderId)) {
+    const what = g.map((v) => `${vName(v.vendorId)} ${plural(pendingCount(v), "change")}`);
+    add("changes", g.map((v) => `changes:${v.id}:${v.confirmedAt}`), { kind: "property", propertyId: g[0].propertyId, roles: ORDERERS },
+      `MarketBVI: ${names(what)} on ${g[0].orderId} for ${formatDay(g[0].shipment.deliveryDate)}. Answer by ${friendlyTime(plannerSettings.changesAnswerBy)}: ${url}/buyer/orders/${g[0].orderId}`);
+  }
+  const lateAnswers = withChanges.filter((v) => t >= answerDeadline(v).getTime() - s.chefReminderBeforeMin * 60_000);
+  for (const g of groupBy(lateAnswers, (v) => v.orderId))
+    add("changes_reminder", [`changes_reminder:${g[0].orderId}:${g[0].shipment.deliveryDate}`], { kind: "property", propertyId: g[0].propertyId, roles: ORDERERS },
+      `MarketBVI reminder: ${plural(g.reduce((n, v) => n + pendingCount(v), 0), "change")} on ${g[0].orderId} still to answer by ${friendlyTime(plannerSettings.changesAnswerBy)}. After that we decide for you: ${url}/buyer/orders/${g[0].orderId}`);
+
+  // Kitchens: boxes on the way (per sailing), at Gun Creek, and check-in reminder.
+  const moving = live.filter((v) => !v.checkIn && fresh(lastAt(v, "departed"), s.movingFreshHours) && !sent.has(`on_the_way:${v.id}`));
+  for (const g of groupBy(moving, (v) => `${v.propertyId}|${v.shipment.deliveryDate}|${v.shipment.route}|${v.shipment.sailing}`))
+    add("on_the_way", g.map((v) => `on_the_way:${v.id}`), { kind: "property", propertyId: g[0].propertyId, roles: KITCHEN },
+      `${etaMessage(pName(g[0].propertyId), g)} ${url}/buyer`);
+  const atDock = live.filter((v) => readyToCheckIn(v) && fresh(lastAt(v, "handed_over"), s.movingFreshHours) && !sent.has(`at_gun_creek:${v.id}`));
+  for (const g of groupBy(atDock, (v) => `${v.propertyId}|${v.shipment.deliveryDate}`)) {
+    const ho = [...g[0].checkpoints].reverse().find((c) => c.stage === "handed_over")!;
+    const boxes = g.reduce((n, v) => n + ([...v.checkpoints].reverse()[0]?.count ?? 0), 0);
+    add("at_gun_creek", g.map((v) => `at_gun_creek:${v.id}`), { kind: "property", propertyId: g[0].propertyId, roles: KITCHEN },
+      `MarketBVI: ${plural(boxes, "box", "boxes")} from ${names(g.map((v) => vName(v.vendorId)))} handed to ${ho.receiver ?? "your boat"} at Gun Creek, ${formatTime(new Date(ho.at))}. Count them and check in: ${url}/buyer/orders`);
+  }
+  const notCheckedIn = live.filter((v) => checkInReminderDue(v, now));
+  for (const g of groupBy(notCheckedIn, (v) => v.propertyId))
+    add("check_in_reminder", g.map((v) => `check_in_reminder:${v.id}`), { kind: "property", propertyId: g[0].propertyId, roles: KITCHEN },
+      `MarketBVI reminder: please check in ${names(g.map((v) => vName(v.vendorId)))} — count the boxes and mark each line. Problems found later can't be credited: ${url}/buyer/orders`);
+
+  // Vendors: credits to answer (vendor admins).
+  const credits = live.flatMap((v) => v.credits.filter((c) => c.status === "requested" && fresh(c.requestedAt, s.freshHours)).map((c) => ({ v, c })));
+  for (const g of groupBy(credits, ({ v }) => v.vendorId)) {
+    const total = g.reduce((n, { c }) => n + c.amount, 0);
+    add("credit", g.map(({ c }) => `credit:${c.id}`), { kind: "vendor", vendorId: g[0].v.vendorId, roles: ["vendor_admin"] },
+      `MarketBVI: ${plural(g.length, "credit request")} ($${total.toFixed(2)}) from ${names([...new Set(g.map(({ v }) => pName(v.propertyId)))])}, with photos. Approve or dispute within 48 h: ${url}/vendor/payments`);
+  }
+
+  // Order desk: every new problem (box count off, no boat).
+  for (const p of problems.filter((p) => p.status === "open" && fresh(p.createdAt, s.freshHours)))
+    add("problem", [`problem:${p.id}`], { kind: "team" }, `MarketBVI problem: ${p.text}. Fix within ${Math.max(1, Math.round((Date.parse(p.dueBy) - t) / HOUR))} h: ${url}/team/todo`);
+
+  // Approvers: statements ready (preview day) and pay day itself, if not approved yet.
+  const today = todayISO(now);
+  for (const property of properties) {
+    const month = addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7); // last month
+    if (input.payRuns.some((r) => r.propertyId === property.id && r.month === month)) continue;
+    const pay = payDateFor(property, month);
+    const stage = today === previewDateFor(property, month) ? "preview" : today === pay ? "due" : null;
+    if (!stage) continue;
+    const st = statementsFor(property, month, vendors, vendorOrders, input.payRuns);
+    const toPay = st.reduce((n, x) => n + x.toPay, 0);
+    if (toPay <= 0) continue;
+    add("pay_day", [`pay_day:${property.id}:${month}:${stage}`], { kind: "property", propertyId: property.id, roles: MONEY },
+      stage === "preview"
+        ? `MarketBVI: ${monthLabel(month)} statements for ${pName(property.id)} are ready — $${toPay.toFixed(2)} to ${plural(st.filter((x) => x.toPay > 0).length, "vendor")}. Approve by noon ${formatDay(pay)}: ${url}/buyer/pay`
+        : `MarketBVI: today is pay day for ${pName(property.id)} — $${toPay.toFixed(2)} for ${monthLabel(month)} waiting for approval by noon: ${url}/buyer/pay`);
+  }
+  return out;
+}
+
+/**
+ * A phone number as +1284… (BVI) or any +country number. Local 7-digit BVI numbers get +1 284;
+ * 10-digit numbers get +1. Returns null if it doesn't look like a phone number.
+ */
+export function normalizePhone(raw: string): string | null {
+  const plus = raw.trim().startsWith("+");
+  const d = raw.replace(/\D/g, "");
+  if (plus) return d.length >= 8 && d.length <= 15 ? `+${d}` : null;
+  if (d.length === 7) return `+1284${d}`;
+  if (d.length === 10) return `+1${d}`;
+  if (d.length === 11 && d.startsWith("1")) return `+${d}`;
+  return null;
+}

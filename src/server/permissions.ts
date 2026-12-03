@@ -3,11 +3,8 @@
 // RLS in Postgres is the second line of defence for reads.
 import type { MarketRepo } from "@/data/repo";
 
-export type Role =
-  | "chef" | "purchasing" | "accounts" | "owner" | "receiver" // buyer (property)
-  | "vendor_admin" | "vendor_staff" // vendor
-  | "order_desk" | "account_manager" | "admin" // MarketBVI team
-  | "driver";
+import type { Role } from "@/domain/types";
+export type { Role };
 
 export interface Membership {
   role: Role;

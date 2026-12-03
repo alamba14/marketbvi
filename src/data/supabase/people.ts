@@ -2,6 +2,7 @@
 // what they may do lives in `memberships`. Only MarketBVI admins call grant/revoke
 // (checked in src/app/api/people before these run).
 import type { Membership } from "@/server/permissions";
+import { normalizePhone } from "@/domain/alerts";
 import type { Sql } from "./pgStore";
 
 export interface Person {
@@ -10,6 +11,9 @@ export interface Person {
   name: string;
   firstSeen: string;
   lastSeen: string;
+  /** For text alerts (+1284…), and how: sms, whatsapp or off. */
+  phone: string | null;
+  alertChannel: "sms" | "whatsapp" | "off";
   memberships: (Membership & { id: string })[];
 }
 
@@ -27,8 +31,8 @@ export async function recordSignIn(sql: Sql, p: { userId: string; email: string;
 }
 
 export async function listPeople(sql: Sql): Promise<Person[]> {
-  const people = await sql.query<{ user_id: string; email: string; name: string; first_seen: string | Date; last_seen: string | Date }>(
-    "select user_id, email, name, first_seen, last_seen from people order by last_seen desc",
+  const people = await sql.query<{ user_id: string; email: string; name: string; first_seen: string | Date; last_seen: string | Date; phone: string | null; alert_channel: Person["alertChannel"] }>(
+    "select user_id, email, name, first_seen, last_seen, phone, alert_channel from people order by last_seen desc",
   );
   const ms = await sql.query<{ id: string; user_id: string; role: Role; property_id: string | null; vendor_id: string | null }>(
     "select id, user_id, role, property_id, vendor_id from memberships order by created_at",
@@ -40,6 +44,8 @@ export async function listPeople(sql: Sql): Promise<Person[]> {
     name: p.name,
     firstSeen: iso(p.first_seen),
     lastSeen: iso(p.last_seen),
+    phone: p.phone,
+    alertChannel: p.alert_channel,
     memberships: ms.filter((m) => m.user_id === p.user_id).map((m) => ({ id: m.id, role: m.role, propertyId: m.property_id, vendorId: m.vendor_id })),
   }));
 }
@@ -68,4 +74,13 @@ export async function revoke(sql: Sql, membershipId: string): Promise<void> {
     if (admins[0].n <= 1) throw new Error("This is the last admin. Make someone else admin first.");
   }
   await sql.query("delete from memberships where id = $1", [membershipId]);
+}
+
+/** Phone and how to text someone. An empty phone turns texts off for them. */
+export async function setContact(sql: Sql, c: { userId: string; phone: string; channel: Person["alertChannel"] }): Promise<void> {
+  const phone = c.phone.trim() ? normalizePhone(c.phone) : null;
+  if (c.phone.trim() && !phone) throw new Error("That doesn't look like a phone number. Try 340 1234 or +1 284 340 1234");
+  if (!["sms", "whatsapp", "off"].includes(c.channel)) throw new Error("Pick text, WhatsApp or off");
+  const done = await sql.query("update people set phone = $2, alert_channel = $3 where user_id = $1 returning user_id", [c.userId, phone, c.channel]);
+  if (!done.length) throw new Error("That person hasn't signed in yet");
 }

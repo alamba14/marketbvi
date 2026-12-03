@@ -39,6 +39,11 @@ export function AccountMenu({ label }: { label?: string }) {
                 <Icon name="shop" size={18} /> Catalog import
               </Link>
             )}
+            {session.kind === "team" && (
+              <Link href="/team/alerts" onClick={() => setOpen(false)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+                <Icon name="phone" size={18} /> Texts sent
+              </Link>
+            )}
             <InstallAppItem className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left font-semibold text-palm hover:bg-sea" />
             <button
               onClick={async () => {

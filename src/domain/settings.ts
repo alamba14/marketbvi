@@ -83,3 +83,18 @@ export const paySettings = {
 };
 
 export type FeeSettings = typeof feeSettings;
+
+/**
+ * Text alerts (founder, 3/12: alerts are in v1). One text per thing, never twice; nothing is sent
+ * between awakeTo and awakeFrom (it waits until morning, if it still matters then).
+ */
+export const alertSettings = {
+  awakeFrom: "06:30",
+  awakeTo: "21:45",
+  vendorReminderBeforeMin: 60, // "confirm by 8 pm" reminder at 7 pm
+  chefReminderBeforeMin: 30, // "answer by 9:30 pm" reminder at 9 pm
+  freshHours: 24, // a new order / problem / credit older than this is not texted any more
+  movingFreshHours: 6, // "on the way" / "at Gun Creek" texts only while it's happening
+  maxPerPersonPerDay: 25, // safety cap on cost
+  appUrl: "https://marketbvi.vercel.app",
+} as const;
