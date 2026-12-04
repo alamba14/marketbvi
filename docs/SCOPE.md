@@ -4,7 +4,7 @@
 
 ## Who it's for
 Hotels, restaurants, beach bars and caterers in **North Sound and the Valley, Virgin Gorda**, who buy from Tortola wholesalers, markets, distributors and fishermen — and those **vendors**. Plus the **MarketBVI order desk** that keeps it all moving.
-Pilot: 3 kitchens on 1 March 2027, 10 by end of March; 6 vendors (RiteWay, Gourmet Foods, Caribbean Cellars, TICO, French Deli, Steakation).
+Pilot: real kitchens and vendors from **18 December 2026** (founder, 4/12; was 1 March 2027), 10 kitchens by end of March; 6 vendors (RiteWay, Gourmet Foods, Caribbean Cellars, TICO, French Deli, Steakation).
 
 ## The one job
 **A chef orders from every Tortola vendor in one cart, picks only the day, and the boxes arrive at Gun Creek or Spanish Town with no surprises — every change known the night before, every box counted, one clear record of who owes whom.**

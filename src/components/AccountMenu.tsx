@@ -49,6 +49,11 @@ export function AccountMenu({ label }: { label?: string }) {
               </Link>
             )}
             {admin && (
+              <Link href="/team/setup" onClick={() => setOpen(false)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+                <Icon name="list" size={18} /> Kitchens and vendors
+              </Link>
+            )}
+            {admin && (
               <Link href="/team/invites" onClick={() => setOpen(false)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
                 <Icon name="plus" size={18} /> Invite with QR code
               </Link>

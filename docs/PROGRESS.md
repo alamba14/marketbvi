@@ -1,7 +1,13 @@
 # Progress
 
-**All 5 flows work end to end on dummy data. Next: the real stuff — login, permissions, payments, security, going live (see "Before go-live").**
+**Live pilot with real kitchens and vendors: 18 December 2026 (founder, 4/12).** All 5 flows are live on marketbvi.vercel.app (Supabase, Google sign-in, roles, two-step codes, alerts, offline check-in, QR invites, setup screen). Left before the 18th: founder setup (sign-ups on, Twilio, setup visits entered in Kitchens and vendors, invites), the live rehearsal, and the pilot's payment mode (see "Pilot on 18/12").
 
+## Pilot on 18/12 — what's ready, what the founder does
+- Ready: ordering, confirming, delivery chain, check-in (with no signal), credits, weekly adjustments, pay day with bank file (CSV), alerts (send once Twilio keys are in), QR invites, Kitchens and vendors setup, contact buttons.
+- Founder: Supabase sign-ups ON; Twilio keys in Vercel; enter each pilot kitchen and vendor (Kitchens and vendors), boat phones, approvers; import trade price lists (Catalog import); QR-invite each person; run the rehearsal before ~10/12.
+- Payments for the pilot (until a processor is chosen): MarketBVI's own charges are recorded in the app and invoiced by hand; vendors are paid by each kitchen's bank from the pay-day file (CSV, accounts masked: the kitchen's accounts person adds them in their bank). Bank-specific file formats once each bank sends a sample.
+
+- [x] (4/12) **Kitchens and vendors setup screen** (admins, two-step): add/edit hotels and restaurants (kind, area, Gun Creek or Spanish Town, own barge days, boat phone, approver + backup, bank, pay day, status Setting up / Ordering / Paused — active needs an approver) and vendors (short code unique, drop points, delivery days, minimum, phone, bank + last 4 only). Rules in `src/domain/setup.ts`, saved in `src/data/supabase/setup.ts`; tested. New orders use changes at once (catalog loads per request).
 - [x] (4/12) **QR invites** (founder; migration 0012, package `qrcode` approved): admins create an invite for one place + role (never admin), valid 1–30 days, 1–20 people; the QR opens /join/<code> → Google sign-in → the role is given at once (one use taken atomically; cancelled/expired/used refused; tested on Postgres). Account menu → Invite with QR code; also Copy link / Send by WhatsApp.
 - [x] (4/12) **Contact MarketBVI** (+1 284 341 8724, WhatsApp / call / email): account menu, sign-in errors, waiting-for-access, Home, vendor Today, driver.
 - Founder: Supabase → Authentication → Sign In / Providers → "Allow new users to sign up" must be ON (it was off: "Signups not allowed for this instance").

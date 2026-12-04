@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { loadCatalog } from "./catalog";
+import { listSetup, saveProperty, saveVendor } from "./setup";
+import { freshDb } from "./testDb";
+
+describe("kitchens and vendors setup on the real database", () => {
+  it("adds a pending kitchen, then makes it active so it can order", async () => {
+    const { sql } = await freshDb();
+    const k = { name: "Bitter End", kind: "hotel" as const, area: "north_sound" as const, deliveryPoint: "gun_creek" as const, bargeDays: [], payDayOfMonth: 5, approver: "", backupApprover: "", bank: "", phone: "", status: "pending" as const };
+    await saveProperty(sql, k, true);
+    expect((await loadCatalog(sql)).properties.some((p) => p.id === "bitter-end")).toBe(false); // pending: not ordering yet
+    await expect(saveProperty(sql, { ...k, id: "bitter-end", status: "active" }, false)).rejects.toThrow("approver");
+    await saveProperty(sql, { ...k, id: "bitter-end", status: "active", approver: "GM Sam", phone: "340 1234" }, false);
+    const p = (await loadCatalog(sql)).properties.find((x) => x.id === "bitter-end")!;
+    expect(p).toMatchObject({ approver: "GM Sam", phone: "+12843401234" });
+    await expect(saveProperty(sql, k, true)).rejects.toThrow("already a place");
+    expect((await listSetup(sql)).properties.find((x) => x.id === "bitter-end")?.status).toBe("active");
+  });
+  it("adds a vendor and updates its days and minimum; short codes stay unique", async () => {
+    const { sql } = await freshDb();
+    const v = { name: "Island Fish Co", short: "IFC", dropPoints: ["speedys_road_town" as const], deliveryDays: [1, 3, 5] as (0 | 1 | 2 | 3 | 4 | 5 | 6)[], minimumOrder: 150, phone: "", bankName: "CIBC", accountLast4: "1234" };
+    await saveVendor(sql, v, true);
+    await saveVendor(sql, { ...v, id: "island-fish-co", deliveryDays: [2, 4], minimumOrder: 200 }, false);
+    const got = (await loadCatalog(sql)).vendors.find((x) => x.id === "island-fish-co")!;
+    expect(got).toMatchObject({ deliveryDays: [2, 4], minimumOrder: 200, accountMasked: "•••• 1234" });
+    const rw = (await listSetup(sql)).vendors.find((x) => x.id === "riteway")!;
+    await expect(saveVendor(sql, { ...v, name: "Other", short: rw.short }, true)).rejects.toThrow("already uses the short code");
+  });
+});

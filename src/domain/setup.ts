@@ -1,0 +1,78 @@
+// Setting up hotels/restaurants and vendors (admin screen "Kitchens and vendors"): the checks, in one place.
+import { normalizePhone } from "./alerts";
+import type { Area, DeliveryPoint, DropPoint, Property, Vendor, Weekday } from "./types";
+
+export type PlaceStatus = "pending" | "active" | "paused";
+
+export interface PropertySetup {
+  id?: string;
+  name: string;
+  kind: Property["kind"];
+  area: Area;
+  deliveryPoint: DeliveryPoint;
+  bargeDays: Weekday[];
+  payDayOfMonth: number;
+  approver: string;
+  backupApprover: string;
+  bank: string;
+  phone: string;
+  status: PlaceStatus;
+}
+
+export interface VendorSetup {
+  id?: string;
+  name: string;
+  short: string;
+  dropPoints: DropPoint[];
+  deliveryDays: Weekday[];
+  minimumOrder: number;
+  phone: string;
+  bankName: string;
+  accountLast4: string;
+}
+
+/** "Saba Rock" → "saba-rock" (ids never change once made). */
+export const idFor = (name: string) =>
+  name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+
+const days = (xs: number[]) => [...new Set(xs)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort() as Weekday[];
+
+/** Cleans a property's setup; throws the first problem in plain words. */
+export function checkProperty(p: PropertySetup): PropertySetup {
+  const name = p.name.trim();
+  if (name.length < 2) throw new Error("Give the hotel or restaurant a name");
+  if (!["hotel", "restaurant", "beach_bar", "caterer"].includes(p.kind)) throw new Error("Pick what kind of place it is");
+  if (!["north_sound", "valley"].includes(p.area)) throw new Error("Pick North Sound or the Valley");
+  if (!["gun_creek", "spanish_town_collect"].includes(p.deliveryPoint)) throw new Error("Pick how Speedy's boxes reach them");
+  if (!Number.isInteger(p.payDayOfMonth) || p.payDayOfMonth < 1 || p.payDayOfMonth > 28) throw new Error("Pay day is a day of the month from 1 to 28");
+  if (p.status === "active" && !p.approver.trim()) throw new Error("Add the approver before making it active: they approve pay day");
+  const phone = p.phone.trim() ? normalizePhone(p.phone) : "";
+  if (phone === null) throw new Error("That boat phone doesn't look like a phone number. Try 340 1234");
+  return { ...p, id: p.id ?? idFor(name), name, bargeDays: days(p.bargeDays), approver: p.approver.trim(), backupApprover: p.backupApprover.trim(), bank: p.bank.trim(), phone };
+}
+
+/** Cleans a vendor's setup; throws the first problem in plain words. Never a full account number (CLAUDE.md). */
+export function checkVendor(v: VendorSetup): VendorSetup {
+  const name = v.name.trim();
+  if (name.length < 2) throw new Error("Give the vendor a name");
+  const short = v.short.trim().toUpperCase();
+  if (!/^[A-Z0-9]{2,4}$/.test(short)) throw new Error("The short code is 2–4 letters or numbers, used in order numbers (MB-3001-RW)");
+  const dropPoints = [...new Set(v.dropPoints)].filter((d) => d === "speedys_road_town" || d === "trellis_bay_barge");
+  if (!dropPoints.length) throw new Error("Pick where they drop: Speedy's Road Town and/or the Trellis Bay barge");
+  const deliveryDays = days(v.deliveryDays);
+  if (!deliveryDays.length) throw new Error("Pick at least one delivery day");
+  if (!(v.minimumOrder >= 0) || v.minimumOrder > 100000) throw new Error("The minimum order is an amount in dollars (0 for none)");
+  if (v.accountLast4 && !/^\d{4}$/.test(v.accountLast4)) throw new Error("Only the last 4 digits of the bank account — never the full number");
+  const phone = v.phone.trim() ? normalizePhone(v.phone) : "";
+  if (phone === null) throw new Error("That phone doesn't look like a phone number. Try 340 1234");
+  return { ...v, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
+}
+
+export const fromProperty = (p: Property, status: PlaceStatus): PropertySetup => ({
+  id: p.id, name: p.name, kind: p.kind, area: p.area, deliveryPoint: p.deliveryPoint, bargeDays: p.bargeDays, payDayOfMonth: p.payDayOfMonth,
+  approver: p.approver, backupApprover: p.backupApprover, bank: p.bank, phone: p.phone ?? "", status,
+});
+export const fromVendor = (v: Vendor): VendorSetup => ({
+  id: v.id, name: v.name, short: v.short, dropPoints: v.dropPoints, deliveryDays: v.deliveryDays, minimumOrder: v.minimumOrder, phone: v.phone, bankName: v.bankName,
+  accountLast4: v.accountMasked.replace(/\D/g, "").slice(-4),
+});

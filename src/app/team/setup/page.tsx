@@ -1,0 +1,319 @@
+"use client";
+// Kitchens and vendors (admins): everything the setup visit collects, so a new place can start without a developer.
+// A new hotel/restaurant starts "pending" (can't order yet); make it active once the approver and pay day are set.
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { Icon } from "@/components/Icon";
+import { Button, Card, Pill, Screen, Title, cx } from "@/components/ui";
+import { usd } from "@/domain/money";
+import type { PlaceStatus, PropertySetup, VendorSetup } from "@/domain/setup";
+import type { Weekday } from "@/domain/types";
+import { dataSource } from "@/lib/supabase";
+
+const DAYS: { d: Weekday; label: string }[] = [
+  { d: 1, label: "Mon" }, { d: 2, label: "Tue" }, { d: 3, label: "Wed" }, { d: 4, label: "Thu" }, { d: 5, label: "Fri" }, { d: 6, label: "Sat" }, { d: 0, label: "Sun" },
+];
+const STATUS: Record<PlaceStatus, { label: string; tone: "palm" | "mango" | "grey" }> = {
+  active: { label: "Ordering", tone: "palm" },
+  pending: { label: "Setting up", tone: "mango" },
+  paused: { label: "Paused", tone: "grey" },
+};
+const input = "mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal";
+const lbl = "mt-3 block text-[14px] font-semibold";
+
+function DayPicker({ value, onChange }: { value: Weekday[]; onChange: (d: Weekday[]) => void }) {
+  return (
+    <div className="mt-1 flex flex-wrap gap-1.5">
+      {DAYS.map(({ d, label }) => {
+        const on = value.includes(d);
+        return (
+          <button key={d} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== d) : [...value, d])} className={cx("min-h-11 min-w-12 rounded-xl px-2 text-[14px] font-semibold", on ? "bg-palm text-white" : "bg-sea text-palm")}>
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const NEW_PROPERTY: PropertySetup = { name: "", kind: "restaurant", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [], payDayOfMonth: 5, approver: "", backupApprover: "", bank: "", phone: "", status: "pending" };
+const NEW_VENDOR: VendorSetup = { name: "", short: "", dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "", bankName: "", accountLast4: "" };
+
+function PropertyForm({ start, isNew, onSaved, onCancel }: { start: PropertySetup; isNew: boolean; onSaved: () => void; onCancel: () => void }) {
+  const [p, setP] = useState(start);
+  const [error, setError] = useState<string | null>(null);
+  const set = <K extends keyof PropertySetup>(k: K, v: PropertySetup[K]) => setP((x) => ({ ...x, [k]: v }));
+  return (
+    <Card className="mt-3">
+      <h2 className="font-display text-[20px] font-bold">{isNew ? "New hotel or restaurant" : p.name}</h2>
+      {isNew && (
+        <label className={lbl}>
+          Name
+          <input value={p.name} onChange={(e) => set("name", e.target.value)} className={input} placeholder="e.g. Bitter End" />
+        </label>
+      )}
+      <label className={lbl}>
+        Kind
+        <select value={p.kind} onChange={(e) => set("kind", e.target.value as PropertySetup["kind"])} className={input}>
+          <option value="hotel">Hotel</option>
+          <option value="restaurant">Restaurant</option>
+          <option value="beach_bar">Beach bar</option>
+          <option value="caterer">Caterer</option>
+        </select>
+      </label>
+      <label className={lbl}>
+        Where
+        <select value={p.area} onChange={(e) => set("area", e.target.value as PropertySetup["area"])} className={input}>
+          <option value="north_sound">North Sound</option>
+          <option value="valley">The Valley</option>
+        </select>
+      </label>
+      <label className={lbl}>
+        How Speedy&rsquo;s boxes reach them
+        <select value={p.deliveryPoint} onChange={(e) => set("deliveryPoint", e.target.value as PropertySetup["deliveryPoint"])} className={input}>
+          <option value="gun_creek">Our driver hands over at Gun Creek</option>
+          <option value="spanish_town_collect">They collect at the Spanish Town dock</option>
+        </select>
+      </label>
+      <div className={lbl}>
+        Their own barge from Trellis Bay (leave empty if none)
+        <DayPicker value={p.bargeDays} onChange={(d) => set("bargeDays", d)} />
+      </div>
+      <label className={lbl}>
+        Boat or receiving phone (the driver calls it)
+        <input value={p.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" className={input} placeholder="340 1234" />
+      </label>
+      <label className={lbl}>
+        Approver (approves pay day)
+        <input value={p.approver} onChange={(e) => set("approver", e.target.value)} className={input} placeholder="Name and role, e.g. Sam, GM" />
+      </label>
+      <label className={lbl}>
+        Backup approver
+        <input value={p.backupApprover} onChange={(e) => set("backupApprover", e.target.value)} className={input} />
+      </label>
+      <label className={lbl}>
+        Their bank (for the pay-day file)
+        <input value={p.bank} onChange={(e) => set("bank", e.target.value)} className={input} placeholder="e.g. FirstBank" />
+      </label>
+      <label className={lbl}>
+        Pay day (day of the following month)
+        <input type="number" min={1} max={28} value={p.payDayOfMonth} onChange={(e) => set("payDayOfMonth", Number(e.target.value))} className={input} />
+      </label>
+      <label className={lbl}>
+        Status
+        <select value={p.status} onChange={(e) => set("status", e.target.value as PlaceStatus)} className={input}>
+          <option value="pending">Setting up — can&rsquo;t order yet</option>
+          <option value="active">Ordering</option>
+          <option value="paused">Paused</option>
+        </select>
+      </label>
+      {error && <p className="mt-3 font-semibold text-coral">{error}</p>}
+      <Button
+        size="big"
+        onClick={async () => {
+          setError(null);
+          const res = await fetch("/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ what: "property", data: p, isNew }) });
+          const body = await res.json();
+          if (!res.ok) return setError(body.error);
+          onSaved();
+        }}
+      >
+        {isNew ? "Add hotel or restaurant" : "Save"}
+      </Button>
+      <button onClick={onCancel} className="mt-1 min-h-11 w-full font-semibold text-palm">
+        Cancel
+      </button>
+    </Card>
+  );
+}
+
+function VendorForm({ start, isNew, onSaved, onCancel }: { start: VendorSetup; isNew: boolean; onSaved: () => void; onCancel: () => void }) {
+  const [v, setV] = useState(start);
+  const [error, setError] = useState<string | null>(null);
+  const set = <K extends keyof VendorSetup>(k: K, val: VendorSetup[K]) => setV((x) => ({ ...x, [k]: val }));
+  const toggleDrop = (d: VendorSetup["dropPoints"][number]) => set("dropPoints", v.dropPoints.includes(d) ? v.dropPoints.filter((x) => x !== d) : [...v.dropPoints, d]);
+  return (
+    <Card className="mt-3">
+      <h2 className="font-display text-[20px] font-bold">{isNew ? "New vendor" : v.name}</h2>
+      {isNew && (
+        <label className={lbl}>
+          Name
+          <input value={v.name} onChange={(e) => set("name", e.target.value)} className={input} placeholder="e.g. Island Fish Co" />
+        </label>
+      )}
+      <label className={lbl}>
+        Short code (in order numbers, e.g. MB-3001-RW)
+        <input value={v.short} onChange={(e) => set("short", e.target.value.toUpperCase().slice(0, 4))} className={input} placeholder="IFC" />
+      </label>
+      <div className={lbl}>
+        Where they drop
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {(
+            [
+              ["speedys_road_town", "Speedy's, Road Town"],
+              ["trellis_bay_barge", "Trellis Bay barge"],
+            ] as const
+          ).map(([d, label]) => (
+            <button key={d} type="button" aria-pressed={v.dropPoints.includes(d)} onClick={() => toggleDrop(d)} className={cx("min-h-11 rounded-xl px-3 text-[14px] font-semibold", v.dropPoints.includes(d) ? "bg-palm text-white" : "bg-sea text-palm")}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className={lbl}>
+        Delivery days
+        <DayPicker value={v.deliveryDays} onChange={(d) => set("deliveryDays", d)} />
+      </div>
+      <label className={lbl}>
+        Minimum order, $ (0 for none)
+        <input type="number" min={0} step="1" value={v.minimumOrder} onChange={(e) => set("minimumOrder", Number(e.target.value))} className={input} />
+      </label>
+      <label className={lbl}>
+        Phone (the order desk calls it)
+        <input value={v.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" className={input} placeholder="340 1234" />
+      </label>
+      <label className={lbl}>
+        Their bank (for remittances)
+        <input value={v.bankName} onChange={(e) => set("bankName", e.target.value)} className={input} placeholder="e.g. CIBC" />
+      </label>
+      <label className={lbl}>
+        Last 4 digits of their account
+        <input value={v.accountLast4} onChange={(e) => set("accountLast4", e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" className={input} placeholder="1234" />
+      </label>
+      <p className="mt-1 text-[13px] text-mist">Only the last 4 digits. The full account goes on the bank form at the setup visit, never in the app.</p>
+      {error && <p className="mt-3 font-semibold text-coral">{error}</p>}
+      <Button
+        size="big"
+        onClick={async () => {
+          setError(null);
+          const res = await fetch("/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ what: "vendor", data: v, isNew }) });
+          const body = await res.json();
+          if (!res.ok) return setError(body.error);
+          onSaved();
+        }}
+      >
+        {isNew ? "Add vendor" : "Save"}
+      </Button>
+      <button onClick={onCancel} className="mt-1 min-h-11 w-full font-semibold text-palm">
+        Cancel
+      </button>
+    </Card>
+  );
+}
+
+export default function Setup() {
+  const [tab, setTab] = useState<"kitchens" | "vendors">("kitchens");
+  const [data, setData] = useState<{ properties: (PropertySetup & { test: boolean })[]; vendors: (VendorSetup & { test: boolean })[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ kind: "property"; p: PropertySetup; isNew: boolean } | { kind: "vendor"; v: VendorSetup; isNew: boolean } | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/setup");
+    const body = await res.json();
+    if (!res.ok) return setError(body.error);
+    setData(body);
+  }, []);
+  useEffect(() => {
+    if (dataSource === "supabase") load();
+  }, [load]);
+
+  if (dataSource !== "supabase")
+    return (
+      <Screen>
+        <Title>Kitchens and vendors</Title>
+        <Card className="text-mist">On the live app, admins add and set up hotels, restaurants and vendors here.</Card>
+      </Screen>
+    );
+
+  const done = (what: string) => {
+    setEditing(null);
+    setSaved(what);
+    load();
+  };
+
+  if (editing)
+    return (
+      <Screen>
+        {editing.kind === "property" ? (
+          <PropertyForm start={editing.p} isNew={editing.isNew} onSaved={() => done("Saved. New orders use it straight away.")} onCancel={() => setEditing(null)} />
+        ) : (
+          <VendorForm start={editing.v} isNew={editing.isNew} onSaved={() => done("Saved. New orders use it straight away. Import their products in Catalog import.")} onCancel={() => setEditing(null)} />
+        )}
+      </Screen>
+    );
+
+  return (
+    <Screen>
+      <Link href="/team" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm">
+        <Icon name="back" size={20} /> Orders
+      </Link>
+      <Title sub="Everything from the setup visit. Then invite their people with a QR code.">Kitchens and vendors</Title>
+      <div className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-white p-1">
+        {(["kitchens", "vendors"] as const).map((t) => (
+          <button key={t} onClick={() => setTab(t)} className={cx("min-h-11 rounded-xl font-semibold", tab === t ? "bg-palm text-white" : "text-palm")}>
+            {t === "kitchens" ? "Hotels and restaurants" : "Vendors"}
+          </button>
+        ))}
+      </div>
+      {saved && <p className="mb-2 rounded-xl bg-palm-soft px-3 py-2.5 text-[14px] font-semibold text-palm">{saved}</p>}
+      {error && <p className="mb-2 font-semibold text-coral">{error}</p>}
+      {!data && !error && <p className="text-mist">Loading…</p>}
+      {data && tab === "kitchens" && (
+        <>
+          <Button variant="secondary" onClick={() => setEditing({ kind: "property", p: NEW_PROPERTY, isNew: true })}>
+            + Add a hotel or restaurant
+          </Button>
+          <ul className="mt-2">
+            {data.properties.map((p) => (
+              <li key={p.id}>
+                <button onClick={() => setEditing({ kind: "property", p, isNew: false })} className="my-2 block w-full rounded-card bg-white p-4 text-left">
+                  <span className="flex items-start justify-between gap-2">
+                    <b>{p.name}</b>
+                    <span className="flex gap-1">
+                      {p.test && <Pill tone="grey">Test</Pill>}
+                      <Pill tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Pill>
+                    </span>
+                  </span>
+                  <span className="mt-1 block text-[13.5px] text-mist">
+                    {p.area === "valley" ? "Valley" : "North Sound"} · {p.deliveryPoint === "gun_creek" ? "Gun Creek" : "collects at Spanish Town"}
+                    {p.bargeDays.length ? " · own barge" : ""} · pay day {p.payDayOfMonth}
+                  </span>
+                  <span className={cx("block text-[13.5px]", p.approver ? "text-mist" : "font-semibold text-coral")}>
+                    {p.approver ? `Approver: ${p.approver}` : "No approver yet"} · {p.phone ? `boat ${p.phone}` : "no boat phone"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {data && tab === "vendors" && (
+        <>
+          <Button variant="secondary" onClick={() => setEditing({ kind: "vendor", v: NEW_VENDOR, isNew: true })}>
+            + Add a vendor
+          </Button>
+          <ul className="mt-2">
+            {data.vendors.map((v) => (
+              <li key={v.id}>
+                <button onClick={() => setEditing({ kind: "vendor", v, isNew: false })} className="my-2 block w-full rounded-card bg-white p-4 text-left">
+                  <span className="flex items-start justify-between gap-2">
+                    <b>
+                      {v.name} <span className="font-normal text-mist">({v.short})</span>
+                    </b>
+                    {v.test && <Pill tone="grey">Test</Pill>}
+                  </span>
+                  <span className="mt-1 block text-[13.5px] text-mist">
+                    {v.dropPoints.map((d) => (d === "trellis_bay_barge" ? "Trellis Bay barge" : "Speedy's")).join(" + ")} ·{" "}
+                    {DAYS.filter(({ d }) => v.deliveryDays.includes(d)).map((x) => x.label).join(" ")} · minimum {v.minimumOrder ? usd(v.minimumOrder) : "none"}
+                  </span>
+                  <span className={cx("block text-[13.5px]", v.phone ? "text-mist" : "font-semibold text-coral")}>{v.phone ? `Phone ${v.phone}` : "No phone yet"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Screen>
+  );
+}
