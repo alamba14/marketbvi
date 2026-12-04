@@ -77,6 +77,7 @@ function OrderDetail() {
   const waiting = vendorOrders.filter((v) => v.status === "sent").length;
 
   const live = vendorOrders.filter((v) => v.status !== "removed");
+  const deliveryDays = [...new Set(live.map((v) => v.shipment.deliveryDate))].sort();
   const shortName = property.name.replace("Rosewood ", "");
   const done = order.status === "checked_in" || order.status === "closed";
 
@@ -91,9 +92,11 @@ function OrderDetail() {
       <Title
         size="md"
         kicker={
-          done
-            ? `Arrived ${formatDay(order.requestedDate)}`
-            : `Arrives ${formatDay(order.requestedDate)}, ${placeWords(vendorOrders)}`
+          deliveryDays.length > 1
+            ? `${done ? "Arrived" : "Arrives"} ${deliveryDays.map((d) => formatDay(d)).join(" and ")}, ${placeWords(vendorOrders)}`
+            : done
+              ? `Arrived ${formatDay(order.requestedDate)}`
+              : `Arrives ${formatDay(deliveryDays[0] ?? order.requestedDate)}, ${placeWords(vendorOrders)}`
         }
         sub={order.id}
       >
@@ -114,9 +117,11 @@ function OrderDetail() {
             {vendorOrders.length === 1 ? "" : "s"}
           </p>
           <p className="mt-1 text-white/85">
-            They confirm by {friendlyTime(plannerSettings.vendorConfirmBy)}{" "}
-            {formatDay(eveningBefore(firstDelivery))}. Any short, swap or price
-            change shows up here the evening before, never at the dock.
+            They confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} the
+            evening before each delivery (
+            {deliveryDays.map((d) => formatDay(eveningBefore(d))).join(", ")}).
+            Any short, swap or price change shows up here then, never at the
+            dock.
           </p>
         </div>
       )}

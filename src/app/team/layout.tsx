@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
 import { DueJobs } from "@/components/DueJobs";
 import { TopBar } from "@/components/TopBar";
+import { dueInfo } from "@/components/team/tasks";
 import { useTeam } from "@/components/team/useTeam";
 import { useHydrated, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
@@ -13,8 +14,8 @@ export default function TeamLayout({ children }: { children: React.ReactNode }) 
   const session = useSession((s) => s.session);
   const router = useRouter();
   const { data: charges = [] } = useRepo((r) => r.listCardCharges(), []);
-  const { tasks } = useTeam();
-  const todo = tasks.filter((t) => t.kind !== "drops").length;
+  const { tasks, now } = useTeam();
+  const todo = tasks.filter((t) => t.kind !== "drops" || dueInfo(t.due, now).st === "late").length;
 
   useEffect(() => {
     if (hydrated && session?.kind !== "team") router.replace("/");

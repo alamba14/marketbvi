@@ -194,8 +194,8 @@ export default function Pay() {
         <>
           <Title
             size="money"
-            kicker="Still to settle"
-            sub="across vendors, before credits and fees"
+            kicker={run?.sentAt ? "Sent to the bank" : "Still to settle"}
+            sub={run?.sentAt ? "waiting for the vendors to confirm they received it" : "to the vendors, after approved credits; credits still being decided are held"}
           >
             {usd(total)}
           </Title>
@@ -290,7 +290,7 @@ export default function Pay() {
               ))}
             </ol>
             <ul className="mt-2">
-              {lines.map((l) => (
+              {lines.filter((l) => l.invoices.length > 0 || l.toPay !== 0 || l.held > 0).map((l) => (
                 <li key={l.vendorId} className="border-b border-line">
                   <button
                     onClick={() =>
@@ -455,7 +455,7 @@ export default function Pay() {
                         {allRec
                           ? "Paid"
                           : r.sentAt
-                            ? `Paid, ${nrec} of ${r.lines.length} confirmed`
+                            ? `Sent, ${nrec} of ${r.lines.length} vendors confirmed`
                             : "Bank sending"}
                       </Pill>
                       <small className="text-[12.5px] text-mist">

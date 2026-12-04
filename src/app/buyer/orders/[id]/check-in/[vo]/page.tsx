@@ -1,6 +1,8 @@
 "use client";
+import { deliverySettings } from "@/domain/settings";
 // Kitchen check-in: count the boxes first, then each line OK or Problem (photo, except short), sign.
 // Works with no signal: opens from the copy kept on the phone, saves to the outbox, sends later.
+import { qtyUnit } from "@/domain/words";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { useParams, useRouter } from "next/navigation";
@@ -104,7 +106,8 @@ export default function CheckInPage() {
   const [boxes, setBoxes] = useState(0);
   const [tempF, setTempF] = useState<string>("");
   const [lines, setLines] = useState<Record<string, CheckInLine>>({});
-  const [signedBy, setSignedBy] = useState(session.userName);
+  // Whoever actually received the boxes signs (not necessarily the signed-in person).
+  const [signedBy, setSignedBy] = useState("");
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -301,6 +304,11 @@ export default function CheckInPage() {
             />
           </label>
         )}
+        {cold && Number(tempF) > deliverySettings.coolerMaxF && (
+          <p className="mt-2 text-[14px] font-semibold text-coral">
+            Above {deliverySettings.coolerMaxF}°F. If chilled items arrived warm, mark them Problem → Too warm, with a photo of the thermometer.
+          </p>
+        )}
       </Card>
 
       <Card className="mt-3">
@@ -345,7 +353,7 @@ export default function CheckInPage() {
                   <div className="min-w-0 flex-1">
                     <p className="leading-snug font-semibold">{send.name}</p>
                     <p className="text-sm text-mist">
-                      {send.qty} {send.unit} · {usd(send.price)}/{send.unit}
+                      {qtyUnit(send.qty, send.unit)} · {usd(send.price)}/{send.unit}
                     </p>
                   </div>
                 </div>
@@ -431,7 +439,7 @@ export default function CheckInPage() {
                     />
                     {r.qty ? (
                       <p className="text-[15px] font-bold text-coral">
-                        Credit requested: {r.qty} {send.unit} ={" "}
+                        Credit requested: {qtyUnit(r.qty, send.unit)} ={" "}
                         {usd(r.qty * send.price)}
                       </p>
                     ) : null}
@@ -448,7 +456,7 @@ export default function CheckInPage() {
         <input
           value={signedBy}
           onChange={(e) => setSignedBy(e.target.value)}
-          placeholder="Your name"
+          placeholder="Name of the person who checked the boxes"
           className="mt-2 h-12 w-full rounded-[14px] bg-sea px-3.5 outline-mango text-[16px]"
         />
       </Card>

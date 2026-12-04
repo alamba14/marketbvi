@@ -9,12 +9,11 @@ import { usd } from "@/domain/money";
 import type { Product, Vendor } from "@/domain/types";
 import { useCart, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
+import { searchMatches } from "@/domain/search";
 
-/** Typo-tolerant-ish search: every word must appear (prefix of a word) in name, vendor or SKU. */
+/** Search forgives typos and plurals and knows kitchen words (src/domain/search.ts). */
 function matches(p: Product, vendor: Vendor | undefined, q: string) {
-  if (!q.trim()) return true;
-  const hay = `${p.name} ${vendor?.name ?? ""} ${p.sku}`.toLowerCase();
-  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+  return searchMatches(p, vendor?.name ?? "", q);
 }
 
 export default function Shop() {
@@ -116,7 +115,7 @@ export default function Shop() {
                       <p className="font-semibold tabular">{usd(p.price)}</p>
                       <p className="text-[12px] text-mist">/{p.unit}</p>
                     </div>
-                    <Stepper value={qtyOf(p.id)} disabled={out} onChange={(n) => setQty(propertyId, p.id, n)} />
+                    <Stepper value={qtyOf(p.id)} disabled={out} unit={qtyOf(p.id) ? p.unit : undefined} typeable onChange={(n) => setQty(propertyId, p.id, n)} />
                   </li>
                 );
               })}

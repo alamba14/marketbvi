@@ -5,17 +5,18 @@
 import { minimumShortfalls, orderCutoff, planOrder, vendorConfirmBy } from "@/domain/planner";
 import { usd } from "@/domain/money";
 import { applyConfirmation, changeCount, weighedLines, chargesForVendorOrders, describeChange } from "@/domain/confirm";
-import { answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder } from "@/domain/answers";
+import { answerDeadline, answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder } from "@/domain/answers";
 import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types";
 import { adjustmentsDue, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
-import { paySettings } from "@/domain/settings";
+import { paySettings, plannerSettings } from "@/domain/settings";
 import type { CardProcessor } from "./cardProcessor";
 import { nextStage, answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel } from "@/domain/delivery";
 import { deliverySettings } from "@/domain/settings";
-import { formatDay, formatTime, todayISO } from "@/domain/dates";
+import { formatDay, formatTime, friendlyTime, todayISO } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
 import { moveShipment as planMove } from "@/domain/reroute";
 import { productsFor, worldMismatch } from "@/domain/rehearsal";
+import { possessive } from "@/domain/words";
 import type { MarketRepo } from "../repo";
 import type { Catalog, DB, Store } from "./store";
 
@@ -207,7 +208,10 @@ const service: MarketService = {
     const vo = db.vendorOrders.find((v) => v.id === vendorOrderId && v.vendorId === vendorId);
     if (!vo) throw new Error("Order not found");
     const vendor = vendors.find((v) => v.id === vendorId)!;
+    // Late confirmations and changes are allowed until the boxes are dropped (founder, 4/12) — and said so.
+    if (vo.checkpoints.length) throw new Error("The boxes are already dropped — call the order desk to change this order");
     const now = new Date().toISOString();
+    const late = Date.parse(now) > vendorConfirmBy(vo.shipment.deliveryDate).getTime();
     const next = applyConfirmation(vo, input, vendor, actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : actor.who, now, weighedLines(products));
     const vendorOrders = db.vendorOrders.map((v) => (v.id === next.id ? next : v));
 
@@ -216,7 +220,8 @@ const service: MarketService = {
     const changes = next.lines.map(describeChange).filter(Boolean) as string[];
     if (next.newDayOffer) changes.push(`Can't make ${formatDay(next.shipment.deliveryDate)} — offers ${formatDay(next.newDayOffer)}`);
     const text =
-      `${vendor.name} confirmed` +
+      (late ? `Late (after ${friendlyTime(plannerSettings.vendorConfirmBy)}): ` : "") +
+      `${vendor.name} ${vo.confirmedAt ? "changed its confirmation" : "confirmed"}` +
       (n ? ` with ${n} change${n === 1 ? "" : "s"}: ${changes.join("; ")}` : "") +
       ` · ${next.boxesPacked} box${next.boxesPacked === 1 ? "" : "es"} packed` +
       (next.vendorNote ? ` · “${next.vendorNote}”` : "");
@@ -259,7 +264,7 @@ const service: MarketService = {
       const existing = sameDayVendorOrder(vendorOrders, vo.orderId, product.vendorId, vo.shipment.deliveryDate);
       const otherVendor = vendors.find((v) => v.id === product.vendorId)!;
       const short = elsewhereMinimumShortfall(otherVendor, product, target.qty, existing);
-      if (short > 0) throw new Error(`${otherVendor.name}'s minimum is ${usd(otherVendor.minimumOrder)} — add ${usd(short)} more, or pick another vendor`);
+      if (short > 0) throw new Error(`${possessive(otherVendor.name)} minimum is ${usd(otherVendor.minimumOrder)} — add ${usd(short)} more, or pick another vendor`);
       const newLine = (voId: string, i: number) => ({
         id: `${voId}-${i}`, productId: product.id, name: product.name, pack: product.pack, unit: product.unit,
         qtyOrdered: target.qty, price: product.price, qtyConfirmed: null, change: null, answer: null, addedFor: line.id,
@@ -298,6 +303,8 @@ const service: MarketService = {
       text = `${vendor.name} · ${describeChange(l)} → ${describeAnswer(l)}`;
     }
 
+    // Answered after 9:30 pm (allowed until the drop, founder 4/12): said so, so the vendor packs the new answer.
+    if (Date.parse(at) > answerDeadline(vo).getTime()) text = `Late (after ${friendlyTime(plannerSettings.changesAnswerBy)}): ${text}`;
     const event: OrderEvent = { at, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text };
     await store.commit(db, { ...db, vendorOrders, orders: db.orders.map((o) => (o.id === order.id ? refreshOrder(o, vendorOrders, [event]) : o)) });
   },

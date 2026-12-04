@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { getRepo, type Actor } from "@/data/repo";
 import { pendingCount } from "@/domain/answers";
-import { formatDay, friendlyTime } from "@/domain/dates";
-import { canDrop, nextStage } from "@/domain/delivery";
+import { eveningBefore, formatDay, friendlyTime } from "@/domain/dates";
+import { canDrop, dropOpensAt, nextStage } from "@/domain/delivery";
 import { plannerSettings } from "@/domain/settings";
 import type { VendorOrder } from "@/domain/types";
 import { BigCounter } from "../BigCounter";
@@ -61,8 +61,14 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
       </p>
       <BoxChain vo={vo} />
 
-      {dropped ? (
+      {vo.checkIn ? (
+        <p className="mt-3 text-sm font-semibold text-palm">✓ Delivered and checked in.</p>
+      ) : dropped ? (
         <p className="mt-3 text-sm font-semibold text-palm">✓ Dropped. Follow it in On the way.</p>
+      ) : !open && new Date() < dropOpensAt(vo) ? (
+        <p className="mt-3 text-sm text-mist">
+          Drop-off opens {formatDay(eveningBefore(vo.shipment.deliveryDate))} at {friendlyTime(plannerSettings.orderCutoff)}, for {formatDay(vo.shipment.deliveryDate)}.
+        </p>
       ) : !open ? (
         <Button full className="mt-4" disabled={!canDrop(vo)} onClick={() => setOpen(true)}>
           Mark as dropped

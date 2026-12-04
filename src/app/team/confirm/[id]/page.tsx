@@ -37,7 +37,7 @@ export default function TeamConfirm() {
         products={products}
         propertyName={property?.name ?? ""}
         actor={{ who: `MarketBVI · ${session.userName}`, onBehalfOf: vendor.name }}
-        onDone={() => router.push("/team")}
+        onDone={() => router.push("/team/todo")}
       />
     </Screen>
   );

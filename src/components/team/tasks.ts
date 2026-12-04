@@ -239,13 +239,16 @@ export function rel(due: Date, now: Date): string {
   return m < 0 ? `${t} late` : `in ${t}`;
 }
 
+/** A task's priority; pay approval on its own pay day is urgent, not "this week". */
+export const priOf = (t: Task, now: Date): Priority => (t.kind === "pay" && t.due && todayISO(t.due) === todayISO(now) ? 1 : PRI[t.kind]);
+
 /** Do next = late first, then priority, then due time. */
 export function sortTasks(ts: Task[], now: Date): Task[] {
   const rank = { late: 0, now: 1, later: 2 };
   return [...ts].sort(
     (a, b) =>
       (dueInfo(a.due, now).st === "late" ? 0 : 1) - (dueInfo(b.due, now).st === "late" ? 0 : 1) ||
-      PRI[a.kind] - PRI[b.kind] ||
+      priOf(a, now) - priOf(b, now) ||
       rank[dueInfo(a.due, now).st] - rank[dueInfo(b.due, now).st] ||
       (a.due?.getTime() ?? Infinity) - (b.due?.getTime() ?? Infinity),
   );
@@ -288,7 +291,7 @@ export function play(kind: Kind): Play {
       return { limit: `Drop at Speedy's, Road Town by ${s.dropBy} for the ${s.sails} sailing (Trellis Bay by ${barge.dropBy} for the barge)`, miss: `Boxes miss the sailing. The next one is ${ft(plannedSailings.backupRoadTown.sails)}, Gun Creek about 2:35.`, steps: [
         { w: "9:45", txt: "Call every vendor who hasn't marked the drop (numbers above).", call: true },
         { w: "10:15", txt: `Vendor can't make the ${s.sails}: move their boxes to the ${ft(plannedSailings.backupRoadTown.sails)} sailing. Each property gets the new time.`, b: `Move to the ${ft(plannedSailings.backupRoadTown.sails)} sailing`, f: "viaRt2" },
-        { w: "Later", txt: "Vendor can't come today: move their part to tomorrow and tell the chef.", b: "Move to tomorrow", f: "nextDay" },
+        { w: "Later", txt: "Vendor can't come today: move their part to the next delivery day and tell the chef.", b: "Move to next day", f: "nextDay" },
       ] };
     case "ferry":
       return { limit: `Sails ${s.sails} from Road Town`, miss: "Boxes wait for the next sailing and boats wait at Gun Creek.", steps: [

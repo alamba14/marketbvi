@@ -7,6 +7,7 @@ import { useSession } from "@/state/stores";
 import { Icon } from "./Icon";
 import { InstallAppItem } from "./InstallApp";
 import { can } from "@/domain/roles";
+import { contactSettings } from "@/domain/settings";
 
 /** Account chip in the top bar: who you are, tap for sign out. */
 export function AccountMenu({ label }: { label?: string }) {
@@ -57,6 +58,16 @@ export function AccountMenu({ label }: { label?: string }) {
               >
                 <Icon name="list" size={18} /> Switch role
               </button>
+            )}
+            {contactSettings.orderDeskPhone && session.kind !== "team" && (
+              <>
+                <a href={`tel:${contactSettings.orderDeskPhone}`} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+                  <Icon name="phone" size={18} /> Call the order desk
+                </a>
+                <a href={`https://wa.me/${contactSettings.orderDeskPhone.replace(/\D/g, "")}`} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+                  <Icon name="phone" size={18} /> WhatsApp the order desk
+                </a>
+              </>
             )}
             <InstallAppItem className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left font-semibold text-palm hover:bg-sea" />
             <button

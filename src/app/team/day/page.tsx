@@ -1,5 +1,6 @@
 "use client";
 // Order desk, delivery day: morning drops → departures (counts + ETAs) → driver → kitchen check-ins.
+import { qtyUnit } from "@/domain/words";
 import Link from "next/link";
 import { useState } from "react";
 import { BoxChain } from "@/components/BoxChain";
@@ -74,7 +75,7 @@ export default function TeamDay() {
                         {vendorName(vo)} → {propName(vo)}
                       </p>
                       <p className="text-sm text-mist">
-                        {vo.shipment.route === "barge" ? "Trellis Bay barge dock" : "Speedy's Road Town"} · {vo.boxesPacked} boxes packed
+                        {vo.shipment.route === "barge" ? "Trellis Bay barge dock" : "Speedy's Road Town"} · {qtyUnit(vo.boxesPacked ?? 0, "box")} packed
                       </p>
                     </div>
                     {late(vo.shipment.dropBy) ? <Pill tone="coral">Late, was due {vo.shipment.dropBy}</Pill> : <Pill>Waiting</Pill>}

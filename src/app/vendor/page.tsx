@@ -1,12 +1,13 @@
 "use client";
 // Vendor Today (design B): "N things to do" — pack and confirm by 8 pm, then drop off.
+import { qtyUnit } from "@/domain/words";
 import Link from "next/link";
 import { ProductIcon } from "@/components/ProductIcon";
 import { DropOff } from "@/components/vendor/DropOff";
 import { Chevron, Empty, Pill, Screen, SectionLabel, Title, cx } from "@/components/ui";
 import { finalGoods, pendingCount } from "@/domain/answers";
-import { countdown, formatDay, friendlyTime } from "@/domain/dates";
-import { nextStage } from "@/domain/delivery";
+import { countdown, eveningBefore, formatDay, friendlyTime } from "@/domain/dates";
+import { creditAnswerBy, nextStage } from "@/domain/delivery";
 import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
 import type { VendorOrder } from "@/domain/types";
@@ -34,8 +35,9 @@ export default function VendorToday() {
   const drop = queue.filter((v) => (v.status === "confirmed" || v.status === "confirmed_with_changes") && pendingCount(v) === 0 && nextStage(v) === "dropped").sort(byDate);
   const moving = queue.filter((v) => ["dropped", "in_transit", "handed_over"].includes(v.status));
   const office = useCan("vendorOffice");
-  const credits = queue.reduce((n, v) => n + v.credits.filter((c) => c.status === "requested").length, 0);
-  const todo = conf.length + drop.length;
+  // Credits the office still has to answer (within 48 h) count as things to do.
+  const credits = queue.reduce((n, v) => n + v.credits.filter((c) => c.status === "requested" && now.getTime() <= Date.parse(creditAnswerBy(c))).length, 0);
+  const todo = conf.length + drop.length + (office ? credits : 0);
   const actor = { who: session.userName };
 
   return (
@@ -69,7 +71,7 @@ export default function VendorToday() {
                         <span className="min-w-0 flex-1">
                           <b className="block leading-snug font-semibold">{l.name}</b>
                           <span className="text-[13.5px] text-mist">
-                            {l.pack}, {l.qtyOrdered} {l.unit} ordered, {usd(l.price)}
+                            {l.pack}, {qtyUnit(l.qtyOrdered, l.unit)} ordered, {usd(l.price)}
                           </span>
                         </span>
                       </li>
@@ -97,7 +99,7 @@ export default function VendorToday() {
                 <Pill tone="mango">Answering {pendingCount(vo)}</Pill>
               </div>
               <p className="mt-0.5 text-[14.5px] text-mist">
-                Answers by {friendlyTime(plannerSettings.changesAnswerBy)} tonight, then pack and drop for {formatDay(vo.shipment.deliveryDate)}.
+                The kitchen answers by {friendlyTime(plannerSettings.changesAnswerBy)} {formatDay(eveningBefore(vo.shipment.deliveryDate))}, then pack what they agreed and drop for {formatDay(vo.shipment.deliveryDate)}.
               </p>
             </Link>
           ))}
@@ -117,12 +119,9 @@ export default function VendorToday() {
                 <span className="block font-display text-[24px] font-bold tracking-[-0.02em]">{dropPlace(vo)}</span>
                 <span className="text-mist">
                   {formatDay(vo.shipment.deliveryDate)}, by {vo.shipment.dropBy}
-                  {vo.shipment.sailing ? ` for the ${vo.shipment.sailing} sailing` : ""}
+                  {vo.shipment.sailing ? ` for the ${friendlyTime(vo.shipment.sailing)} sailing` : ""}
                 </span>
               </div>
-              <p className="mt-2.5 mb-1 text-[14.5px]">
-                You packed <b>{vo.boxesPacked} box{vo.boxesPacked === 1 ? "" : "es"}</b>, labelled {vo.orderId}.
-              </p>
               <DropOff vo={vo} actor={actor} />
             </section>
           ))}

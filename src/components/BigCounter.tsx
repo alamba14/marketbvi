@@ -12,7 +12,7 @@ export function BigCounter({ value, onChange, expected, label = "boxes" }: { val
       <div className="min-w-20 text-center">
         <div className={cx("font-display text-4xl leading-none font-bold", off ? "text-coral" : "text-ink")}>{value}</div>
         <div className="text-xs text-mist">
-          {label}
+          {label === "boxes" && value === 1 ? "box" : label}
           {expected !== undefined && ` · expected ${expected}`}
         </div>
       </div>

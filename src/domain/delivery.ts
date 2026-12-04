@@ -3,9 +3,9 @@
 // kitchen checks in line by line; problems become credit requests.
 // Pure rules — no I/O.
 import { pendingCount, lineToSend } from "./answers";
-import { formatDay, friendlyTime, tortolaInstant } from "./dates";
+import { eveningBefore, formatDay, friendlyTime, tortolaInstant } from "./dates";
 import { cents } from "./money";
-import { paySettings, deliverySettings } from "./settings";
+import { paySettings, deliverySettings, plannerSettings } from "./settings";
 import type { BoxCheckpoint, CheckIn, CheckInLine, CheckInReason, CreditRequest, PlannedShipment, Product, Stage, VendorOrder, VendorOrderStatus } from "./types";
 
 type Route = PlannedShipment["route"];
@@ -71,6 +71,9 @@ export function nextStage(vo: VendorOrder): Stage | null {
 export function canDrop(vo: VendorOrder): boolean {
   return (vo.status === "confirmed" || vo.status === "confirmed_with_changes") && pendingCount(vo) === 0 && nextStage(vo) === "dropped" && packedCount(vo) > 0;
 }
+
+/** A drop can be recorded from the evening before the delivery (orders close at 6 pm), never days early. */
+export const dropOpensAt = (vo: VendorOrder) => tortolaInstant(eveningBefore(vo.shipment.deliveryDate), plannerSettings.orderCutoff);
 
 export interface ChainStep {
   stage: Stage;
@@ -296,7 +299,7 @@ export function hasColdLines(vo: VendorOrder, products: Product[]): boolean {
 export function etaMessage(propertyName: string, vos: VendorOrder[]): string {
   const boxes = vos.reduce((n, v) => n + ([...v.checkpoints].reverse()[0]?.count ?? packedCount(v)), 0);
   const sh = vos[0].shipment;
-  const how = sh.route === "barge" ? "on the Trellis Bay barge" : `on Speedy's ${sh.sailing} sailing`;
+  const how = sh.route === "barge" ? "on the Trellis Bay barge" : `on Speedy's ${friendlyTime(sh.sailing ?? "")} sailing`;
   const orders = [...new Set(vos.map((v) => v.orderId))].join(", ");
   return `MarketBVI: ${boxes} box${boxes === 1 ? "" : "es"} for ${propertyName} ${how}, ${formatDay(sh.deliveryDate)}. At ${sh.arrivesAt} around ${friendlyTime(sh.eta)}. Orders ${orders}.`;
 }

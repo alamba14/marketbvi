@@ -51,7 +51,7 @@ export default function TeamOrders() {
   });
   const live = rows.filter((r) => r.stg !== "done") as { o: Order; vos: VendorOrder[]; stg: StageKey }[];
   const closed = rows.length - live.length;
-  const act = tasks.filter((t) => t.kind !== "drops");
+  const act = tasks.filter((t) => t.kind !== "drops" || dueInfo(t.due, now).st === "late");
   const late = act.filter((t) => dueInfo(t.due, now).st === "late").length;
 
   const related = (o: Order) => tasks.filter((t) => t.orderIds.includes(o.id));

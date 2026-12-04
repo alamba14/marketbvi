@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 // Design B primitives: white cards on pale sea, no borders, mist for quiet text,
@@ -130,8 +131,13 @@ export function Pill({ tone = "grey", children }: { tone?: "grey" | "palm" | "ma
 
 /** − n + with 44 px targets. At 0 it is just a palm +. */
 export function Stepper({
-  value, onChange, unit, disabled, max, zeroAsAdd = true,
-}: { value: number; onChange: (n: number) => void; unit?: string; disabled?: boolean; max?: number; zeroAsAdd?: boolean }) {
+  value, onChange, unit, disabled, max, zeroAsAdd = true, typeable = false,
+}: {
+  value: number; onChange: (n: number) => void; unit?: string; disabled?: boolean; max?: number; zeroAsAdd?: boolean;
+  /** Tap the number to type a quantity (big orders, items by weight). */
+  typeable?: boolean;
+}) {
+  const [typing, setTyping] = useState<string | null>(null);
   const sq = "grid h-11 w-11 place-items-center rounded-xl text-[20px] font-semibold";
   if (value === 0 && zeroAsAdd) {
     return (
@@ -146,7 +152,28 @@ export function Stepper({
         −
       </button>
       <div className="min-w-7 text-center leading-tight">
-        <div className="tabular font-bold">{value}</div>
+        {typing !== null ? (
+          <input
+            autoFocus
+            inputMode="decimal"
+            value={typing}
+            onChange={(e) => setTyping(e.target.value.replace(/[^\d.]/g, ""))}
+            onBlur={() => {
+              const n = Math.max(0, Math.min(Number(typing) || 0, max ?? Infinity));
+              setTyping(null);
+              if (n !== value) onChange(n);
+            }}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            aria-label="Quantity"
+            className="h-9 w-14 rounded-lg bg-sea text-center tabular font-bold"
+          />
+        ) : typeable ? (
+          <button onClick={() => setTyping(String(value))} aria-label={`Quantity ${value}${unit ? ` ${unit}` : ""}, tap to type`} className="min-h-9 tabular font-bold underline decoration-line decoration-dotted underline-offset-4">
+            {value}
+          </button>
+        ) : (
+          <div className="tabular font-bold">{value}</div>
+        )}
         {unit && <div className="-mt-0.5 text-[10.5px] text-mist">{unit}</div>}
       </div>
       <button onClick={() => onChange(value + 1)} disabled={disabled || (max !== undefined && value >= max)} aria-label="More" className={cx(sq, "bg-palm text-white disabled:opacity-30")}>

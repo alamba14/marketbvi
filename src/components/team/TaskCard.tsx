@@ -10,7 +10,8 @@ import type { Vendor, VendorOrder } from "@/domain/types";
 import { CountTask } from "../CountTask";
 import { Icon } from "../Icon";
 import { cx } from "../ui";
-import { dueInfo, friendlyTimeOf, play, PRI, PRIN, type FixAction, type Kind, type Task } from "./tasks";
+import { friendlyTime } from "@/domain/dates";
+import { dueInfo, friendlyTimeOf, play, PRI, PRIN, priOf, type FixAction, type Kind, type Priority, type Task } from "./tasks";
 
 const priTone = { 1: "bg-coral text-white", 2: "bg-mango-soft text-mango-ink", 3: "bg-sea text-mist" } as const;
 const dueTone = { late: "bg-coral-soft text-coral", now: "bg-mango-soft text-mango-ink", later: "bg-sea text-mist" } as const;
@@ -20,12 +21,15 @@ const btn = "inline-flex min-h-11 items-center justify-center rounded-xl px-3.5 
 const main = cx(btn, "bg-palm text-white");
 const ghost = cx(btn, "text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]");
 
-export function PriChip({ kind }: { kind: Kind }) {
-  return <span className={cx("rounded-full px-[9px] py-[3px] text-[12px] font-bold whitespace-nowrap", priTone[PRI[kind]])}>{PRIN[PRI[kind]]}</span>;
+export function PriChip({ kind, pri }: { kind: Kind; pri?: Priority }) {
+  const n = pri ?? PRI[kind];
+  return <span className={cx("rounded-full px-[9px] py-[3px] text-[12px] font-bold whitespace-nowrap", priTone[n])}>{PRIN[n]}</span>;
 }
 
-export function LimitBox({ kind, late }: { kind: Kind; late?: boolean }) {
-  const p = play(kind);
+export function LimitBox({ kind, late, sailing }: { kind: Kind; late?: boolean; sailing?: { sails: string; from: string } }) {
+  const base = play(kind);
+  // A shipment moved to another sailing: say that sailing, not the usual 10:40.
+  const p = kind === "ferry" && sailing ? { ...base, limit: `Sails ${friendlyTime(sailing.sails)} from ${sailing.from}` } : base;
   return (
     <p className={cx("mt-2.5 flex items-start gap-2 rounded-[10px] px-[11px] py-[9px] text-[13.5px] leading-[1.4]", late ? "bg-coral-soft" : "bg-sea")}>
       <Icon name="clock" size={16} className="mt-px" />
@@ -37,8 +41,13 @@ export function LimitBox({ kind, late }: { kind: Kind; late?: boolean }) {
   );
 }
 
-export function FixSteps({ kind, run, phone }: { kind: Kind; run?: (f: FixAction) => void; phone?: string }) {
-  const p = play(kind);
+export function FixSteps({ kind, run, phone, barge }: { kind: Kind; run?: (f: FixAction) => void; phone?: string; barge?: boolean }) {
+  const base = play(kind);
+  // A late barge drop can't take a Speedy's Road Town sailing: offer the barge's own fixes.
+  const p =
+    kind === "drops" && barge
+      ? { ...base, steps: base.steps.map((s) => (s.f === "viaRt2" ? { ...s, txt: "Barge missed: send the boxes on Speedy's from Trellis Bay instead. The property gets the new time.", b: "Send on Speedy's instead", f: "bargeToSp" as FixAction } : s)) }
+      : base;
   return (
     <ol className="mt-2 border-t border-line">
       {p.steps.map((s, i) => (
@@ -79,6 +88,7 @@ export function TaskCard({ t, first, ctx }: { t: Task; first?: boolean; ctx: Tas
   const [open, setOpen] = useState(false);
   const [fix, setFix] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [msgBad, setMsgBad] = useState(false);
   const d = dueInfo(t.due, ctx.now);
   const vName = (id: string) => ctx.vendors.find((v) => v.id === id)?.name ?? id;
   const phoneOf = (id?: string) => (id ? ctx.vendors.find((v) => v.id === id)?.phone : undefined);
@@ -89,8 +99,10 @@ export function TaskCard({ t, first, ctx }: { t: Task; first?: boolean; ctx: Tas
     setMsg(null);
     try {
       await f();
+      setMsgBad(false);
       setMsg(ok);
     } catch (e) {
+      setMsgBad(true);
       setMsg(e instanceof Error ? e.message : "Something went wrong");
     }
   }
@@ -150,7 +162,7 @@ export function TaskCard({ t, first, ctx }: { t: Task; first?: boolean; ctx: Tas
       case "remindCredit":
         return each((v) => `Reminder to ${vName(v.vendorId)} about a credit of $${t.credit?.amount.toFixed(2)}.`, "Reminder sent");
       case "creditOk":
-        return t.credit && act(() => repo.decideCredit(t.credit!.vo.id, t.credit!.id, "approved", ctx.actor), "Credit approved");
+        return t.credit && act(() => repo.decideCredit(t.credit!.vo.id, t.credit!.id, "approved", { ...ctx.actor, onBehalfOf: vName(t.credit!.vo.vendorId) }), "Credit approved for the vendor");
       case "remindPay":
         return t.pay && toOrders(`Reminder to ${t.pay.property.approver} and ${t.pay.property.backupApprover}: please approve the statement.`, "Reminder sent to the approver");
       case "payLate":
@@ -347,21 +359,21 @@ export function TaskCard({ t, first, ctx }: { t: Task; first?: boolean; ctx: Tas
       )}
     >
       <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <PriChip kind={t.kind} />
+        <PriChip kind={t.kind} pri={priOf(t, ctx.now)} />
         <span className={cx("rounded-full px-[9px] py-[3px] text-[12.5px] font-bold whitespace-nowrap", dueTone[d.st])}>{d.txt}</span>
         {first && <span className="ml-auto text-[12.5px] font-bold">Do next</span>}
       </div>
       <b className={cx("block leading-[1.3]", ctx.inline ? "text-[15px]" : "text-[16.5px]")}>{t.title}</b>
       {!ctx.inline && <span className="mt-0.5 block text-[14px] text-mist">{t.sub}</span>}
-      <LimitBox kind={t.kind} late={d.st === "late"} />
+      <LimitBox kind={t.kind} late={d.st === "late"} sailing={t.kind === "ferry" && t.vos[0]?.shipment.sailing ? { sails: t.vos[0].shipment.sailing, from: t.vos[0].shipment.dropPoint === "trellis_bay_barge" ? "Trellis Bay" : "Road Town" } : undefined} />
       {body}
       {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
-      {msg && <p className="mt-2 text-[14px] font-semibold text-palm">{msg}</p>}
+      {msg && <p className={cx("mt-2 text-[14px] font-semibold", msgBad ? "text-coral" : "text-palm")}>{msg}</p>}
       <button onClick={() => setFix(!fix)} className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-[14px] font-semibold text-coral">
         <Icon name={fix ? "down" : "alert"} size={16} />
         {fix ? "Hide the fix steps" : "Not working? Steps to fix it"}
       </button>
-      {fix && <FixSteps kind={t.kind} run={run} phone={phoneOf(t.vendorId ?? t.vos[0]?.vendorId)} />}
+      {fix && <FixSteps kind={t.kind} run={run} phone={phoneOf(t.vendorId ?? t.vos[0]?.vendorId)} barge={t.vos.length > 0 && t.vos.every((v) => v.shipment.route === "barge")} />}
     </li>
   );
 }

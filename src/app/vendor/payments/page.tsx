@@ -10,6 +10,7 @@ import { daysLate, monthLabel, monthOf, payDateFor, remittanceText, runStatus, s
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
+import { creditAnswerBy } from "@/domain/delivery";
 
 export default function Payments() {
   const session = useSession((s) => s.session)!;
@@ -34,7 +35,7 @@ export default function Payments() {
     .filter((x) => x !== null);
 
   const dueTotal = open.reduce((n, x) => n + x.st.toPay, 0);
-  const creditVos = vos.filter((v) => v.credits.some((c) => c.status === "requested"));
+  const creditVos = vos.filter((v) => v.credits.some((c) => c.status === "requested" && Date.now() <= Date.parse(creditAnswerBy(c))));
   const nextPay = open.map((x) => payDateFor(x.property, x.month)).sort()[0];
 
   return (
@@ -51,11 +52,16 @@ export default function Payments() {
             return (
               <Link key={vo.id} href={`/vendor/orders/${vo.id}`} className="my-2.5 block rounded-card bg-white p-4">
                 <div className="flex justify-between gap-2.5">
-                  <b>{props.find((p) => p.id === vo.propertyId)?.name}</b>
+                  <b>
+                    {props.find((p) => p.id === vo.propertyId)?.name}
+                    <span className="block text-[13.5px] font-normal text-mist">
+                      {vo.orderId} · delivered {formatDay(vo.shipment.deliveryDate)}
+                    </span>
+                  </b>
                   <span className="tabular">{usd(cs.reduce((n, c) => n + c.amount, 0))}</span>
                 </div>
                 <p className="mt-1 text-[14.5px] text-mist">
-                  {cs.map((c) => `${c.qty} × ${vo.lines.find((l) => l.id === c.lineId)?.name}`).join(", ")}. Answer within 48 h.
+                  {cs.map((c) => `${c.qty} × ${vo.lines.find((l) => l.id === c.lineId)?.name}`).join(", ")}. Answer by {formatTimestamp(creditAnswerBy(cs[0]))}.
                 </p>
                 <span className="mt-2 inline-flex min-h-11 items-center rounded-xl bg-palm px-3.5 text-[14.5px] font-semibold text-white">Approve or dispute</span>
               </Link>

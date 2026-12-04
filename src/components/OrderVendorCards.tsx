@@ -14,8 +14,11 @@ import {
   finalGoods,
   lineToSend,
   missingQty,
+  pendingCount,
   sameDayVendorOrder,
 } from "@/domain/answers";
+import { possessive, qtyUnit } from "@/domain/words";
+import { contactSettings } from "@/domain/settings";
 import { describeChange } from "@/domain/confirm";
 import { formatDay, friendlyTime } from "@/domain/dates";
 import { usd } from "@/domain/money";
@@ -206,7 +209,7 @@ export function OrderVendorCards({
             {!removed && (
               <div className="mt-1 flex justify-between border-t border-line pt-3 font-semibold">
                 <span>
-                  {vo.status === "sent" ? "Goods" : "Goods to be sent"}
+                  {vo.status === "sent" ? "Goods" : pendingCount(vo) > 0 ? "Goods if you accept every change" : "Goods to be sent"}
                 </span>
                 <span className="tabular">{usd(finalGoods(vo))}</span>
               </div>
@@ -238,7 +241,7 @@ const answerBtn = (primary: boolean) =>
   cx(
     "min-h-11 rounded-xl px-3 text-[14.5px] font-semibold disabled:opacity-35",
     primary
-      ? "bg-palm text-white"
+      ? "bg-palm-soft text-palm"
       : "bg-transparent text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]",
   );
 
@@ -288,7 +291,7 @@ function LineView({
         >
           <b className="block leading-snug font-semibold">{line.name}</b>
           <span className="text-[13.5px] text-mist">
-            {line.qtyOrdered} {line.unit}, {line.pack}
+            {qtyUnit(line.qtyOrdered, line.unit)}, {line.pack}
             {addedForName && `, instead of ${addedForName}`}
           </span>
         </span>
@@ -399,7 +402,15 @@ function FindElsewhere({
     return (
       <p className="mt-2 rounded-lg bg-sea px-3 py-2 text-sm">
         Nothing similar can arrive on {formatDay(vo.shipment.deliveryDate)}. Tap
-        &ldquo;That&rsquo;s fine&rdquo;, or ask the order desk.
+        &ldquo;That&rsquo;s fine&rdquo;, or ask the order desk
+        {contactSettings.orderDeskPhone ? (
+          <>
+            {": "}
+            <a className="font-semibold text-palm underline" href={`tel:${contactSettings.orderDeskPhone}`}>call</a> or{" "}
+            <a className="font-semibold text-palm underline" href={`https://wa.me/${contactSettings.orderDeskPhone.replace(/\D/g, "")}`}>WhatsApp</a>
+          </>
+        ) : null}
+        .
       </p>
     );
   }
@@ -443,7 +454,7 @@ function FindElsewhere({
                 )}
                 {short > 0 && (
                   <p className="text-xs font-semibold text-coral">
-                    {o.vendor.name}&rsquo;s minimum is{" "}
+                    {possessive(o.vendor.name)} minimum is{" "}
                     {usd(o.vendor.minimumOrder)} — add {usd(short)} more
                   </p>
                 )}

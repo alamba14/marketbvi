@@ -64,6 +64,8 @@ export const deliverySettings = {
   checkInReminderHours: 2,
   autoAcceptHours: 48,
   coldCategories: ["frozen", "seafood", "meat", "dairy"] as string[],
+  /** Chilled food above this at check-in is flagged (food safety: 41°F). */
+  coolerMaxF: 41,
   gunCreekWaitMinutes: 30,
   /**
    * Extra delivery (founder, 2/12): the buyer pays an extra Gun Creek run / Speedy's freight only when
@@ -109,5 +111,5 @@ export const confirmSettings = {
 /** Who people call. Filled in by the founder; a call button only shows once a number is here. */
 export const contactSettings = {
   /** MarketBVI order desk (calls and WhatsApp), e.g. "+12843401234". */
-  orderDeskPhone: "",
+  orderDeskPhone: "" as string,
 } as const;

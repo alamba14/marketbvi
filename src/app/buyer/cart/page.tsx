@@ -102,8 +102,11 @@ export default function CartPage() {
   const vendorById = new Map(vendors.map((v) => [v.id, v]));
   const active = plan.shipments.filter((s) => !s.excluded);
   const excluded = plan.shipments.filter((s) => s.excluded);
+  // In date order, then time.
   const arrivalKeys = new Set(
-    active.map((s) => `${s.deliveryDate}|${s.arrivesAt}|${s.eta}`),
+    [...active]
+      .sort((a, b) => `${a.deliveryDate}${a.eta}`.localeCompare(`${b.deliveryDate}${b.eta}`))
+      .map((s) => `${s.deliveryDate}|${s.arrivesAt}|${s.eta}`),
   );
   const totals = plan.charges.reduce(
     (t, d) => ({
@@ -121,6 +124,8 @@ export default function CartPage() {
       plan.charges.map((d) => Math.round(d.charges.serviceRate * 100)),
     ),
   ];
+  // Days whose service charge is the minimum, not the percentage: say so in the label.
+  const minimumDays = plan.charges.filter((d) => d.charges.goods > 0 && d.charges.serviceCharge === feeSettings.serviceMinimum && d.charges.goods * d.charges.serviceRate < feeSettings.serviceMinimum);
   const cutoff = orderCutoff(day);
   const shortfalls = minimumShortfalls(plan.shipments, vendors);
 
@@ -290,10 +295,7 @@ export default function CartPage() {
                       belowMin ? "font-semibold text-coral" : "text-mist",
                     )}
                   >
-                    {(() => {
-                      const n = vLines.reduce((t, l) => t + l.qty, 0);
-                      return `${n} item${n === 1 ? "" : "s"}`;
-                    })()}
+                    {`${vLines.length} item${vLines.length === 1 ? "" : "s"}`}
                     {belowMin
                       ? `, under their ${usd(belowMin.minimum)} minimum`
                       : !x.excluded
@@ -303,6 +305,11 @@ export default function CartPage() {
                       ? `, comes ${dayWord(x.deliveryDate, now)}`
                       : ""}
                   </span>
+                  {!x.excluded && !isOpen && (
+                    <span className="block text-[13.5px] font-semibold text-palm">
+                      {cart?.notes[x.vendorId] ? `Note: ${cart.notes[x.vendorId]}` : "Add a note"}
+                    </span>
+                  )}
                 </span>
                 <span className="tabular">{usd(x.goods)}</span>
                 <Chevron down={isOpen} />
@@ -339,6 +346,8 @@ export default function CartPage() {
                           </div>
                           <Stepper
                             value={l.qty}
+                            unit={pr.unit}
+                            typeable
                             onChange={(n) => setQty(propertyId, pr.id, n)}
                           />
                         </li>
@@ -366,7 +375,7 @@ export default function CartPage() {
       <section className="mt-[18px] py-1">
         <Row label="Goods" value={usd(totals.goods)} />
         <Row
-          label={`Service charge, ${serviceRates.join(" / ")}%`}
+          label={`Service charge, ${serviceRates.join(" / ")}%${minimumDays.length ? ` (includes the ${usd(feeSettings.serviceMinimum)} minimum for ${minimumDays.map((d) => formatDay(d.deliveryDate)).join(", ")})` : ""}`}
           value={usd(totals.service)}
         />
         {totals.gunCreek > 0 && (

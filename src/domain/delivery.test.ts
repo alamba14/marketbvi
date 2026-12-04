@@ -61,7 +61,7 @@ describe("box count chain", () => {
     expect(cur.status).toBe("handed_over");
     const got = (await mockRepo.getOrder("saba-rock", orderId))!;
     expect(got.order.status).toBe("arrived");
-    expect(got.order.events.some((e) => e.text.startsWith("ETA sent — MarketBVI: 3 boxes for Saba Rock on Speedy's 10:40 sailing"))).toBe(true);
+    expect(got.order.events.some((e) => e.text.startsWith("ETA sent — MarketBVI: 3 boxes for Saba Rock on Speedy's 10:40 am sailing"))).toBe(true);
     expect(await mockRepo.listProblems()).toHaveLength(0);
   });
 
@@ -93,7 +93,7 @@ describe("box count chain", () => {
 
   it("ETA message for the boat captain", () => {
     const sent = { ...vo, checkpoints: [{ stage: "departed" as const, count: 3, at: "x", by: "x" }] };
-    expect(etaMessage("Saba Rock", [sent])).toBe(`MarketBVI: 3 boxes for Saba Rock on Speedy's 10:40 sailing, Tuesday 01/12. At Gun Creek around 11:45 am. Orders ${orderId}.`);
+    expect(etaMessage("Saba Rock", [sent])).toBe(`MarketBVI: 3 boxes for Saba Rock on Speedy's 10:40 am sailing, Tuesday 01/12. At Gun Creek around 11:45 am. Orders ${orderId}.`);
   });
 });
 

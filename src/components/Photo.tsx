@@ -26,6 +26,24 @@ export function Photo({ value, alt, className }: { value?: string; alt: string; 
   const url = usePhotoUrl(value);
   if (!value) return null;
   if (!url) return <div className={`${className ?? ""} animate-pulse bg-sea2`} aria-label="Loading photo" />;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={url} alt={alt} className={className} />;
+  return <Zoomable url={url} alt={alt} className={className} />;
+}
+
+/** Tap a photo to see it full screen (credit evidence, hand-overs); tap again to close. */
+function Zoomable({ url, alt, className }: { url: string; alt: string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-label={`Open photo: ${alt}`} className="block">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} alt={alt} className={className} />
+      </button>
+      {open && (
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close photo" className="fixed inset-0 z-50 grid place-items-center bg-ink/90 p-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={alt} className="max-h-full max-w-full rounded-xl object-contain" />
+        </button>
+      )}
+    </>
+  );
 }

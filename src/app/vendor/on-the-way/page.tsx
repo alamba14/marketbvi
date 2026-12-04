@@ -8,6 +8,7 @@ import { dayChip } from "@/domain/dates";
 import { chain } from "@/domain/delivery";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
+import { nextStage } from "@/domain/delivery";
 
 const dotTone = (s: string) => (s === "confirmed" || s === "confirmed_with_changes" ? "bg-[#9DB8B1]" : s === "dropped" || s === "in_transit" ? "bg-mango" : "bg-palm");
 
@@ -17,8 +18,11 @@ export default function OnTheWay() {
   const { data: props = [] } = useRepo((r) => r.listProperties(), []);
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
 
-  const live = queue.filter((v) => v.status !== "sent" && v.status !== "removed" && v.status !== "checked_in").sort((a, b) => a.shipment.deliveryDate.localeCompare(b.shipment.deliveryDate));
-  const done = queue.filter((v) => v.status === "checked_in").slice(0, 5);
+  const live = queue.filter((v) => v.status !== "sent" && v.status !== "removed" && v.status !== "checked_in" && nextStage(v) !== "dropped").sort((a, b) => a.shipment.deliveryDate.localeCompare(b.shipment.deliveryDate));
+  const done = queue
+    .filter((v) => v.status === "checked_in")
+    .sort((a, b) => (b.checkIn?.at ?? "").localeCompare(a.checkIn?.at ?? ""))
+    .slice(0, 5);
   const pname = (id: string) => (props.find((p) => p.id === id)?.name ?? "").replace("Rosewood ", "");
 
   const row = (vo: (typeof queue)[number]) => {
@@ -34,10 +38,10 @@ export default function OnTheWay() {
           </span>
           <span className="min-w-0 flex-1">
             <b className="block leading-[1.3] font-semibold">{pname(vo.propertyId)}</b>
-            <span className="block text-[13.5px] text-mist">{legWords(vo)}</span>
+            <span className="block text-[13.5px] text-mist">{nextStage(vo) === "dropped" ? "Packed, not dropped yet" : legWords(vo)}</span>
             {(off || credits > 0) && (
               <span className="mt-1 flex gap-1.5">
-                {off && <Pill tone="coral">Count off</Pill>}
+                {off && <Pill tone="coral">Count off — the order desk will call you</Pill>}
                 {credits > 0 && <Pill tone="mango">{credits} credit{credits > 1 ? "s" : ""} to answer</Pill>}
               </span>
             )}

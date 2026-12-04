@@ -68,7 +68,8 @@ export function validateConfirmation(vo: VendorOrder, input: ConfirmInput, vendo
     const c = normalizeLine(line, raw, weighed(line));
     if (c.change?.kind === "swap") {
       if (!(c.change.qty > 0)) errors.push(`${line.name}: how many of the swap?`);
-      if (c.change.productId === line.productId) errors.push(`${line.name}: pick a different product to swap`);
+      if (!c.change.productId) errors.push(`${line.name}: pick the product you're offering as a swap`);
+      else if (c.change.productId === line.productId) errors.push(`${line.name}: pick a different product to swap`);
       shipsSomething = true;
     }
     if (c.change?.kind === "price") {

@@ -1,6 +1,7 @@
 "use client";
 // Flow 2: pack and confirm. Used by the vendor app and by the order desk
 // ("confirm for vendor"). The vendor sees every line BEFORE confirming.
+import { qtyUnit } from "@/domain/words";
 import { useMemo, useState } from "react";
 import { getRepo, type Actor } from "@/data/repo";
 import {
@@ -48,7 +49,11 @@ export function ConfirmOrder({
   /** Packing staff can short, mark out and swap at the catalog price; only the vendor's office changes prices. */
   canSetPrices?: boolean;
 }) {
-  const [input, setInput] = useState<ConfirmInput>(() => draftConfirmation(vo));
+  const [input, setInput] = useState<ConfirmInput>(() => {
+    const d = draftConfirmation(vo);
+    // First confirmation: the vendor counts the boxes (the planner's estimate is shown, not pre-filled).
+    return vo.boxesPacked == null ? { ...d, boxesPacked: 0, heavyBoxesPacked: 0 } : d;
+  });
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [offerDay, setOfferDay] = useState(!!vo.newDayOffer);
@@ -68,6 +73,8 @@ export function ConfirmOrder({
     [products],
   );
 
+  // Products this order already marks out of stock can't be offered as a swap.
+  const outHere = new Set(vo.lines.filter((l) => input.lines[l.id]?.change?.kind === "out").map((l) => l.productId));
   const setLine = (id: string, c: LineConfirmation) =>
     setInput((s) => ({ ...s, lines: { ...s.lines, [id]: c } }));
   const preview: VendorOrder = {
@@ -120,7 +127,7 @@ export function ConfirmOrder({
               onToggle={() => setOpen(open === l.id ? null : l.id)}
               onChange={(c) => setLine(l.id, c)}
               canSetPrices={canSetPrices}
-              swapChoices={vendorProducts.filter((p) => p.id !== l.productId)}
+              swapChoices={vendorProducts.filter((p) => p.id !== l.productId && !outHere.has(p.id))}
             />
           ))}
         </ul>
@@ -184,6 +191,7 @@ export function ConfirmOrder({
         <p className="text-sm text-mist">
           Count every box and cooler. This number is checked again at the drop,
           the ferry, Spanish Town and the kitchen.
+          {vo.boxesPacked == null && ` Our estimate: ${vo.shipment.estBoxes} (${vo.shipment.estHeavyBoxes} heavy).`}
         </p>
         <div className="mt-3 flex items-center justify-between">
           <span className="font-semibold">All boxes</span>
@@ -356,20 +364,21 @@ function LineRow({
             {line.name}
           </p>
           <p className="text-[13.5px] text-mist">
-            {line.qtyOrdered} {line.unit} ordered, {line.pack}
+            {qtyUnit(line.qtyOrdered, line.unit)} ordered, {line.pack}
           </p>
         </div>
       </div>
 
-      <div className="mt-2 flex items-center gap-2 pl-[56px]">
-        <p
-          className={cx(
-            "flex-1 text-[14px]",
-            change ? "font-semibold text-mango-ink" : "text-mist",
-          )}
-        >
-          {describeChange(line) ?? "As ordered"}
-        </p>
+      {/* The change in words on its own full-width row, then the controls (no squeezed text beside the stepper). */}
+      <p
+        className={cx(
+          "mt-2 pl-[56px] text-[14px]",
+          change ? "font-semibold text-mango-ink" : "text-mist",
+        )}
+      >
+        {describeChange(line) ?? "As ordered"}
+      </p>
+      <div className="mt-1 flex items-center justify-end gap-2 pl-[56px]">
         {kind === "out" || kind === "swap" ? (
           <Pill tone="coral">{kind === "out" ? "Out" : "Swap"}</Pill>
         ) : product?.catchWeight ? (
@@ -432,17 +441,17 @@ function LineRow({
                   key={k}
                   onClick={() => {
                     if (k === "out") setChange(withReason({ kind: "out" }), 0);
-                    if (k === "swap" && swapChoices[0]) {
-                      const p = swapChoices[0];
+                    if (k === "swap" && swapChoices.length) {
+                      // Start with no product picked: the vendor chooses what they're offering.
                       setChange(
                         withReason({
                           kind: "swap",
-                          productId: p.id,
-                          name: p.name,
-                          pack: p.pack,
-                          unit: p.unit,
+                          productId: "",
+                          name: "",
+                          pack: "",
+                          unit: line.unit,
                           qty: line.qtyOrdered,
-                          price: p.price,
+                          price: 0,
                         }),
                         0,
                       );
@@ -516,6 +525,9 @@ function LineRow({
                     }}
                     className="h-11 w-full rounded-lg bg-white px-2"
                   >
+                    <option value="" disabled>
+                      Pick the product you&rsquo;re offering
+                    </option>
                     {swapChoices.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} · {p.pack} · {usd(p.price)}/{p.unit}

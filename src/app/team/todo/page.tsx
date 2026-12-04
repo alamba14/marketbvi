@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { FixSteps, LimitBox, PriChip, TaskCard } from "@/components/team/TaskCard";
-import { BLOCKS, dueInfo, PRI, PRIN, SCENARIOS, sortTasks, type Priority } from "@/components/team/tasks";
+import { BLOCKS, dueInfo, PRIN, priOf, SCENARIOS, sortTasks, type Priority } from "@/components/team/tasks";
 import { useTeam } from "@/components/team/useTeam";
 import { Chevron, Screen, Title, cx } from "@/components/ui";
 import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
@@ -16,15 +16,16 @@ export default function TeamTodo() {
   const [pb, setPb] = useState<string | null>(null);
   const [doneOpen, setDoneOpen] = useState(false);
 
-  const act = tasks.filter((t) => t.kind !== "drops");
+  // Morning drops are routine until they're late; a late drop is a task like any other.
+  const act = tasks.filter((t) => t.kind !== "drops" || dueInfo(t.due, now).st === "late");
   const today = todayISO(now);
   const done = orders
     .flatMap((o) => o.events.map((e) => ({ ...e, orderId: o.id })))
     .filter((e) => e.who.startsWith("MarketBVI") && todayISO(new Date(e.at)) === today)
     .sort((a, b) => b.at.localeCompare(a.at));
   const nx = sortTasks(act, now)[0];
-  const vis = (k: (typeof tasks)[number]) => !pf || PRI[k.kind] === pf;
-  const cnt = (n: Priority) => act.filter((t) => PRI[t.kind] === n).length;
+  const vis = (k: (typeof tasks)[number]) => !pf || priOf(k, now) === pf;
+  const cnt = (n: Priority) => act.filter((t) => priOf(t, now) === n).length;
   const late = act.filter((t) => dueInfo(t.due, now).st === "late").length;
   const soon = act.filter((t) => t.due && dueInfo(t.due, now).st === "now").length;
   const pct = Math.round((done.length / Math.max(1, done.length + act.length)) * 100);
@@ -36,7 +37,7 @@ export default function TeamTodo() {
         <i className="block h-full rounded bg-palm" style={{ width: `${pct}%` }} />
       </div>
       <p className="text-[13.5px] text-mist">
-        {done.length} done today
+        {done.length} update{done.length === 1 ? "" : "s"} today
         {late > 0 && (
           <>
             , <b className="text-coral">{late} late</b>

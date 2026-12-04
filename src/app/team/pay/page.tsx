@@ -174,7 +174,11 @@ export default function TeamPay() {
 
       <h2 className="mt-8 text-xl font-bold">Weekly adjustments</h2>
       <p className="text-sm text-mist">One card refund or top-up per buyer per week: service charge recalculated on what was delivered after credits. Runs every Monday.</p>
-      <button onClick={() => act(() => getRepo().runAdjustments(actor, true), "Adjustments made")} className="mt-2 min-h-11 rounded-xl px-4 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
+      <button onClick={() => act(async () => {
+          const n = await getRepo().runAdjustments(actor, true);
+          if (!n) throw new Error("Nothing to adjust yet: a week waits while it has credits still being decided or deliveries not checked in.");
+          return n;
+        }, "Adjustments made")} className="mt-2 min-h-11 rounded-xl px-4 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
         Run adjustments now
       </button>
       <ul className="mt-2 divide-y divide-line rounded-card bg-white">

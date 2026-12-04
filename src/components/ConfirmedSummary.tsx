@@ -1,4 +1,5 @@
 import { describeAnswer, describeDayAnswer, finalGoods, lineToSend, pendingCount } from "@/domain/answers";
+import { qtyUnit } from "@/domain/words";
 import { changeCount, describeChange } from "@/domain/confirm";
 import { formatDay, formatTimestamp, friendlyTime } from "@/domain/dates";
 import { usd } from "@/domain/money";
@@ -31,7 +32,7 @@ export function ConfirmedSummary({ vo }: { vo: VendorOrder }) {
           return (
             <li key={l.id} className="py-1.5">
               <span className={cx(s.qty === 0 && "text-mist line-through")}>
-                {s.qty} {s.unit} · {s.name}
+                {qtyUnit(s.qty, s.unit)} · {s.name}
               </span>
               {l.addedFor && <span className="ml-1 text-xs text-mango">added by the kitchen</span>}
               {l.change && <p className="text-sm text-coral">{describeChange(l)}</p>}
