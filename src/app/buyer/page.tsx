@@ -1,4 +1,5 @@
 "use client";
+import { ContactUs } from "@/components/ContactUs";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { IslandMap, mapLeg } from "@/components/IslandMap";
@@ -214,6 +215,7 @@ export default function Home() {
           <Chevron />
         </Link>
       )}
+      <ContactUs className="mt-6" />
     </Screen>
   );
 }

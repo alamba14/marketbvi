@@ -1,4 +1,5 @@
 "use client";
+import { ContactUs } from "@/components/ContactUs";
 // Contracted driver: the day's Spanish Town pickups and Gun Creek hand-overs. No prices, no money.
 import { useState } from "react";
 import { CountTask } from "@/components/CountTask";
@@ -56,11 +57,6 @@ export default function Driver() {
   const late = (hhmm: string) => now >= tortolaInstant(day, hhmm);
   const totals = (vos: VendorOrder[]) =>
     [...new Set(vos.map((v) => v.propertyId))].map((pid) => `${propName(pid)} ${plural(vos.filter((v) => v.propertyId === pid).reduce((n, v) => n + last(v), 0), "box", "boxes")}`).join(" · ");
-  const callDesk = contactSettings.orderDeskPhone && (
-    <a href={`tel:${contactSettings.orderDeskPhone}`} className="mt-2 inline-flex min-h-11 items-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
-      Call the order desk
-    </a>
-  );
 
   return (
     <Screen className="pb-10">
@@ -168,7 +164,7 @@ export default function Driver() {
             ))}
         </Card>
       )}
-      {callDesk}
+      <ContactUs className="mt-6" context="driver" />
     </Screen>
   );
 }

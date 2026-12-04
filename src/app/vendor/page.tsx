@@ -1,4 +1,5 @@
 "use client";
+import { ContactUs } from "@/components/ContactUs";
 // Vendor Today (design B): "N things to do" — pack and confirm by 8 pm, then drop off.
 import { qtyUnit } from "@/domain/words";
 import Link from "next/link";
@@ -146,6 +147,7 @@ export default function VendorToday() {
           <Chevron />
         </Link>
       )}
+      <ContactUs className="mt-6" />
     </Screen>
   );
 }

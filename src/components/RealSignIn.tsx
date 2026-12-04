@@ -11,6 +11,7 @@ import type { Property, Session, Vendor } from "@/domain/types";
 import { supabaseBrowser } from "@/lib/supabase";
 import type { Membership } from "@/server/permissions";
 import { ROLE_LABEL } from "@/domain/roles";
+import { ContactUs } from "@/components/ContactUs";
 import { useSession } from "@/state/stores";
 import { Button, Card, Chevron, Screen } from "./ui";
 
@@ -91,6 +92,12 @@ export function RealSignIn() {
     vendors: Vendor[];
   }>({ properties: [], vendors: [] });
   const [emailOpen, setEmailOpen] = useState(false);
+
+  // Back from Google after scanning a QR invite: return to the invite to finish joining.
+  useEffect(() => {
+    const pending = localStorage.getItem("mbvi-invite");
+    if (pending) router.replace(`/join/${pending}`);
+  }, [router]);
 
   useEffect(() => {
     // Google or Supabase send people back here with the reason in the address (query or #hash).
@@ -231,6 +238,7 @@ export function RealSignIn() {
               </p>
             </Card>
           )}
+          {me.memberships.length === 0 && <ContactUs className="mt-3" context={`please give ${me.name} access`} />}
           <div className="grid gap-2">
             {placesOf(me.memberships).map((m) => {
               const where = m.propertyId
@@ -297,7 +305,10 @@ export function RealSignIn() {
             Continue with Google
           </button>
           {error && !emailOpen && (
-            <p className="mt-2 text-sm font-semibold text-coral">{error}</p>
+            <>
+              <p className="mt-2 text-sm font-semibold text-coral">{error}</p>
+              <ContactUs className="mt-3" context={`I can't sign in: ${error}`} />
+            </>
           )}
           {!emailOpen ? (
             <button

@@ -17,8 +17,10 @@
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
+    "@types/qrcode": "^1.5.6",
     "next": "15.5.29",
     "postgres": "^4.1.1",
+    "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "zustand": "^5.1.0"

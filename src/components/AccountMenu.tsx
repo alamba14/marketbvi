@@ -48,6 +48,11 @@ export function AccountMenu({ label }: { label?: string }) {
                 <Icon name="phone" size={18} /> Texts sent
               </Link>
             )}
+            {admin && (
+              <Link href="/team/invites" onClick={() => setOpen(false)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+                <Icon name="plus" size={18} /> Invite with QR code
+              </Link>
+            )}
             {dataSource === "supabase" && (
               <button
                 onClick={() => {
@@ -63,10 +68,10 @@ export function AccountMenu({ label }: { label?: string }) {
             {contactSettings.orderDeskPhone && session.kind !== "team" && (
               <>
                 <a href={`tel:${contactSettings.orderDeskPhone}`} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
-                  <Icon name="phone" size={18} /> Call the order desk
+                  <Icon name="phone" size={18} /> Call MarketBVI
                 </a>
                 <a href={`https://wa.me/${contactSettings.orderDeskPhone.replace(/\D/g, "")}`} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
-                  <Icon name="phone" size={18} /> WhatsApp the order desk
+                  <Icon name="phone" size={18} /> WhatsApp MarketBVI
                 </a>
               </>
             )}

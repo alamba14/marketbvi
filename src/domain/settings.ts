@@ -111,5 +111,6 @@ export const confirmSettings = {
 /** Who people call. Filled in by the founder; a call button only shows once a number is here. */
 export const contactSettings = {
   /** MarketBVI order desk (calls and WhatsApp), e.g. "+12843401234". */
-  orderDeskPhone: "" as string,
+  orderDeskPhone: "+12843418724" as string,
+  email: "alamba14@gmail.com",
 } as const;

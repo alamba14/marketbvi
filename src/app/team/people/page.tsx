@@ -259,7 +259,10 @@ export default function People() {
       <Link href="/team" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm">
         <Icon name="back" size={20} /> Orders
       </Link>
-      <Title sub="Everyone signs in with Google. Give each person their role here.">People</Title>
+      <Title sub="Everyone signs in with Google. Give each person their role here, or invite them with a QR code.">People</Title>
+      <Link href="/team/invites" className="mb-2 inline-flex min-h-11 items-center gap-1 font-semibold text-palm">
+        <Icon name="plus" size={18} /> Invite with a QR code
+      </Link>
       {error && <p className="my-2 rounded-xl bg-coral-soft px-3 py-2.5 text-[14px] font-semibold text-coral">{error}</p>}
       {people === null && !error && <p className="text-mist">Loading…</p>}
       {waiting.length > 0 && (
