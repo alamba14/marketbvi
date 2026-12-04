@@ -98,3 +98,10 @@ export const alertSettings = {
   maxPerPersonPerDay: 25, // safety cap on cost
   appUrl: "https://marketbvi.vercel.app",
 } as const;
+
+/** Confirming orders. */
+export const confirmSettings = {
+  /** By-weight items (fish, meat by the lb): the vendor enters the real weight. Within this share of what was
+   * ordered (±20%, founder 4/12) it's just invoiced at that weight; outside it the kitchen answers as a change. */
+  catchWeightTolerance: 0.2,
+} as const;

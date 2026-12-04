@@ -39,7 +39,7 @@ export default function Payments() {
 
   return (
     <Screen>
-      <Title size="money" kicker={nextPay ? `Next pay day, ${formatDay(nextPay)}` : vendor?.name} sub="Full invoices. MarketBVI takes no commission.">
+      <Title size="money" kicker={nextPay ? `Next pay day, ${formatDay(nextPay)}` : vendor?.name} sub="Your invoices in full, less any credits. MarketBVI takes no commission.">
         {usd(dueTotal)}
       </Title>
 

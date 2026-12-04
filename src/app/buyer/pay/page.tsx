@@ -83,7 +83,14 @@ export default function Pay() {
     .sort()
     .reverse();
   const [picked, setPicked] = useState<string | null>(null);
-  const month = picked && months.includes(picked) ? picked : months[0];
+  // Open on the month that needs the approver (preview, pay day, late, approved but not sent), oldest first;
+  // otherwise the latest month.
+  const needsAction = [...months].reverse().find((m) => {
+    if (!property) return false;
+    const st = runStatus(property, m, runs.find((r) => r.month === m), today);
+    return st === "preview" || st === "due" || st === "late" || st === "approved";
+  });
+  const month = picked && months.includes(picked) ? picked : needsAction ?? months[0];
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
@@ -357,6 +364,11 @@ export default function Pay() {
               <p className="mt-3 text-center text-[13.5px] text-mist">
                 Nothing to approve for this month yet.
               </p>
+            ) : !run && today < preview ? (
+              <p className="mt-3 text-center text-[14px] text-mist">
+                You can approve from {formatDay(preview)}, when the month&rsquo;s
+                deliveries and credits are final. We&rsquo;ll text you.
+              </p>
             ) : (
               <TwoStepGate what={run ? "send the payment" : "approve payments"}>
                 {!run ? (
@@ -490,8 +502,13 @@ export default function Pay() {
           Charged per order when vendors confirm. The card processor holds the
           card.
         </span>
-        {dataSource === "mock" && (
+        {dataSource === "mock" ? (
           <DemoCardButtons propertyId={propertyId} actor={actor} />
+        ) : (
+          <span className="mt-1 block text-[13.5px] text-mist">
+            To add or change the card, call the MarketBVI order desk — online
+            card entry opens when the card processor is connected.
+          </span>
         )}
       </Card>
       {charges.length === 0 ? (

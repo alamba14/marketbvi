@@ -4,10 +4,10 @@
 // and src/data/supabase (Postgres). Behaviour is covered by src/domain/*.test.ts.
 import { minimumShortfalls, orderCutoff, planOrder, vendorConfirmBy } from "@/domain/planner";
 import { usd } from "@/domain/money";
-import { applyConfirmation, changeCount, chargesForVendorOrders, describeChange } from "@/domain/confirm";
+import { applyConfirmation, changeCount, weighedLines, chargesForVendorOrders, describeChange } from "@/domain/confirm";
 import { answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder } from "@/domain/answers";
 import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types";
-import { adjustmentsDue, buildPaymentRun, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
+import { adjustmentsDue, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
 import { paySettings } from "@/domain/settings";
 import type { CardProcessor } from "./cardProcessor";
 import { answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel } from "@/domain/delivery";
@@ -208,7 +208,7 @@ const service: MarketService = {
     if (!vo) throw new Error("Order not found");
     const vendor = vendors.find((v) => v.id === vendorId)!;
     const now = new Date().toISOString();
-    const next = applyConfirmation(vo, input, vendor, actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : actor.who, now);
+    const next = applyConfirmation(vo, input, vendor, actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : actor.who, now, weighedLines(products));
     const vendorOrders = db.vendorOrders.map((v) => (v.id === next.id ? next : v));
 
     const order = db.orders.find((o) => o.id === vo.orderId)!;
@@ -508,6 +508,8 @@ const service: MarketService = {
   },
 
   async setCard(propertyId, card, actor) {
+    // Never a card number: brand + last 4 + the processor's token only (CLAUDE.md).
+    if (card && (!/^\d{4}$/.test(card.last4) || /\d{12,}/.test(`${card.token}${card.brand}`))) throw new Error("Only the card's brand and last 4 digits — never the full number");
     const db = await store.load();
     void actor;
     await store.commit(db, { ...db, cards: { ...db.cards, [propertyId]: card } });
@@ -582,6 +584,8 @@ const service: MarketService = {
     const db = await store.load();
     const property = properties.find((p) => p.id === propertyId);
     if (!property) throw new Error("Property not found");
+    const preview = previewDateFor(property, month);
+    if (todayISO() < preview) throw new Error(`${monthLabel(month)} can be approved from ${formatDay(preview)}, when its deliveries and credits are final`);
     const at = new Date().toISOString();
     const run = buildPaymentRun(property, month, vendors, db.vendorOrders, db.payRuns.filter((r) => r.propertyId === propertyId), actor.who, at);
     const orderIds = new Set(run.lines.flatMap((l) => l.invoices.map((i) => db.vendorOrders.find((v) => v.id === i.vendorOrderId)?.orderId)));

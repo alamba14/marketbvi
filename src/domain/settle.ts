@@ -266,14 +266,24 @@ export function bankFileCsv(run: PaymentRun, property: Property, vendors: Vendor
 
 /** Plain-text remittance advice for one vendor. */
 export function remittanceText(run: PaymentRun, line: PaymentLine, property: Property, vendor: Vendor): string {
+  // Each invoice in full, then what came off it (approved credits, credits still being decided), then the total.
+  // Credit ids start with their vendor order id ("MB-3001-RW-C1"), which ties each credit to its invoice.
+  const of = (voId: string, xs: { creditId: string; amount: number }[]) => xs.filter((x) => x.creditId.startsWith(`${voId}-C`));
+  const money = (n: number) => `$${n.toFixed(2)}`;
+  const rows: string[] = [];
+  for (const i of line.invoices) {
+    const credits = of(i.vendorOrderId, line.credits);
+    const held = of(i.vendorOrderId, line.held);
+    const full = cents(i.amount + credits.reduce((n, c) => n + c.amount, 0) + held.reduce((n, h) => n + h.amount, 0));
+    rows.push(`INV-${i.vendorOrderId}: ${money(full)}`);
+    for (const c of credits) rows.push(`  less credit ${c.creditId}: −${money(c.amount)}`);
+    for (const h of held) rows.push(`  held while credit ${h.creditId} is decided: −${money(h.amount)}`);
+  }
+  for (const r of line.released) rows.push(`Released credit ${r.creditId} (not credited after all): +${money(r.amount)}`);
   return [
     `Remittance advice — ${property.name} → ${vendor.name}`,
     `${monthLabel(run.month)} · pay date ${formatDay(run.payDate)} · ${run.id}`,
-    ...line.invoices.map((i) => `INV-${i.vendorOrderId}: $${i.amount.toFixed(2)}`),
-    ...line.released.map((r) => `Released credit ${r.creditId}: $${r.amount.toFixed(2)}`),
-    line.held.length ? `Held (credits being decided): $${line.held.reduce((n, h) => n + h.amount, 0).toFixed(2)}` : "",
-    `Total: $${line.total.toFixed(2)}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
+    ...rows,
+    `Total paid: ${money(line.total)}`,
+  ].join("\n");
 }

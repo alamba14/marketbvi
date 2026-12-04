@@ -371,7 +371,8 @@ export default function CheckInPage() {
                     onClick={() =>
                       set(line.id, {
                         result: "problem",
-                        qty: r?.qty ?? send.qty,
+                        // start at 1: the receiver says how many were affected
+                        qty: r?.qty ?? Math.min(1, send.qty),
                       })
                     }
                     className={cx(
@@ -429,8 +430,9 @@ export default function CheckInPage() {
                       }
                     />
                     {r.qty ? (
-                      <p className="text-sm text-mist">
-                        Credit requested: {usd(r.qty * send.price)}
+                      <p className="text-[15px] font-bold text-coral">
+                        Credit requested: {r.qty} {send.unit} ={" "}
+                        {usd(r.qty * send.price)}
                       </p>
                     ) : null}
                   </div>

@@ -4,7 +4,8 @@ import { Photo } from "@/components/Photo";
 import { useState } from "react";
 import { getRepo, type Actor } from "@/data/repo";
 import { formatTimestamp } from "@/domain/dates";
-import { reasonLabel } from "@/domain/delivery";
+import { creditAnswerBy, creditStatusText, reasonLabel } from "@/domain/delivery";
+import { useNow } from "@/state/useNow";
 import { usd } from "@/domain/money";
 import type { VendorOrder } from "@/domain/types";
 import { Card, Pill } from "../ui";
@@ -21,6 +22,8 @@ export function Credits({
   const [disputing, setDisputing] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const now = useNow();
+  const open = (c: (typeof vo.credits)[number]) => now.getTime() <= Date.parse(creditAnswerBy(c));
   if (!vo.credits.length) return null;
 
   async function answer(id: string, decision: "approved" | "disputed") {

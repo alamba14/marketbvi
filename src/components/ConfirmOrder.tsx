@@ -9,6 +9,8 @@ import {
   draftConfirmation,
   newDayOptions,
   normalizeLine,
+  maxWeight,
+  weighedLines,
   validateConfirmation,
   type ConfirmInput,
   type LineConfirmation,
@@ -73,11 +75,11 @@ export function ConfirmOrder({
     newDayOffer: offerDay ? input.newDayOffer : null,
     lines: vo.lines.map((l) => ({
       ...l,
-      ...normalizeLine(l, input.lines[l.id]),
+      ...normalizeLine(l, input.lines[l.id], !!productById.get(l.productId)?.catchWeight),
     })),
   };
   const final = { ...input, newDayOffer: offerDay ? input.newDayOffer : null };
-  const errors = validateConfirmation(vo, final, vendor);
+  const errors = validateConfirmation(vo, final, vendor, weighedLines(products));
   const n = changeCount(preview);
   const tickCount = vo.lines.filter((l) => ticked[l.id]).length;
 
@@ -370,6 +372,24 @@ function LineRow({
         </p>
         {kind === "out" || kind === "swap" ? (
           <Pill tone="coral">{kind === "out" ? "Out" : "Swap"}</Pill>
+        ) : product?.catchWeight ? (
+          <label className="flex flex-col items-end text-[12.5px] text-mist">
+            Actual weight
+            <span className="flex items-center gap-1">
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min={0}
+                max={maxWeight(line)}
+                value={conf.qtyConfirmed}
+                onChange={(e) => onChange({ qtyConfirmed: Number(e.target.value), change: conf.change?.kind === "price" ? conf.change : null })}
+                aria-label={`Actual weight of ${line.name}`}
+                className="h-11 w-20 rounded-lg bg-sea px-2 text-right text-[16px] text-ink"
+              />
+              <span className="text-ink">{line.unit}</span>
+            </span>
+          </label>
         ) : (
           <Stepper
             zeroAsAdd={false}

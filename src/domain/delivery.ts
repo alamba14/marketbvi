@@ -5,7 +5,7 @@
 import { pendingCount, lineToSend } from "./answers";
 import { formatDay, friendlyTime, tortolaInstant } from "./dates";
 import { cents } from "./money";
-import { deliverySettings } from "./settings";
+import { paySettings, deliverySettings } from "./settings";
 import type { BoxCheckpoint, CheckIn, CheckInLine, CheckInReason, CreditRequest, PlannedShipment, Product, Stage, VendorOrder, VendorOrderStatus } from "./types";
 
 type Route = PlannedShipment["route"];
@@ -259,11 +259,25 @@ export function answerCredit(vo: VendorOrder, creditId: string, decision: "appro
   const c = vo.credits.find((x) => x.id === creditId);
   if (!c) throw new Error("Credit not found");
   if (c.status !== "requested") throw new Error("Already answered");
+  if (Date.parse(at) > Date.parse(creditAnswerBy(c))) throw new Error("The 48 hours to answer have passed — the order desk is deciding this credit");
   if (decision === "disputed" && !disputeReason?.trim()) throw new Error("Say why you dispute it");
   return {
     ...vo,
     credits: vo.credits.map((x) => (x.id === creditId ? { ...x, status: decision, decidedAt: at, decidedBy: by, disputeReason: disputeReason?.trim() } : x)),
   };
+}
+
+/** The vendor answers a credit request within 48 h; after that only the order desk decides (founder, 4/12). */
+export const creditAnswerBy = (c: CreditRequest, s = paySettings) => new Date(Date.parse(c.requestedAt) + s.vendorCreditAnswerHours * HOUR).toISOString();
+
+/** Who decided a credit, in words the vendor and kitchen read. */
+export function creditStatusText(c: CreditRequest, now: Date): { text: string; tone: "mango" | "palm" | "coral" | "grey" } {
+  const late = now.getTime() > Date.parse(creditAnswerBy(c));
+  const byDesk = c.status === "rejected" || (c.status === "approved" && (!!c.disputeReason || (!!c.decidedAt && Date.parse(c.decidedAt) > Date.parse(creditAnswerBy(c)))));
+  if (c.status === "requested") return late ? { text: "Order desk deciding", tone: "grey" } : { text: "To answer", tone: "mango" };
+  if (c.status === "disputed") return { text: "Disputed — order desk deciding", tone: "coral" };
+  if (c.status === "rejected") return { text: "Order desk: no credit, paid in full", tone: "grey" };
+  return { text: byDesk ? "Order desk approved" : "Approved", tone: "palm" };
 }
 
 export const creditTotal = (vo: VendorOrder, status?: CreditRequest["status"]) =>

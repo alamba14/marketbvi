@@ -13,6 +13,7 @@ import { paySettings } from "@/domain/settings";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
+import { CardsOnFile } from "@/components/team/CardsOnFile";
 
 export default function TeamPay() {
   const session = useSession((s) => s.session)!;
@@ -106,6 +107,8 @@ export default function TeamPay() {
           );
         })}
       </ul>
+
+      <CardsOnFile actor={actor} />
 
       <h2 className="mt-8 text-xl font-bold">Failed card charges</h2>
       {failed.length === 0 ? (

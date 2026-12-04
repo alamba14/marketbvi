@@ -3,10 +3,18 @@
 // swap, change a price or offer another day. Every change is shown to the
 // buyer at once and answered in flow 3 (by 9:30 pm, or the 9:30 rule).
 import { addDays, formatDay, tortolaInstant, weekdayOf, eveningBefore } from "./dates";
-import { plannerSettings } from "./settings";
+import { confirmSettings, plannerSettings } from "./settings";
 import { finalGoods } from "./answers";
 import { cents, computeCharges, usd } from "./money";
-import type { DayCharges, LineChange, OrderLine, Vendor, VendorOrder } from "./types";
+import type { DayCharges, LineChange, OrderLine, Product, Vendor, VendorOrder } from "./types";
+
+/** Which lines are sold by weight (the vendor enters the real weight). */
+export const weighedLines = (products: Product[] = []) => (line: OrderLine) => !!products.find((p) => p.id === line.productId)?.catchWeight;
+type Weighed = (line: OrderLine) => boolean;
+const none: Weighed = () => false;
+
+/** Highest real weight a vendor can enter without it becoming a change (ordered + 20%). */
+export const maxWeight = (line: OrderLine, s = confirmSettings) => Math.round(line.qtyOrdered * (1 + s.catchWeightTolerance) * 100) / 100;
 
 export interface LineConfirmation {
   qtyConfirmed: number;
@@ -33,18 +41,22 @@ export function draftConfirmation(vo: VendorOrder): ConfirmInput {
 }
 
 /** Fill in the implied change: fewer than ordered = short, none = out. */
-export function normalizeLine(line: OrderLine, c: LineConfirmation): LineConfirmation {
-  const qty = Math.max(0, Math.min(c.qtyConfirmed, line.qtyOrdered));
+export function normalizeLine(line: OrderLine, c: LineConfirmation, byWeight = false, s = confirmSettings): LineConfirmation {
+  // By weight: the real weight (2 decimals) up to ordered + 20%; whole units otherwise, up to what was ordered.
+  const top = byWeight ? maxWeight(line, s) : line.qtyOrdered;
+  const raw = byWeight ? Math.round(c.qtyConfirmed * 100) / 100 : c.qtyConfirmed;
+  const qty = Math.max(0, Math.min(raw, top));
   const change = c.change;
   if (change?.kind === "out" || change?.kind === "swap") return { qtyConfirmed: 0, change };
   if (change?.kind === "price") return { qtyConfirmed: qty, change };
   if (qty === 0) return { qtyConfirmed: 0, change: { kind: "out", reason: change?.reason } };
-  if (qty < line.qtyOrdered) return { qtyConfirmed: qty, change: { kind: "short", reason: change?.reason } };
-  return { qtyConfirmed: qty, change: null };
+  const shortBelow = byWeight ? line.qtyOrdered * (1 - s.catchWeightTolerance) : line.qtyOrdered;
+  if (qty < shortBelow - 1e-9) return { qtyConfirmed: qty, change: { kind: "short", reason: change?.reason } };
+  return { qtyConfirmed: qty, change: null }; // as ordered, or a real weight within ±20%: invoiced at that weight
 }
 
 /** Everything that would stop the vendor confirming. Empty = OK. */
-export function validateConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: Vendor): string[] {
+export function validateConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: Vendor, weighed: Weighed = none): string[] {
   const errors: string[] = [];
   let shipsSomething = false;
   for (const line of vo.lines) {
@@ -53,7 +65,7 @@ export function validateConfirmation(vo: VendorOrder, input: ConfirmInput, vendo
       errors.push(`${line.name}: missing`);
       continue;
     }
-    const c = normalizeLine(line, raw);
+    const c = normalizeLine(line, raw, weighed(line));
     if (c.change?.kind === "swap") {
       if (!(c.change.qty > 0)) errors.push(`${line.name}: how many of the swap?`);
       if (c.change.productId === line.productId) errors.push(`${line.name}: pick a different product to swap`);
@@ -95,11 +107,11 @@ export function newDayOptions(vo: VendorOrder, vendor: Vendor, count = 4): strin
 }
 
 /** Apply a valid confirmation. Throws if invalid (the repo calls this; the UI validates first). */
-export function applyConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: Vendor, who: string, at: string): VendorOrder {
-  const errors = validateConfirmation(vo, input, vendor);
+export function applyConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: Vendor, who: string, at: string, weighed: Weighed = none): VendorOrder {
+  const errors = validateConfirmation(vo, input, vendor, weighed);
   if (errors.length) throw new Error(errors.join(". "));
   const lines = vo.lines.map((l) => {
-    const c = normalizeLine(l, input.lines[l.id]);
+    const c = normalizeLine(l, input.lines[l.id], weighed(l));
     // A changed change needs a fresh answer from the chef.
     const same = JSON.stringify(c.change) === JSON.stringify(l.change);
     return { ...l, qtyConfirmed: c.qtyConfirmed, change: c.change, answer: same ? l.answer : null };
