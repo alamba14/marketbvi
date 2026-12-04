@@ -132,7 +132,8 @@ function OrderDetail() {
             {pending} change{pending === 1 ? "" : "s"} to review
           </h2>
           <p className="mt-1 text-[14px] text-mist">
-            Answer by {friendlyTime(plannerSettings.changesAnswerBy)}{" "}
+            {canOrder ? "Answer by" : "Someone who orders answers by"}{" "}
+            {friendlyTime(plannerSettings.changesAnswerBy)}{" "}
             {formatDay(eveningBefore(firstDelivery))} so vendors pack the right
             thing. Anything unanswered follows the 9:30 rule: we send
             what&rsquo;s available, decline swaps and price rises, and accept a

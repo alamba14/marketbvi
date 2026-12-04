@@ -27,6 +27,7 @@ function redactForDriver(vos: VendorOrder[]): VendorOrder[] {
       lines: v.lines.map((l) => ({ ...l, price: 0, change: l.change?.kind === "swap" ? { ...l.change, price: 0 } : l.change?.kind === "price" ? { ...l.change, newPrice: 0 } : l.change })),
       credits: [],
       vendorNote: "",
+      note: "",
       confirmedBy: null,
       checkIn: v.checkIn ? { ...v.checkIn, lines: [], signedBy: "", by: "", tempF: undefined } : v.checkIn,
     }));
@@ -36,13 +37,17 @@ function redactForDriver(vos: VendorOrder[]): VendorOrder[] {
 async function packersKeepPrices(svc: MarketService, ctx: Ctx, args: unknown[]) {
   const vendorId = args[0];
   if (ctx.memberships.some((m) => m.vendorId === vendorId && VENDOR_OFFICE.includes(m.role))) return;
-  const input = (args[2] ?? {}) as { lines?: Record<string, { change?: { kind?: string; productId?: string; price?: number } | null }> };
+  const input = (args[2] ?? {}) as { lines?: Record<string, { change?: { kind?: string; productId?: string; price?: number; newPrice?: number } | null }> };
   const products = await svc.listProducts("");
-  for (const c of Object.values(input.lines ?? {})) {
-    if (c?.change?.kind === "price") throw new HttpError(403, "Only the vendor's office can change prices");
+  // What the office already confirmed stays allowed (a packer fixing the box count re-sends it unchanged).
+  const saved = await svc.getVendorOrder(String(vendorId), String(args[1])).catch(() => null);
+  for (const [lineId, c] of Object.entries(input.lines ?? {})) {
+    const before = saved?.lines.find((l) => l.id === lineId)?.change as { kind?: string; productId?: string; price?: number; newPrice?: number } | null | undefined;
+    if (c?.change?.kind === "price" && !(before?.kind === "price" && before.newPrice === c.change.newPrice)) throw new HttpError(403, "Only the vendor's office can change prices");
     if (c?.change?.kind === "swap") {
       const p = products.find((x) => x.id === c.change!.productId);
-      if (!p || p.price !== c.change.price) throw new HttpError(403, "Swaps from packing staff use the catalog price");
+      const same = before?.kind === "swap" && before.productId === c.change.productId && before.price === c.change.price;
+      if (!same && (!p || p.price !== c.change.price)) throw new HttpError(403, "Swaps from packing staff use the catalog price");
     }
   }
 }
@@ -87,17 +92,19 @@ export async function handle(svc: MarketService, ctx: Ctx, method: string, rawAr
   if (method === "confirmVendorOrder" && !isTeam(ctx)) await packersKeepPrices(svc, ctx, args);
   const fn = (svc as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[method];
   if (typeof fn !== "function") throw new HttpError(404, "Unknown action");
-  const result = await fn(...args);
+  let result = await fn(...args);
 
   if (!isTeam(ctx) && (method === "listProperties" || method === "listVendors" || method === "listProducts")) {
     const [props, vendors] = await Promise.all([svc.listProperties(), svc.listVendors()]);
     const testIds = new Set([...props.filter((p) => p.test).map((p) => p.id), ...vendors.filter((v) => v.test).map((v) => v.id)]);
     const rehearsing = ctx.memberships.some((m) => testIds.has(m.propertyId ?? "") || testIds.has(m.vendorId ?? ""));
     if (!rehearsing) {
-      if (method === "listProducts") return (result as { vendorId: string }[]).filter((p) => !testIds.has(p.vendorId));
-      return (result as { id: string }[]).filter((x) => !testIds.has(x.id));
+      if (method === "listProducts") result = (result as { vendorId: string }[]).filter((p) => !testIds.has(p.vendorId));
+      else return (result as { id: string }[]).filter((x) => !testIds.has(x.id));
     }
   }
+  // Drivers never receive prices, not even in the catalogue (they only need names and categories).
+  if (isDriver(ctx) && !isTeam(ctx) && method === "listProducts") return (result as { price: number }[]).map((p) => ({ ...p, price: 0 }));
   if (isDriver(ctx) && !isTeam(ctx) && method === "listAllVendorOrders") return redactForDriver(result as VendorOrder[]);
   if (isDriver(ctx) && !isTeam(ctx) && method === "listAllOrders") return [];
   return result;

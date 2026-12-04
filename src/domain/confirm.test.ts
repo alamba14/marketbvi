@@ -42,7 +42,7 @@ describe("vendor confirmation", () => {
     expect(next.status).toBe("confirmed_with_changes");
     expect(next.lines[0].change?.kind).toBe("short");
     expect(next.lines[1].change?.kind).toBe("out");
-    expect(describeChange(next.lines[0])).toBe("Mahi mahi portions, frozen: 2 of 3 case");
+    expect(describeChange(next.lines[0])).toBe("Mahi mahi portions, frozen: 2 of 3 cases");
     expect(changeCount(next)).toBe(2);
   });
 

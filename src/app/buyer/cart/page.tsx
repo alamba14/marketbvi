@@ -214,7 +214,7 @@ export default function CartPage() {
           label={shortName}
           className="relative aspect-[1.6] overflow-hidden rounded-2xl bg-sea2"
         />
-        <div className="px-2">
+        <div className={cx("px-2", closedDay && "opacity-40")} aria-hidden={!!closedDay}>
           {arrivalKeys.size === 1 && active[0] ? (
             <p className="mt-2.5">
               <b>Arrives {lowerRel(dayWord(active[0].deliveryDate, now))}</b> at{" "}

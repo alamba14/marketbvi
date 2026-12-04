@@ -203,8 +203,8 @@ export default function Pay() {
             {[
               [
                 "bg-palm",
-                "Next pay day",
-                "checked in, ready to approve",
+                run?.sentAt ? "Sent to the bank" : run ? "Approved" : "Next pay day",
+                run?.sentAt ? "waiting for the vendors to confirm" : run ? "send it to the bank" : "checked in, ready to approve",
                 run ? run.total : toPay,
               ],
               [

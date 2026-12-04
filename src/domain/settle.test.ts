@@ -102,6 +102,24 @@ describe("weekly adjustment", () => {
     expect(adj).toMatchObject({ status: "refunded", service: -8.7, cardFee: -0.3, amount: -9, gunCreek: 0, freight: 0 });
     expect(await mockRepo.runAdjustments(desk, true)).toBe(0); // never twice
   });
+
+  it("a refund to a declining card is made once and retried, never made again", async () => {
+    const { vendorOrders } = await placeSaba();
+    for (const v of vendorOrders) await confirm(v, v.vendorId === "riteway" ? 1 : 2);
+    const rw = (await mockRepo.listVendorOrders("riteway"))[0];
+    for (const stage of ["dropped", "departed", "collected", "handed_over"] as const) await mockRepo.recordCheckpoints([{ vendorOrderId: rw.id, stage, count: 1, receiver: "x" }], desk);
+    const done = await mockRepo.checkIn("saba-rock", rw.id, { boxes: 1, signedBy: "Marco", lines: [{ lineId: rw.lines[0].id, result: "problem", reason: "damaged", qty: 1, photo: "data:x" }] }, { who: "Chef" });
+    await mockRepo.answerCredit("riteway", rw.id, done.credits[0].id, "approved", { who: "RiteWay" });
+    await deliver((await mockRepo.listVendorOrders("gourmet-foods"))[0]);
+    await mockRepo.setCard("saba-rock", demoCards.declining, desk);
+    vi.setSystemTime(new Date("2026-12-07T14:00:00Z"));
+    expect(await mockRepo.runAdjustments(desk)).toBe(1);
+    expect(await mockRepo.runAdjustments(desk)).toBe(0); // the failed refund is retried, not made again
+    expect(await mockRepo.runAdjustments(desk, true)).toBe(0);
+    const adjs = (await mockRepo.listCardCharges("saba-rock")).filter((c) => c.kind === "adjustment");
+    expect(adjs).toHaveLength(1);
+    expect(adjs[0].status).toBe("failed");
+  });
 });
 
 describe("month statement and pay run", () => {

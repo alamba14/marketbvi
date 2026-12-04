@@ -1,6 +1,7 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
 import { can } from "@/domain/roles";
+import { rolesOf } from "@/state/useCan";
 import { useEffect } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
 import { DueJobs } from "@/components/DueJobs";
@@ -23,7 +24,7 @@ export default function VendorLayout({
   );
 
   const path = usePathname();
-  const office = can(session?.roles, "vendorOffice");
+  const office = can(rolesOf(session), "vendorOffice");
   const blocked = !office && path.startsWith("/vendor/payments"); // packing staff: no credits or payments
 
   useEffect(() => {

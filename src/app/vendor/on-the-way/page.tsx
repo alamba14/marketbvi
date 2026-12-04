@@ -8,11 +8,13 @@ import { dayChip } from "@/domain/dates";
 import { chain } from "@/domain/delivery";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
+import { useCan } from "@/state/useCan";
 import { nextStage } from "@/domain/delivery";
 
 const dotTone = (s: string) => (s === "confirmed" || s === "confirmed_with_changes" ? "bg-[#9DB8B1]" : s === "dropped" || s === "in_transit" ? "bg-mango" : "bg-palm");
 
 export default function OnTheWay() {
+  const office = useCan("vendorOffice");
   const vendorId = useSession((s) => s.session!.vendorId!);
   const { data: queue = [], loading } = useRepo((r) => r.listVendorOrders(vendorId), [vendorId]);
   const { data: props = [] } = useRepo((r) => r.listProperties(), []);
@@ -42,7 +44,7 @@ export default function OnTheWay() {
             {(off || credits > 0) && (
               <span className="mt-1 flex gap-1.5">
                 {off && <Pill tone="coral">Count off — the order desk will call you</Pill>}
-                {credits > 0 && <Pill tone="mango">{credits} credit{credits > 1 ? "s" : ""} to answer</Pill>}
+                {credits > 0 && office && <Pill tone="mango">{credits} credit{credits > 1 ? "s" : ""} to answer</Pill>}
               </span>
             )}
           </span>

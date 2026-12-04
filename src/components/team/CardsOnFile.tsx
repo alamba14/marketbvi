@@ -8,9 +8,11 @@ import { getRepo, type Actor } from "@/data/repo";
 import type { Property } from "@/domain/types";
 import { useRepo } from "@/state/useRepo";
 import { dataSource } from "@/lib/supabase";
+import { useCan } from "@/state/useCan";
 
 /** The boat / receiving phone the driver calls from Gun Creek (live app; admins). */
 function BoatPhone({ property }: { property: Property }) {
+  const admin = useCan("admin");
   const [editing, setEditing] = useState(false);
   const [phone, setPhone] = useState(property.phone ?? "");
   const [saved, setSaved] = useState(property.phone ?? "");
@@ -19,7 +21,7 @@ function BoatPhone({ property }: { property: Property }) {
     return (
       <span className="block text-[13.5px] text-mist">
         Boat phone: {saved || "not set"}{" "}
-        {dataSource === "supabase" && (
+        {dataSource === "supabase" && admin && (
           <button onClick={() => setEditing(true)} className="min-h-11 font-semibold text-palm">
             {saved ? "Change" : "Add"}
           </button>
@@ -27,6 +29,7 @@ function BoatPhone({ property }: { property: Property }) {
       </span>
     );
   return (
+    <TwoStepGate what="change a boat phone">
     <span className="mt-1 flex flex-wrap items-center gap-2">
       <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="340 1234" aria-label="Boat phone" className="min-h-11 w-36 rounded-[14px] bg-sea px-3" />
       <button
@@ -44,6 +47,7 @@ function BoatPhone({ property }: { property: Property }) {
       </button>
       {error && <span className="text-[13px] text-coral">{error}</span>}
     </span>
+    </TwoStepGate>
   );
 }
 

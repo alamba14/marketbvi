@@ -1,6 +1,7 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
 import { can } from "@/domain/roles";
+import { rolesOf } from "@/state/useCan";
 import { useEffect } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
 import { DueJobs } from "@/components/DueJobs";
@@ -25,8 +26,8 @@ export default function BuyerLayout({
   const cartCount = useCart((s) => s.carts[propertyId]?.lines.length ?? 0);
 
   const path = usePathname();
-  const orders = can(session?.roles, "order");
-  const money = can(session?.roles, "money");
+  const orders = can(rolesOf(session), "order");
+  const money = can(rolesOf(session), "money");
   // Screens this role can't use on the live app go back to Home (the server refuses their calls anyway).
   const blocked =
     (!orders &&

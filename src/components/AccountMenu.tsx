@@ -7,6 +7,7 @@ import { useSession } from "@/state/stores";
 import { Icon } from "./Icon";
 import { InstallAppItem } from "./InstallApp";
 import { can } from "@/domain/roles";
+import { rolesOf } from "@/state/useCan";
 import { contactSettings } from "@/domain/settings";
 
 /** Account chip in the top bar: who you are, tap for sign out. */
@@ -15,7 +16,7 @@ export function AccountMenu({ label }: { label?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   if (!session) return null;
-  const admin = session.kind === "team" && can(session.roles, "admin");
+  const admin = session.kind === "team" && can(rolesOf(session), "admin");
   return (
     <div className="relative">
       <button

@@ -4,7 +4,7 @@
 // and src/data/supabase (Postgres). Behaviour is covered by src/domain/*.test.ts.
 import { minimumShortfalls, orderCutoff, planOrder, vendorConfirmBy } from "@/domain/planner";
 import { usd } from "@/domain/money";
-import { applyConfirmation, changeCount, weighedLines, chargesForVendorOrders, describeChange } from "@/domain/confirm";
+import { applyConfirmation, changeCount, weighedLines, weighedNote, chargesForVendorOrders, describeChange } from "@/domain/confirm";
 import { answerDeadline, answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder } from "@/domain/answers";
 import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types";
 import { adjustmentsDue, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
@@ -223,6 +223,7 @@ const service: MarketService = {
       (late ? `Late (after ${friendlyTime(plannerSettings.vendorConfirmBy)}): ` : "") +
       `${vendor.name} ${vo.confirmedAt ? "changed its confirmation" : "confirmed"}` +
       (n ? ` with ${n} change${n === 1 ? "" : "s"}: ${changes.join("; ")}` : "") +
+      (next.lines.map(weighedNote).filter(Boolean).length ? ` · ${next.lines.map(weighedNote).filter(Boolean).join("; ")}` : "") +
       ` · ${next.boxesPacked} box${next.boxesPacked === 1 ? "" : "es"} packed` +
       (next.vendorNote ? ` · “${next.vendorNote}”` : "");
     const updated = refreshOrder(order, vendorOrders, [{ at: now, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text }]);

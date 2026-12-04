@@ -95,6 +95,9 @@ export function adjustmentsDue(vos: VendorOrder[], charges: CardCharge[], today:
     if (!daySettled(day)) continue;
     const charged = charges.some((c) => c.kind === "order" && c.orderId === day.orderId && c.deliveryDate === day.deliveryDate && c.status === "charged");
     if (!charged) continue;
+    // Already in an adjustment that failed or is waiting (declined card): it's retried, never made again.
+    const waiting = charges.some((c) => c.kind === "adjustment" && (c.status === "failed" || c.status === "pending") && (c.covers ?? []).some((x) => x.orderId === day.orderId && x.deliveryDate === day.deliveryDate));
+    if (waiting) continue;
     const week = weekStart(day.deliveryDate);
     if (!force && today < addDays(week, 7)) continue;
     const delivered = cents(day.vos.reduce((n, v) => n + deliveredGoods(v), 0));

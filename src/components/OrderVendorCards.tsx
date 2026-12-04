@@ -19,7 +19,7 @@ import {
 } from "@/domain/answers";
 import { possessive, qtyUnit } from "@/domain/words";
 import { contactSettings } from "@/domain/settings";
-import { describeChange } from "@/domain/confirm";
+import { describeChange, weighedNote } from "@/domain/confirm";
 import { formatDay, friendlyTime } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import { routeLabel } from "@/domain/planner";
@@ -145,7 +145,7 @@ export function OrderVendorCards({
                   </p>
                 ) : !canAnswerChanges ? (
                   <p className="mt-1 text-sm text-mist">
-                    Waiting for the chef or purchasing to answer.
+                    Waiting for someone who orders to answer.
                   </p>
                 ) : (
                   <div className="mt-2 grid grid-cols-2 gap-2">
@@ -294,6 +294,11 @@ function LineView({
             {qtyUnit(line.qtyOrdered, line.unit)}, {line.pack}
             {addedForName && `, instead of ${addedForName}`}
           </span>
+          {weighedNote(line) && (
+            <span className="block text-[13.5px] font-semibold text-palm">
+              Weighed {line.qtyConfirmed} {line.unit}: {usd(Math.round((line.qtyConfirmed ?? 0) * line.price * 100) / 100)}
+            </span>
+          )}
         </span>
         <span className="tabular text-mist">
           {usd(line.price * line.qtyOrdered)}
@@ -311,7 +316,7 @@ function LineView({
             </p>
           ) : viewOnly ? (
             <p className="mt-0.5 text-[14px] text-mist">
-              Waiting for the chef or purchasing to answer.
+              Waiting for someone who orders to answer.
             </p>
           ) : (
             <>

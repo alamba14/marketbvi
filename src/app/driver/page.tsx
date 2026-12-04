@@ -12,6 +12,7 @@ import type { Product, VendorOrder } from "@/domain/types";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
+import { useCountsOutbox } from "@/state/offlineCheckIn";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -29,7 +30,14 @@ export default function Driver() {
   const { days, first } = deliveryDaysOf(gc.map((v) => v.shipment.deliveryDate), today);
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked && days.includes(picked) ? picked : first;
-  const [noBoat, setNoBoat] = useState<Record<string, boolean>>({});
+  // "No boat yet" stays told after a reload (kept on this phone for the day); the server never adds it twice.
+  const noBoatKey = (pid: string) => `mbvi:noboat:${pid}:${day}`;
+  const [noBoat, setNoBoat] = useState<Record<string, "told" | "nosignal">>({});
+  const told = (pid: string) => noBoat[pid] === "told" || (typeof window !== "undefined" && localStorage.getItem(noBoatKey(pid)) === "1");
+  // Gun Creek counts that were off, per property, to show once its card is done.
+  const [off, setOff] = useState<Record<string, number>>({});
+  // Counts saved on the phone with no signal: not shown as still to do (the banner says they're waiting).
+  const waitingIds = new Set(useCountsOutbox((s) => s.items.filter((i) => !i.failed).flatMap((i) => i.entries.map((e) => e.vendorOrderId))));
 
   const propName = (id: string) => props.find((p) => p.id === id)?.name ?? id;
   const byProperty = (a: VendorOrder, b: VendorOrder) => propName(a.propertyId).localeCompare(propName(b.propertyId));
@@ -38,9 +46,9 @@ export default function Driver() {
   const last = (vo: VendorOrder) => [...vo.checkpoints].reverse()[0]?.count ?? vo.boxesPacked ?? 0;
   const cold = (vo: VendorOrder) => vo.lines.some((l) => deliverySettings.coldCategories.includes(products.find((p: Product) => p.id === l.productId)?.category ?? ""));
   // Collect once the boxes are at Speedy's (the ferry is on its way); collecting also marks the ferry as left.
-  const toCollect = todays.filter((v) => nextStage(v) === "departed" || nextStage(v) === "collected");
+  const toCollect = todays.filter((v) => (nextStage(v) === "departed" || nextStage(v) === "collected") && !waitingIds.has(v.id));
   const notDropped = todays.filter((v) => nextStage(v) === "dropped");
-  const toHand = todays.filter((v) => nextStage(v) === "handed_over");
+  const toHand = todays.filter((v) => nextStage(v) === "handed_over" && !waitingIds.has(v.id));
   const handProps = [...new Set(toHand.map((v) => v.propertyId))];
   const handed = todays.filter((v) => !["dropped", "departed", "collected", "handed_over"].includes(nextStage(v) ?? ""));
   // Valley properties collect their own boxes at Spanish Town: leave them on the dock.
@@ -56,7 +64,7 @@ export default function Driver() {
 
   return (
     <Screen className="pb-10">
-      <Title kicker={`${session.userName} · ${formatDay(day)}`}>{day === today ? "Today’s run" : `Run for ${formatDay(day)}`}</Title>
+      <Title kicker={session.userName}>{day === today ? "Today’s run" : `Run for ${formatDay(day)}`}</Title>
       <DayChips days={days} value={day} onChange={setPicked} />
       {todays.length === 0 && <Card className="text-mist">No Gun Creek deliveries planned.</Card>}
       {todays.length > 0 && (
@@ -89,7 +97,7 @@ export default function Driver() {
           </ul>
         </Card>
       )}
-      {leave.length > 0 && (
+      {leave.length > 0 && handed.length < todays.length && (
         <Card className="mt-3 shadow-[inset_4px_0_0_var(--color-mango)]">
           <p className="font-semibold">Leave at Spanish Town</p>
           <p className="text-[14.5px] text-mist">These properties collect their own boxes at the dock — don&rsquo;t take them: {totals(leave)}.</p>
@@ -115,6 +123,7 @@ export default function Driver() {
             needPhoto
             receiverPlaceholder={`Handed to (${property.name} boat captain)`}
             button="Hand over — save counts"
+            onSaved={(m) => setOff((s) => ({ ...s, [pid]: m }))}
             extra={
               <div className="mt-2 flex flex-wrap gap-2">
                 {property.phone && (
@@ -123,15 +132,21 @@ export default function Driver() {
                   </a>
                 )}
                 <button
-                  disabled={noBoat[pid]}
+                  disabled={told(pid)}
                   onClick={async () => {
-                    await getRepo().reportNoBoat(pid, day, actor);
-                    setNoBoat((s) => ({ ...s, [pid]: true }));
+                    try {
+                      await getRepo().reportNoBoat(pid, day, actor);
+                      localStorage.setItem(noBoatKey(pid), "1");
+                      setNoBoat((s) => ({ ...s, [pid]: "told" }));
+                    } catch {
+                      setNoBoat((s) => ({ ...s, [pid]: "nosignal" }));
+                    }
                   }}
                   className="min-h-11 flex-1 rounded-xl px-3 text-[14.5px] font-semibold text-coral shadow-[inset_0_0_0_1.5px_var(--color-coral)] disabled:opacity-50"
                 >
-                  {noBoat[pid] ? "Order desk told — keep waiting" : "No boat yet"}
+                  {told(pid) ? "Order desk told — keep waiting" : "No boat yet"}
                 </button>
+                {noBoat[pid] === "nosignal" && <p className="w-full text-[14px] font-semibold text-coral">No signal: call the order desk to say there&rsquo;s no boat.</p>}
               </div>
             }
           />
@@ -144,6 +159,13 @@ export default function Driver() {
             <Pill tone="palm">Done</Pill> {handProps.length === 0 && toCollect.length === 0 && notDropped.length === 0 ? "All handed over. " : ""}
             {totals(handed)}
           </p>
+          {Object.entries(off)
+            .filter(([, n]) => n > 0)
+            .map(([pid, n]) => (
+              <p key={pid} className="mt-1 text-[14px] font-semibold text-coral">
+                {propName(pid)}: {n} count{n === 1 ? "" : "s"} off — the order desk has been told.
+              </p>
+            ))}
         </Card>
       )}
       {callDesk}

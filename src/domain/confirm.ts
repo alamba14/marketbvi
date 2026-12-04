@@ -2,6 +2,7 @@
 // The vendor sees every line before confirming and can short, mark out,
 // swap, change a price or offer another day. Every change is shown to the
 // buyer at once and answered in flow 3 (by 9:30 pm, or the 9:30 rule).
+import { qtyUnit } from "./words";
 import { addDays, formatDay, tortolaInstant, weekdayOf, eveningBefore } from "./dates";
 import { confirmSettings, plannerSettings } from "./settings";
 import { finalGoods } from "./answers";
@@ -65,6 +66,7 @@ export function validateConfirmation(vo: VendorOrder, input: ConfirmInput, vendo
       errors.push(`${line.name}: missing`);
       continue;
     }
+    if (weighed(line) && raw.qtyConfirmed > maxWeight(line) + 1e-9) errors.push(`${line.name}: over ${maxWeight(line)} ${line.unit} — send ${maxWeight(line)} or call the kitchen`);
     const c = normalizeLine(line, raw, weighed(line));
     if (c.change?.kind === "swap") {
       if (!(c.change.qty > 0)) errors.push(`${line.name}: how many of the swap?`);
@@ -144,14 +146,21 @@ export function describeChange(line: OrderLine): string | null {
   const why = c.reason ? ` — ${c.reason}` : "";
   switch (c.kind) {
     case "short":
-      return `${line.name}: ${line.qtyConfirmed} of ${line.qtyOrdered} ${line.unit}${why}`;
+      return `${line.name}: ${line.qtyConfirmed} of ${qtyUnit(line.qtyOrdered, line.unit)}${why}`;
     case "out":
       return `${line.name}: out of stock${c.backOn ? `, back ${formatDay(c.backOn)}` : ""}${why}`;
     case "swap":
+      if (!c.productId) return `${line.name}: swap — pick the product you're offering`;
       return `${line.name} → ${c.qty} ${c.unit} ${c.name} at ${usd(c.price)}/${c.unit}${why}`;
     case "price":
       return `${line.name}: price ${usd(line.price)} → ${usd(c.newPrice)}/${line.unit}${why}`;
   }
+}
+
+/** A by-weight line invoiced at its real weight (no change to answer): "Mahi mahi: weighed 3.4 lb, $42.47". */
+export function weighedNote(line: OrderLine): string | null {
+  if (line.change || line.qtyConfirmed == null || line.qtyConfirmed === line.qtyOrdered) return null;
+  return `${line.name}: weighed ${line.qtyConfirmed} ${line.unit} (ordered ${line.qtyOrdered}), ${usd(Math.round(line.qtyConfirmed * line.price * 100) / 100)}`;
 }
 
 /** Goods value as confirmed (proposed swaps and prices included, pending the chef's answer). */

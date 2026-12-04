@@ -65,21 +65,7 @@ export function Credits({
                   </p>
                   {c.note && <p className="text-sm">&ldquo;{c.note}&rdquo;</p>}
                 </div>
-                <Pill
-                  tone={
-                    c.status === "requested"
-                      ? "mango"
-                      : c.status === "approved"
-                        ? "palm"
-                        : "coral"
-                  }
-                >
-                  {c.status === "requested"
-                    ? "To answer"
-                    : c.status === "approved"
-                      ? "Approved"
-                      : "Disputed"}
-                </Pill>
+                <Pill tone={creditStatusText(c, now).tone}>{creditStatusText(c, now).text}</Pill>
               </div>
               {c.photo && (
                 <Photo
@@ -88,12 +74,18 @@ export function Credits({
                   className="mt-2 h-28 rounded-lg object-cover"
                 />
               )}
-              {c.status === "requested" && !canAnswer && (
+              {c.status === "requested" && open(c) && (
+                <p className="mt-1 text-sm font-semibold text-mango-ink">Answer by {formatTimestamp(creditAnswerBy(c))}</p>
+              )}
+              {c.status === "requested" && !open(c) && (
+                <p className="mt-1 text-sm text-mist">The 48 hours have passed: the order desk decides from the photos.</p>
+              )}
+              {c.status === "requested" && open(c) && !canAnswer && (
                 <p className="mt-1 text-sm text-mist">
                   Your office answers credits.
                 </p>
               )}
-              {c.status === "requested" && canAnswer && disputing !== c.id && (
+              {c.status === "requested" && open(c) && canAnswer && disputing !== c.id && (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <button
                     onClick={() => answer(c.id, "approved")}

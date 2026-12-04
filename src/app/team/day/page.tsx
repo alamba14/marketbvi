@@ -90,18 +90,26 @@ export default function TeamDay() {
         </>
       )}
 
-      {toDrop.length > 0 && (
-        <CountTask
-          heading="Vendor dropped but didn't tap? Record it"
-          when="Order desk"
-          items={toDrop.map((vo) => ({ vo, title: `${vendorName(vo)} → ${propName(vo)}`, subtitle: `${vo.orderId} · confirm the count with the vendor or the dock`, start: vo.boxesPacked ?? 0 }))}
-          stage="dropped"
-          actor={actor}
-          needReceiver
-          receiverPlaceholder="Taken by (Speedy's clerk or barge receiver)"
-          button="Mark dropped — save counts"
-        />
-      )}
+      {/* Vendor dropped but didn't tap: one card per vendor and drop point, logged on the vendor's behalf. */}
+      {[...new Set(toDrop.map((v) => `${v.vendorId}|${v.shipment.dropPoint}`))].map((k) => {
+        const [vendorId, dropPoint] = k.split("|");
+        const xs = toDrop.filter((v) => v.vendorId === vendorId && v.shipment.dropPoint === dropPoint);
+        const vname = vendorName(xs[0]);
+        const where = dropPoint === "trellis_bay_barge" ? "Trellis Bay" : "Speedy's, Road Town";
+        return (
+          <CountTask
+            key={k}
+            heading={`${vname} dropped at ${where} but didn't tap? Record it`}
+            when="Order desk"
+            items={xs.map((vo) => ({ vo, title: propName(vo), subtitle: `${vo.orderId} · confirm the count with the vendor or the dock`, start: vo.boxesPacked ?? 0 }))}
+            stage="dropped"
+            actor={{ ...actor, onBehalfOf: vname }}
+            needReceiver
+            receiverPlaceholder={dropPoint === "trellis_bay_barge" ? "Barge receiver's name" : "Speedy's clerk's name"}
+            button="Mark dropped — save counts"
+          />
+        );
+      })}
 
       {/* 2. Departures */}
       {(speedysToLeave.length > 0 || bargesToLeave.length > 0) && <h2 className="mt-6 text-xl font-bold">Departures</h2>}

@@ -10,6 +10,7 @@ import {
   draftConfirmation,
   newDayOptions,
   normalizeLine,
+  weighedNote,
   maxWeight,
   weighedLines,
   validateConfirmation,
@@ -376,7 +377,7 @@ function LineRow({
           change ? "font-semibold text-mango-ink" : "text-mist",
         )}
       >
-        {describeChange(line) ?? "As ordered"}
+        {describeChange(line) ?? weighedNote(line) ?? "As ordered"}
       </p>
       <div className="mt-1 flex items-center justify-end gap-2 pl-[56px]">
         {kind === "out" || kind === "swap" ? (

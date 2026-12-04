@@ -27,7 +27,7 @@ import {
 import { deliveryDayOptions, orderCutoff } from "@/domain/planner";
 import { usd } from "@/domain/money";
 import { paySettings, plannerSettings } from "@/domain/settings";
-import { orderPendingCount as orderChangeCount } from "@/domain/answers";
+import { orderPendingCount as orderChangeCount, pendingCount } from "@/domain/answers";
 import { readyToCheckIn } from "@/domain/delivery";
 import { useCart, useSession } from "@/state/stores";
 import { useCan } from "@/state/useCan";
@@ -55,7 +55,9 @@ export default function Home() {
   );
   const cartLines = useCart((s) => s.carts[propertyId]?.lines.length ?? 0);
   const { data: charges = [] } = useRepo((r) => (canPay ? r.listCardCharges(propertyId) : Promise.resolve([])), [propertyId, canPay]);
-  const failedCharge = charges.find((c) => c.status === "failed");
+  // Only charges we couldn't take (a refund that failed is retried for them, nothing for them to do).
+  const failed = charges.filter((c) => c.status === "failed" && c.amount > 0);
+  const failedCharge = failed.length ? { amount: failed.reduce((n, c) => n + c.amount, 0) } : null;
   // Keep a copy of every delivery on its way on the phone (and its check-in screen), so the kitchen can
   // check in with no signal even if they never opened the order itself.
   const onTheWay = useMemo(() => full.filter((d) => d.vendorOrders.some((v) => !v.checkIn && ["confirmed", "confirmed_with_changes", "dropped", "in_transit", "handed_over"].includes(v.status))), [full]);
@@ -98,7 +100,7 @@ export default function Home() {
         const who = vendorList([
           ...new Set(
             f.vendorOrders
-              .filter((v) => v.lines.some((l) => l.change))
+              .filter((v) => pendingCount(v) > 0)
               .map((v) => vName(v.vendorId)),
           ),
         ]);
@@ -106,12 +108,13 @@ export default function Home() {
           <ActionBanner
             key={f.order.id}
             tone="mango"
-            action="Review"
+            action={canOrder ? "Review" : "See"}
             href={`/buyer/orders/${f.order.id}`}
           >
             {who || "Your vendors"}{" "}
             {n === 1 ? "made a change" : `made ${n} changes`} to your{" "}
-            {dayWord(f.order.requestedDate, now)} order. Answer by{" "}
+            {dayWord(f.order.requestedDate, now)} order.{" "}
+            {canOrder ? "Answer by" : "Your chef or purchasing answers by"}{" "}
             {friendlyTime(plannerSettings.changesAnswerBy)}.
           </ActionBanner>
         );
@@ -120,7 +123,7 @@ export default function Home() {
         <ActionBanner
           key={f.order.id}
           action="Check it in"
-          href={`/buyer/orders/${f.order.id}`}
+          href={`/buyer/orders/${f.order.id}/check-in/${f.vendorOrders.find(readyToCheckIn)!.id}`} // straight to check-in: kept on the phone, works with no signal
         >
           Your{" "}
           {vendorList(
@@ -164,7 +167,7 @@ export default function Home() {
 
       {failedCharge && (
         <Link href="/buyer/pay" className="my-2.5 block rounded-card bg-coral-soft p-4 text-coral">
-          <b className="block">Card charge failed: {usd(failedCharge.amount)}</b>
+          <b className="block">Card charge{failed.length > 1 ? "s" : ""} failed: {usd(failedCharge.amount)}</b>
           <span className="text-[14px]">Orders still go out. We retry every day; new orders pause after {paySettings.pauseOrdersAfterFailedDays} days. Update the card with the order desk.</span>
         </Link>
       )}
