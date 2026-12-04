@@ -7,7 +7,7 @@ import { CountTask } from "@/components/CountTask";
 import { DayChips, deliveryDaysOf } from "@/components/DayChips";
 import { Card, Pill, Screen, Title } from "@/components/ui";
 import { getRepo } from "@/data/repo";
-import { formatDay, formatTime, todayISO, tortolaInstant } from "@/domain/dates";
+import { formatDay, friendlyTime, formatTime, todayISO, tortolaInstant } from "@/domain/dates";
 import { arrivedAt, checkInReminderDue, etaMessage, nextStage } from "@/domain/delivery";
 import { barge, speedys } from "@/domain/settings";
 import type { VendorOrder } from "@/domain/types";
@@ -36,6 +36,8 @@ export default function TeamDay() {
 
   const toDrop = todays.filter((v) => nextStage(v) === "dropped");
   const speedysToLeave = todays.filter((v) => v.shipment.route !== "barge" && nextStage(v) === "departed");
+  const sailingKey = (v: VendorOrder) => `${v.shipment.sailing ?? speedys.normal.sails}|${v.shipment.dropPoint}`;
+  const sailings = [...new Set(speedysToLeave.map(sailingKey))].sort();
   const bargesToLeave = todays.filter((v) => v.shipment.route === "barge" && nextStage(v) === "departed");
   const bargeProps = [...new Set(bargesToLeave.map((v) => v.propertyId))];
   const departed = todays.filter((v) => v.checkpoints.some((c) => c.stage === "departed"));
@@ -87,17 +89,38 @@ export default function TeamDay() {
         </>
       )}
 
+      {toDrop.length > 0 && (
+        <CountTask
+          heading="Vendor dropped but didn't tap? Record it"
+          when="Order desk"
+          items={toDrop.map((vo) => ({ vo, title: `${vendorName(vo)} → ${propName(vo)}`, subtitle: `${vo.orderId} · confirm the count with the vendor or the dock`, start: vo.boxesPacked ?? 0 }))}
+          stage="dropped"
+          actor={actor}
+          needReceiver
+          receiverPlaceholder="Taken by (Speedy's clerk or barge receiver)"
+          button="Mark dropped — save counts"
+        />
+      )}
+
       {/* 2. Departures */}
       {(speedysToLeave.length > 0 || bargesToLeave.length > 0) && <h2 className="mt-6 text-xl font-bold">Departures</h2>}
-      <CountTask
-        heading={`Speedy's ${speedys.normal.sails} sailing, Road Town`}
-        when={late(speedys.normal.sails) ? `Was due ${speedys.normal.sails}` : `Sails ${speedys.normal.sails}`}
-        tone={late(speedys.normal.sails) ? "coral" : "mango"}
-        items={speedysToLeave.map((vo) => ({ vo, title: `${vendorName(vo)} → ${propName(vo)}`, subtitle: vo.orderId, start: lastCount(vo) }))}
-        stage="departed"
-        actor={actor}
-        button="Ferry left — save counts and send ETAs"
-      />
+      {/* One card per Speedy's sailing and departure point (a shipment moved to the 1 pm from Trellis Bay is its own card). */}
+      {sailings.map((k) => {
+        const [sails, from] = k.split("|");
+        const where = from === "trellis_bay_barge" ? "Trellis Bay" : "Road Town";
+        return (
+          <CountTask
+            key={k}
+            heading={`Speedy's ${friendlyTime(sails)} sailing, ${where}`}
+            when={late(sails) ? `Was due ${friendlyTime(sails)}` : `Sails ${friendlyTime(sails)}`}
+            tone={late(sails) ? "coral" : "mango"}
+            items={speedysToLeave.filter((v) => sailingKey(v) === k).map((vo) => ({ vo, title: `${vendorName(vo)} → ${propName(vo)}`, subtitle: vo.orderId, start: lastCount(vo) }))}
+            stage="departed"
+            actor={actor}
+            button="Ferry left — save counts and send ETAs"
+          />
+        );
+      })}
       {bargeProps.map((pid) => (
         <CountTask
           key={pid}

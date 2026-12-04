@@ -88,6 +88,42 @@ function Texts({ p, onSaved }: { p: Person; onSaved: () => void }) {
   );
 }
 
+/** Lost or new phone: remove their two-step code; the app walks them through setup next time. */
+function ResetTwoStep({ p }: { p: Person }) {
+  const [step, setStep] = useState<"idle" | "confirm" | "done">("idle");
+  const [error, setError] = useState<string | null>(null);
+  if (step === "done") return <p className="mt-1 text-[13.5px] text-palm">Two-step code reset. They set up a new one next time.</p>;
+  return (
+    <div className="mt-1 text-[14px]">
+      {step === "idle" ? (
+        <button onClick={() => setStep("confirm")} className="min-h-11 font-semibold text-palm">
+          Reset two-step code
+        </button>
+      ) : (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-mist">Lost or new phone? They&rsquo;ll set it up again.</span>
+          <button
+            onClick={async () => {
+              setError(null);
+              const res = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "resetTwoStep", userId: p.userId }) });
+              const body = await res.json();
+              if (!res.ok) return setError(body.error);
+              setStep("done");
+            }}
+            className="min-h-11 rounded-xl bg-coral px-3 font-semibold text-white"
+          >
+            Reset
+          </button>
+          <button onClick={() => setStep("idle")} className="min-h-11 px-2 font-semibold text-palm">
+            Cancel
+          </button>
+        </span>
+      )}
+      {error && <p className="text-coral">{error}</p>}
+    </div>
+  );
+}
+
 const label = (r: Role) => ROLES.find((x) => x.role === r)?.label.split(" (")[0] ?? r;
 
 export default function People() {
@@ -169,6 +205,7 @@ export default function People() {
         </ul>
       )}
       <Texts p={p} onSaved={load} />
+      {p.memberships.length > 0 && <ResetTwoStep p={p} />}
       {open === p.userId ? (
         <div className="mt-3 space-y-2 rounded-2xl bg-sea p-3">
           <label className="block text-[14px] font-semibold">

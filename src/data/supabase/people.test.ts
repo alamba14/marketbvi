@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { grant, listPeople, recordSignIn, revoke } from "./people";
+import { grant, listPeople, recordSignIn, resetTwoStep, revoke, setPropertyPhone } from "./people";
 import { freshDb } from "./testDb";
 
 const A = "00000000-0000-0000-0000-00000000000a";
@@ -49,5 +49,19 @@ describe("people and access", () => {
     await grant(sql, { userId: B, role: "admin" });
     await revoke(sql, founder.memberships[0].id);
     expect((await listPeople(sql)).find((p) => p.userId === A)!.memberships).toEqual([]);
+  });
+});
+
+describe("admin actions", () => {
+  it("resets a two-step code and stores a property's boat phone", async () => {
+    const { sql } = await freshDb();
+    const uid = "00000000-0000-4000-8000-0000000000aa";
+    await sql.query("insert into auth.mfa_factors (user_id, factor_type, status) values ($1, 'totp', 'verified')", [uid]);
+    expect(await resetTwoStep(sql, uid)).toBe(1);
+    expect(await resetTwoStep(sql, uid)).toBe(0);
+    await setPropertyPhone(sql, "saba-rock", "340 1234");
+    const [p] = await sql.query<{ phone: string }>("select phone from properties where id = 'saba-rock'");
+    expect(p.phone).toBe("+12843401234");
+    await expect(setPropertyPhone(sql, "saba-rock", "12")).rejects.toThrow("phone number");
   });
 });

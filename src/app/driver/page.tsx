@@ -1,17 +1,19 @@
 "use client";
-// Contracted driver: only today's Spanish Town pickups and Gun Creek hand-overs. No prices, no money.
+// Contracted driver: the day's Spanish Town pickups and Gun Creek hand-overs. No prices, no money.
 import { useState } from "react";
 import { CountTask } from "@/components/CountTask";
 import { DayChips, deliveryDaysOf } from "@/components/DayChips";
-import { Card, Screen, Title } from "@/components/ui";
+import { Card, Pill, Screen, Title } from "@/components/ui";
 import { getRepo } from "@/data/repo";
-import { formatDay, todayISO, tortolaInstant } from "@/domain/dates";
+import { formatDay, friendlyTime, todayISO, tortolaInstant } from "@/domain/dates";
 import { nextStage } from "@/domain/delivery";
-import { deliverySettings, speedys } from "@/domain/settings";
-import type { VendorOrder } from "@/domain/types";
+import { contactSettings, deliverySettings, speedys } from "@/domain/settings";
+import type { Product, VendorOrder } from "@/domain/types";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default function Driver() {
   const session = useSession((s) => s.session)!;
@@ -20,58 +22,93 @@ export default function Driver() {
   const { data: all = [] } = useRepo((r) => r.listAllVendorOrders(), []);
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
   const { data: props = [] } = useRepo((r) => r.listProperties(), []);
-  const gc = all.filter((v) => v.shipment.route === "speedys_gun_creek" && v.status !== "sent" && v.status !== "removed");
-  const { days, first } = deliveryDaysOf(gc.map((v) => v.shipment.deliveryDate), todayISO(now));
+  const { data: products = [] } = useRepo((r) => r.listProducts(""), []);
+  const live = all.filter((v) => v.status !== "sent" && v.status !== "removed");
+  const gc = live.filter((v) => v.shipment.route === "speedys_gun_creek");
+  const today = todayISO(now);
+  const { days, first } = deliveryDaysOf(gc.map((v) => v.shipment.deliveryDate), today);
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked && days.includes(picked) ? picked : first;
   const [noBoat, setNoBoat] = useState<Record<string, boolean>>({});
 
-  const todays = gc.filter((v) => v.shipment.deliveryDate === day);
+  const propName = (id: string) => props.find((p) => p.id === id)?.name ?? id;
+  const byProperty = (a: VendorOrder, b: VendorOrder) => propName(a.propertyId).localeCompare(propName(b.propertyId));
+  const todays = gc.filter((v) => v.shipment.deliveryDate === day).sort(byProperty);
   const vendorName = (vo: VendorOrder) => vendors.find((v) => v.id === vo.vendorId)?.name ?? "";
   const last = (vo: VendorOrder) => [...vo.checkpoints].reverse()[0]?.count ?? vo.boxesPacked ?? 0;
-  const toCollect = todays.filter((v) => nextStage(v) === "collected");
-  const notYetOnFerry = todays.filter((v) => nextStage(v) === "dropped" || nextStage(v) === "departed");
+  const cold = (vo: VendorOrder) => vo.lines.some((l) => deliverySettings.coldCategories.includes(products.find((p: Product) => p.id === l.productId)?.category ?? ""));
+  // Collect once the boxes are at Speedy's (the ferry is on its way); collecting also marks the ferry as left.
+  const toCollect = todays.filter((v) => nextStage(v) === "departed" || nextStage(v) === "collected");
+  const notDropped = todays.filter((v) => nextStage(v) === "dropped");
   const toHand = todays.filter((v) => nextStage(v) === "handed_over");
   const handProps = [...new Set(toHand.map((v) => v.propertyId))];
-  const done = todays.filter((v) => !["dropped", "departed", "collected", "handed_over"].includes(nextStage(v) ?? ""));
+  const handed = todays.filter((v) => !["dropped", "departed", "collected", "handed_over"].includes(nextStage(v) ?? ""));
+  // Valley properties collect their own boxes at Spanish Town: leave them on the dock.
+  const leave = live.filter((v) => v.shipment.deliveryDate === day && v.shipment.route === "speedys_spanish_town" && !v.checkIn);
   const late = (hhmm: string) => now >= tortolaInstant(day, hhmm);
+  const totals = (vos: VendorOrder[]) =>
+    [...new Set(vos.map((v) => v.propertyId))].map((pid) => `${propName(pid)} ${plural(vos.filter((v) => v.propertyId === pid).reduce((n, v) => n + last(v), 0), "box", "boxes")}`).join(" · ");
+  const callDesk = contactSettings.orderDeskPhone && (
+    <a href={`tel:${contactSettings.orderDeskPhone}`} className="mt-2 inline-flex min-h-11 items-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
+      Call the order desk
+    </a>
+  );
 
   return (
     <Screen className="pb-10">
-      <Title kicker={`${session.userName} · ${formatDay(day)}`}>
-        Today&rsquo;s run
-      </Title>
+      <Title kicker={`${session.userName} · ${formatDay(day)}`}>{day === today ? "Today’s run" : `Run for ${formatDay(day)}`}</Title>
       <DayChips days={days} value={day} onChange={setPicked} />
       {todays.length === 0 && <Card className="text-mist">No Gun Creek deliveries planned.</Card>}
+      {todays.length > 0 && (
+        <p className="-mt-1 mb-1 text-[14.5px] text-mist">
+          Speedy&rsquo;s {friendlyTime(speedys.normal.sails)} sailing · {totals(todays)}
+        </p>
+      )}
 
       <h2 className="mt-2 text-xl font-bold">1 · Spanish Town ferry dock</h2>
       <CountTask
-        heading={`Collect from Speedy's ${speedys.normal.sails} sailing`}
-        when={late(speedys.normal.spanishTown) ? "Now" : `Arrives ~${speedys.normal.spanishTown}`}
-        items={toCollect.map((vo) => ({ vo, title: `${props.find((p) => p.id === vo.propertyId)?.name}`, subtitle: `${vendorName(vo)} · ${vo.orderId}`, start: last(vo) }))}
+        heading={`Collect from Speedy's ${friendlyTime(speedys.normal.sails)} sailing`}
+        when={late(speedys.normal.spanishTown) ? "Now" : `Arrives ~${friendlyTime(speedys.normal.spanishTown)}`}
+        items={toCollect.map((vo) => ({ vo, title: `${propName(vo.propertyId)}${cold(vo) ? " · cold" : ""}`, subtitle: `${vendorName(vo)} · ${vo.orderId}`, start: last(vo) }))}
         stage="collected"
         actor={actor}
         button="Collected — save counts"
-        done={
-          notYetOnFerry.length ? (
-            <p className="text-mist">{notYetOnFerry.length} drop{notYetOnFerry.length === 1 ? "" : "s"} not on the ferry yet. They appear here when the order desk marks the ferry as left.</p>
-          ) : (
-            <p className="text-mist">Nothing left to collect.</p>
-          )
-        }
+        done={toHand.length || handed.length ? <p className="text-mist">Nothing left to collect.</p> : undefined}
       />
+      {notDropped.length > 0 && (
+        <Card className="mt-3">
+          <p className="font-semibold">Not at Speedy&rsquo;s yet</p>
+          <p className="text-[14px] text-mist">Vendors drop by {friendlyTime(speedys.normal.dropBy)}. Coming today:</p>
+          <ul className="mt-1 text-[14.5px]">
+            {notDropped.map((v) => (
+              <li key={v.id}>
+                {propName(v.propertyId)} · {vendorName(v)} · {plural(v.boxesPacked ?? 0, "box", "boxes")}
+                {cold(v) ? " · cold" : ""}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {leave.length > 0 && (
+        <Card className="mt-3 shadow-[inset_4px_0_0_var(--color-mango)]">
+          <p className="font-semibold">Leave at Spanish Town</p>
+          <p className="text-[14.5px] text-mist">These properties collect their own boxes at the dock — don&rsquo;t take them: {totals(leave)}.</p>
+        </Card>
+      )}
 
-      <h2 className="mt-6 text-xl font-bold">2 · Gun Creek hand-overs · {speedys.normal.gunCreek}</h2>
-      <p className="text-sm text-mist">Wait up to {deliverySettings.gunCreekWaitMinutes} min for each property&rsquo;s boat. Keep cold boxes in the van cooler.</p>
-      {handProps.length === 0 && <Card className="mt-3 text-mist">Collect at Spanish Town first.</Card>}
+      <h2 className="mt-6 text-xl font-bold">2 · Gun Creek hand-overs · {friendlyTime(speedys.normal.gunCreek)}</h2>
+      <p className="text-sm text-mist">
+        Wait up to {deliverySettings.gunCreekWaitMinutes} min for each property&rsquo;s boat. Keep boxes marked cold in the van cooler. If no boat comes, tap &ldquo;No boat yet&rdquo;: the order desk calls the property and tells you what to do.
+      </p>
+      {handProps.length === 0 && (toCollect.length > 0 || notDropped.length > 0) && <Card className="mt-3 text-mist">Collect at Spanish Town first.</Card>}
       {handProps.map((pid) => {
         const property = props.find((p) => p.id === pid)!;
         return (
           <CountTask
             key={pid}
-            heading={property.name}
-            when={late(speedys.normal.gunCreek) ? "Now" : `~${speedys.normal.gunCreek}`}
-            items={toHand.filter((v) => v.propertyId === pid).map((vo) => ({ vo, title: vendorName(vo), subtitle: vo.orderId, start: last(vo) }))}
+            heading={`${property.name} · ${totals(toHand.filter((v) => v.propertyId === pid)).replace(`${property.name} `, "")}`}
+            when={late(speedys.normal.gunCreek) ? "Now" : `~${friendlyTime(speedys.normal.gunCreek)}`}
+            items={toHand.filter((v) => v.propertyId === pid).map((vo) => ({ vo, title: `${vendorName(vo)}${cold(vo) ? " · cold" : ""}`, subtitle: vo.orderId, start: last(vo) }))}
             stage="handed_over"
             actor={actor}
             needReceiver
@@ -79,22 +116,37 @@ export default function Driver() {
             receiverPlaceholder={`Handed to (${property.name} boat captain)`}
             button="Hand over — save counts"
             extra={
-              <button
-                disabled={noBoat[pid]}
-                onClick={async () => {
-                  await getRepo().reportNoBoat(pid, day, actor);
-                  setNoBoat((s) => ({ ...s, [pid]: true }));
-                }}
-                className="mt-2 min-h-11 w-full rounded-xl text-[14.5px] font-semibold text-coral shadow-[inset_0_0_0_1.5px_var(--color-coral)] disabled:opacity-50"
-              >
-                {noBoat[pid] ? "Order desk told — keep waiting" : "No boat yet"}
-              </button>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {property.phone && (
+                  <a href={`tel:${property.phone}`} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
+                    Call {property.name}&rsquo;s boat
+                  </a>
+                )}
+                <button
+                  disabled={noBoat[pid]}
+                  onClick={async () => {
+                    await getRepo().reportNoBoat(pid, day, actor);
+                    setNoBoat((s) => ({ ...s, [pid]: true }));
+                  }}
+                  className="min-h-11 flex-1 rounded-xl px-3 text-[14.5px] font-semibold text-coral shadow-[inset_0_0_0_1.5px_var(--color-coral)] disabled:opacity-50"
+                >
+                  {noBoat[pid] ? "Order desk told — keep waiting" : "No boat yet"}
+                </button>
+              </div>
             }
           />
         );
       })}
 
-      {done.length > 0 && <p className="mt-6 text-center text-sm text-palm">✓ {done.length} handed over today</p>}
+      {handed.length > 0 && (
+        <Card className="mt-6">
+          <p className="font-semibold text-palm">
+            <Pill tone="palm">Done</Pill> {handProps.length === 0 && toCollect.length === 0 && notDropped.length === 0 ? "All handed over. " : ""}
+            {totals(handed)}
+          </p>
+        </Card>
+      )}
+      {callDesk}
     </Screen>
   );
 }

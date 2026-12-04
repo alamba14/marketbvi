@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { DueJobs } from "@/components/DueJobs";
+import { OutboxBanner, OutboxSync } from "@/components/Outbox";
 import { TopBar } from "@/components/TopBar";
 import { useHydrated, useSession } from "@/state/stores";
 
@@ -16,7 +17,9 @@ export default function DriverLayout({ children }: { children: React.ReactNode }
   return (
     <>
       <DueJobs />
+      <OutboxSync />
       <TopBar />
+      <OutboxBanner />
       {children}
     </>
   );

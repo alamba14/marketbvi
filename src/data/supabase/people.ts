@@ -84,3 +84,17 @@ export async function setContact(sql: Sql, c: { userId: string; phone: string; c
   const done = await sql.query("update people set phone = $2, alert_channel = $3 where user_id = $1 returning user_id", [c.userId, phone, c.channel]);
   if (!done.length) throw new Error("That person hasn't signed in yet");
 }
+
+/** Remove someone's two-step code (lost or new phone): next time the app walks them through setup again. */
+export async function resetTwoStep(sql: Sql, userId: string): Promise<number> {
+  const [r] = await sql.query<{ n: number }>("select public.reset_two_step($1::uuid) as n", [userId]);
+  return Number(r?.n ?? 0);
+}
+
+/** The property's boat / receiving phone, for the driver. Empty clears it. */
+export async function setPropertyPhone(sql: Sql, propertyId: string, phone: string): Promise<void> {
+  const p = phone.trim() ? normalizePhone(phone) : null;
+  if (phone.trim() && !p) throw new Error("That doesn't look like a phone number. Try 340 1234 or +1 284 340 1234");
+  const done = await sql.query("update properties set phone = $2 where id = $1 returning id", [propertyId, p]);
+  if (!done.length) throw new Error("Property not found");
+}

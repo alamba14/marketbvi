@@ -87,6 +87,21 @@ describe("text alerts", () => {
   });
 });
 
+describe("driver's morning text (founder, 4/12)", () => {
+  it("lists the day's Gun Creek run once, before the 10:40 sailing", async () => {
+    const vo = (await mockRepo.getVendorOrder("riteway", voId))!;
+    const input = draftConfirmation(vo);
+    input.boxesPacked = 3;
+    vi.setSystemTime(new Date("2026-11-30T20:00:00Z"));
+    await mockRepo.confirmVendorOrder("riteway", voId, input, { who: "RiteWay" });
+    await due("2026-11-30T20:05:00Z");
+    const [d] = (await due("2026-12-01T11:00:00Z")).filter((a) => a.kind === "driver_run"); // 7 am delivery day
+    expect(d.to).toEqual({ kind: "drivers" });
+    expect(d.text).toContain("Saba Rock 3 boxes (RiteWay)");
+    expect((await due("2026-12-01T12:00:00Z")).some((a) => a.kind === "driver_run")).toBe(false); // once
+  });
+});
+
 describe("phone numbers", () => {
   it("reads BVI numbers the way people type them", () => {
     expect(normalizePhone("340 1234")).toBe("+12843401234");

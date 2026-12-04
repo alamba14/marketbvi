@@ -2,12 +2,12 @@
 // Sends check-ins saved with no signal as soon as there is signal, and tells the kitchen what's waiting.
 import Link from "next/link";
 import { useEffect } from "react";
-import { sendWaiting, useOutbox } from "@/state/offlineCheckIn";
+import { sendWaiting, useCountsOutbox, useOutbox } from "@/state/offlineCheckIn";
 import { useHydrated } from "@/state/stores";
 
 export function OutboxSync() {
   const hydrated = useHydrated();
-  const count = useOutbox((s) => s.items.filter((i) => !i.failed).length);
+  const count = useOutbox((s) => s.items.filter((i) => !i.failed).length) + useCountsOutbox((s) => s.items.filter((i) => !i.failed).length);
   useEffect(() => {
     if (!hydrated) return;
     sendWaiting();
@@ -27,7 +27,8 @@ export function OutboxSync() {
 export function OutboxBanner() {
   const hydrated = useHydrated();
   const { items, sending } = useOutbox();
-  if (!hydrated || !items.length) return null;
+  const counts = useCountsOutbox((s) => s.items);
+  if (!hydrated || (!items.length && !counts.length)) return null;
   const failed = items.filter((i) => i.failed);
   const waiting = items.filter((i) => !i.failed);
   return (
@@ -47,6 +48,19 @@ export function OutboxBanner() {
           )}
         </div>
       )}
+      {counts.filter((c) => !c.failed).length > 0 && (
+        <div className="mt-2 rounded-2xl bg-sand px-4 py-3 text-[14.5px]">
+          <b>{counts.filter((c) => !c.failed).length} count{counts.filter((c) => !c.failed).length === 1 ? "" : "s"} saved on this phone</b>
+          <span className="block text-[13.5px] text-mist">{counts.map((c) => c.label).join(", ")} · sends by itself when there is signal.</span>
+        </div>
+      )}
+      {counts
+        .filter((c) => c.failed)
+        .map((c) => (
+          <p key={c.id} className="mt-2 rounded-2xl bg-white px-4 py-3 text-[14.5px] text-coral">
+            <b>{c.label} wasn&rsquo;t accepted:</b> {c.failed} Call the order desk.
+          </p>
+        ))}
       {failed.map((f) => (
         <Link key={f.voId} href={`/buyer/orders/${f.orderId}/check-in/${f.voId}`} className="mt-2 block rounded-2xl bg-white px-4 py-3 text-[14.5px] text-coral">
           <b>Check-in of {f.vendorName} wasn&rsquo;t accepted.</b> Tap to see why.

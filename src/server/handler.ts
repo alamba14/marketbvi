@@ -3,6 +3,7 @@
 import type { MarketService } from "@/data/core/service";
 import type { VendorOrder } from "@/domain/types";
 import { isPhotoName } from "@/lib/photos";
+import { todayISO } from "@/domain/dates";
 import { VENDOR_OFFICE } from "@/domain/roles";
 import { actorArg, actorFor, allowed, hasTwoStep, isDriver, isTeam, twoStep, type Ctx, type Method } from "./permissions";
 
@@ -12,14 +13,23 @@ export class HttpError extends Error {
   }
 }
 
-/** Drivers never see prices or money. */
+/**
+ * Drivers never see prices or money, and only what their run needs: Speedy's deliveries from yesterday on,
+ * without notes, who confirmed, or check-in details.
+ */
 function redactForDriver(vos: VendorOrder[]): VendorOrder[] {
-  return vos.map((v) => ({
-    ...v,
-    shipment: { ...v.shipment, goods: 0 },
-    lines: v.lines.map((l) => ({ ...l, price: 0, change: l.change?.kind === "swap" ? { ...l.change, price: 0 } : l.change?.kind === "price" ? { ...l.change, newPrice: 0 } : l.change })),
-    credits: [],
-  }));
+  const since = todayISO(new Date(Date.now() - 86_400_000));
+  return vos
+    .filter((v) => (v.shipment.route === "speedys_gun_creek" || v.shipment.route === "speedys_spanish_town") && v.shipment.deliveryDate >= since)
+    .map((v) => ({
+      ...v,
+      shipment: { ...v.shipment, goods: 0 },
+      lines: v.lines.map((l) => ({ ...l, price: 0, change: l.change?.kind === "swap" ? { ...l.change, price: 0 } : l.change?.kind === "price" ? { ...l.change, newPrice: 0 } : l.change })),
+      credits: [],
+      vendorNote: "",
+      confirmedBy: null,
+      checkIn: v.checkIn ? { ...v.checkIn, lines: [], signedBy: "", by: "", tempF: undefined } : v.checkIn,
+    }));
 }
 
 /** Packing staff (vendor_staff without the office role) can't change prices or set a swap price (founder, 4/12). */

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { IslandMap, mapLeg } from "@/components/IslandMap";
 import {
   headline,
@@ -31,6 +31,7 @@ import { readyToCheckIn } from "@/domain/delivery";
 import { useCart, useSession } from "@/state/stores";
 import { useCan } from "@/state/useCan";
 import { useRepo } from "@/state/useRepo";
+import { keepCheckInCopy, keepScreens } from "@/state/offlineCheckIn";
 
 export default function Home() {
   const session = useSession((s) => s.session)!;
@@ -52,6 +53,17 @@ export default function Home() {
     [propertyId],
   );
   const cartLines = useCart((s) => s.carts[propertyId]?.lines.length ?? 0);
+  // Keep a copy of every delivery on its way on the phone (and its check-in screen), so the kitchen can
+  // check in with no signal even if they never opened the order itself.
+  const onTheWay = useMemo(() => full.filter((d) => d.vendorOrders.some((v) => !v.checkIn && ["confirmed", "confirmed_with_changes", "dropped", "in_transit", "handed_over"].includes(v.status))), [full]);
+  const { data: products = [] } = useRepo((r) => (onTheWay.length ? r.listProducts(propertyId) : Promise.resolve([])), [propertyId, onTheWay.length > 0]);
+  useEffect(() => {
+    if (!products.length) return;
+    for (const d of onTheWay) {
+      keepCheckInCopy(d, vendors, products);
+      keepScreens(d.vendorOrders.filter((v) => !v.checkIn && ["dropped", "in_transit", "handed_over"].includes(v.status)).map((v) => `/buyer/orders/${d.order.id}/check-in/${v.id}`));
+    }
+  }, [onTheWay, vendors, products]);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 30_000);

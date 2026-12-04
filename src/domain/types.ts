@@ -34,6 +34,8 @@ export interface Property {
   bank: string;
   /** Rehearsal kitchen (src/domain/rehearsal.ts): orders only from test vendors, hidden from real users. */
   test?: boolean;
+  /** The property's boat / receiving phone, for the driver at Gun Creek. */
+  phone?: string;
 }
 
 export interface Vendor {
@@ -186,7 +188,7 @@ export interface BoxCheckpoint {
   tempF?: number;
 }
 
-export type CheckInReason = "short" | "damaged" | "wrong_item" | "expired" | "too_warm" | "not_received";
+export type CheckInReason = "short" | "damaged" | "wrong_item" | "expired" | "too_warm" | "not_received" | "poor_quality";
 
 export interface CheckInLine {
   lineId: string;

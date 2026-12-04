@@ -5,7 +5,7 @@
 // 3. When signal is back, the outbox uploads the photos and sends the check-in, with the time it was done.
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { getRepo } from "@/data/repo";
+import { getRepo, type CheckpointEntry } from "@/data/repo";
 import type { CheckInInput } from "@/domain/delivery";
 import type { Order, Product, Vendor, VendorOrder } from "@/domain/types";
 import { isInlinePhoto, newPhotoName, PHOTO_BUCKET } from "@/lib/photos";
@@ -81,7 +81,7 @@ export function dropWaiting(voId: string) {
   useOutbox.setState((s) => ({ items: s.items.filter((i) => i.voId !== voId) }));
 }
 
-async function uploadInline(photo: string): Promise<string> {
+export async function uploadInline(photo: string): Promise<string> {
   if (!isInlinePhoto(photo) || dataSource === "mock") return photo;
   const blob = await (await fetch(photo)).blob();
   const name = newPhotoName(new Date(), crypto.randomUUID());
@@ -90,8 +90,40 @@ async function uploadInline(photo: string): Promise<string> {
   return name;
 }
 
+// ---- Hand-overs and counts saved with no signal (driver at Gun Creek) ----
+export interface WaitingCounts {
+  id: string;
+  label: string; // "Saba Rock hand-over"
+  entries: CheckpointEntry[]; // photos may still be images until sent
+  who: string;
+  savedAt: string;
+  failed?: string;
+}
+export const useCountsOutbox = create<{ items: WaitingCounts[] }>()(persist(() => ({ items: [] as WaitingCounts[] }), { name: "mbvi-outbox-counts" }));
+
+export function saveCountsForLater(w: Omit<WaitingCounts, "savedAt" | "id">) {
+  useCountsOutbox.setState((s) => ({ items: [...s.items, { ...w, id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, savedAt: new Date().toISOString() }] }));
+}
+
+async function sendCounts(): Promise<void> {
+  for (const item of useCountsOutbox.getState().items.filter((i) => !i.failed)) {
+    try {
+      const entries: CheckpointEntry[] = [];
+      for (const e of item.entries) entries.push(e.photo ? { ...e, photo: await uploadInline(e.photo) } : e);
+      useCountsOutbox.setState((s) => ({ items: s.items.map((i) => (i.id === item.id ? { ...i, entries } : i)) }));
+      await getRepo().recordCheckpoints(entries, { who: item.who });
+      useCountsOutbox.setState((s) => ({ items: s.items.filter((i) => i.id !== item.id) }));
+    } catch (e) {
+      if (isNoSignal(e)) return;
+      const failed = e instanceof Error ? e.message : "Couldn't send";
+      useCountsOutbox.setState((s) => ({ items: s.items.map((i) => (i.id === item.id ? { ...i, failed } : i)) }));
+    }
+  }
+}
+
 /** Send everything waiting. Stops at the first "no signal"; a refusal is kept with its reason. */
 export async function sendWaiting(): Promise<void> {
+  await sendCounts();
   const { items, sending } = useOutbox.getState();
   if (sending || !items.some((i) => !i.failed)) return;
   useOutbox.setState({ sending: true });

@@ -7,6 +7,9 @@ import { getRepo, type Actor, type CheckpointEntry } from "@/data/repo";
 import type { VendorOrder } from "@/domain/types";
 import { BigCounter } from "./BigCounter";
 import { PhotoInput } from "./PhotoInput";
+import { isInlinePhoto } from "@/lib/photos";
+import { dataSource } from "@/lib/supabase";
+import { isNoSignal, saveCountsForLater, uploadInline } from "@/state/offlineCheckIn";
 import { Button, Card, Pill, cx } from "./ui";
 
 export interface CountItem {
@@ -44,7 +47,14 @@ export function CountTask({
   const [result, setResult] = useState<string | null>(null);
 
   if (!items.length) {
-    return done ? <Card className="mt-3">{done}</Card> : null;
+    // Keep the result of the last save on screen ("Saved…", "1 count off…", "saved on this phone").
+    if (!done && !result) return null;
+    return (
+      <Card className="mt-3">
+        {result && <p className={cx("font-semibold", result.startsWith("Saved") ? "text-palm" : "text-coral")}>{result}</p>}
+        {done}
+      </Card>
+    );
   }
 
   async function save() {
@@ -54,14 +64,36 @@ export function CountTask({
       if (needReceiver && !receiver.trim()) throw new Error("Who took the boxes?");
       if (needPhoto && !photo) throw new Error("Take a photo of the hand-over");
       const entries = items.map((i) => ({ vendorOrderId: i.vo.id, stage, count: counts[i.vo.id] ?? i.start, receiver: needReceiver ? receiver : undefined, photo }));
-      const r = await getRepo().recordCheckpoints(entries, actor);
-      setResult(r.mismatches ? `${r.mismatches} count${r.mismatches === 1 ? "" : "s"} off — sent to Problems` : "Saved. All counts match.");
+      // A photo taken with no signal is still on the phone: upload it first; if there's still no signal,
+      // keep the whole hand-over on the phone and send it when signal is back.
+      let toSend = entries;
+      if (photo && isInlinePhoto(photo) && dataSource !== "mock") {
+        try {
+          const name = await uploadInline(photo);
+          toSend = entries.map((e) => ({ ...e, photo: name }));
+        } catch {
+          saveCountsForLater({ label: heading, entries, who: actor.who });
+          setResult("No signal: saved on this phone. It sends by itself when signal is back.");
+          setCounts({});
+          setReceiver("");
+          setPhoto(undefined);
+          return;
+        }
+      }
+      const r = await getRepo().recordCheckpoints(toSend, actor);
+      setResult(r.mismatches ? `${r.mismatches} count${r.mismatches === 1 ? "" : "s"} off — the order desk has been told. Check with the dock staff before you leave.` : "Saved. All counts match.");
       onSaved?.(r.mismatches);
       setCounts({});
       setReceiver("");
       setPhoto(undefined);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      if (isNoSignal(e) && dataSource !== "mock") {
+        saveCountsForLater({ label: heading, entries: items.map((i) => ({ vendorOrderId: i.vo.id, stage, count: counts[i.vo.id] ?? i.start, receiver: needReceiver ? receiver : undefined, photo })), who: actor.who });
+        setResult("No signal: saved on this phone. It sends by itself when signal is back.");
+        setCounts({});
+        setReceiver("");
+        setPhoto(undefined);
+      } else setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
       setSaving(false);
     }
@@ -76,6 +108,7 @@ export function CountTask({
           <Pill tone={tone}>{when}</Pill>
         </div>
       )}
+      {extra}
       <ul className="mt-2 divide-y divide-line">
         {items.map((i) => {
           const v = counts[i.vo.id] ?? i.start;
@@ -93,7 +126,6 @@ export function CountTask({
           );
         })}
       </ul>
-      {extra}
       {needReceiver && (
         <input
           value={receiver}
@@ -104,7 +136,15 @@ export function CountTask({
       )}
       {needPhoto && (
         <div className="mt-2">
-          <PhotoInput value={photo} onChange={setPhoto} label="Photo of the hand-over" />
+          <PhotoInput
+            keepOffline
+            value={photo}
+            onChange={(p) => {
+              setPhoto(p);
+              if (p) setError(null);
+            }}
+            label="Photo of the hand-over"
+          />
         </div>
       )}
       {error && <p className="mt-2 text-sm font-semibold text-coral">{error}</p>}

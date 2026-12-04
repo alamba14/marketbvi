@@ -10,7 +10,7 @@ import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types
 import { adjustmentsDue, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
 import { paySettings } from "@/domain/settings";
 import type { CardProcessor } from "./cardProcessor";
-import { answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel } from "@/domain/delivery";
+import { nextStage, answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel } from "@/domain/delivery";
 import { deliverySettings } from "@/domain/settings";
 import { formatDay, formatTime, todayISO } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
@@ -368,7 +368,14 @@ const service: MarketService = {
       const vo = vendorOrders.find((v) => v.id === e.vendorOrderId);
       if (!vo) throw new Error("Order not found");
       if (scope.vendorId && vo.vendorId !== scope.vendorId) throw new Error("Order not found");
-      const { vo: next, mismatch } = recordCheckpoint(vo, { stage: e.stage, count: e.count, at, by: actor.who, receiver: e.receiver?.trim() || undefined, photo: e.photo, tempF: e.tempF });
+      // The driver collected at Spanish Town but the desk hadn't marked the ferry as left: the ferry clearly left,
+      // so record it with the drop count (it was on the boat), then the collection.
+      let base = vo;
+      if (e.stage === "collected" && nextStage(vo) === "departed") {
+        base = recordCheckpoint(vo, { stage: "departed", count: lastCount(vo), at, by: `${actor.who} (ferry arrived)` }).vo;
+        push(vo.orderId, `${vendors.find((v) => v.id === vo.vendorId)?.name}: ferry arrived at Spanish Town (the driver collected before it was marked as left)`);
+      }
+      const { vo: next, mismatch } = recordCheckpoint(base, { stage: e.stage, count: e.count, at, by: actor.who, receiver: e.receiver?.trim() || undefined, photo: e.photo, tempF: e.tempF });
       vendorOrders = vendorOrders.map((v) => (v.id === next.id ? next : v));
       const vendor = vendors.find((v) => v.id === vo.vendorId)!;
       const property = properties.find((p) => p.id === vo.propertyId)!;
@@ -417,6 +424,8 @@ const service: MarketService = {
     const at = new Date().toISOString();
     const vos = db.vendorOrders.filter((v) => v.propertyId === propertyId && v.shipment.deliveryDate === deliveryDate && v.shipment.route === "speedys_gun_creek" && v.status !== "removed");
     if (!vos.length) throw new Error("Nothing for this property today");
+    // Already reported and still open: tell once, not twice.
+    if (db.problems.some((p) => p.kind === "no_boat" && p.propertyId === propertyId && p.status === "open" && vos.some((v) => v.orderId === p.orderId))) return;
     const property = properties.find((p) => p.id === propertyId)!;
     const orderIds = [...new Set(vos.map((v) => v.orderId))];
     const problem: Problem = {

@@ -48,6 +48,7 @@ interface Recipient {
 const TEAM: Role[] = ["order_desk", "account_manager", "admin"];
 function matches(r: Recipient, to: Audience): boolean {
   if (to.kind === "team") return TEAM.includes(r.role);
+  if (to.kind === "drivers") return r.role === "driver";
   if (to.kind === "vendor") return r.vendorId === to.vendorId && to.roles.includes(r.role);
   return r.propertyId === to.propertyId && to.roles.includes(r.role);
 }

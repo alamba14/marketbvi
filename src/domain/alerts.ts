@@ -6,15 +6,16 @@ import { answerDeadline, pendingCount } from "./answers";
 import { addDays, formatDay, formatTime, friendlyTime, todayISO, tortolaInstant, eveningBefore } from "./dates";
 import { checkInReminderDue, etaMessage, readyToCheckIn } from "./delivery";
 import { monthLabel, payDateFor, previewDateFor, statementsFor } from "./settle";
-import { alertSettings, plannerSettings } from "./settings";
+import { alertSettings, plannerSettings, speedys } from "./settings";
 import type { Order, PaymentRun, Problem, Property, Role, Vendor, VendorOrder } from "./types";
 
 export type Audience =
   | { kind: "vendor"; vendorId: string; roles: Role[] }
   | { kind: "property"; propertyId: string; roles: Role[] }
-  | { kind: "team" };
+  | { kind: "team" }
+  | { kind: "drivers" };
 
-export type AlertKind = "new_order" | "confirm_reminder" | "changes" | "changes_reminder" | "on_the_way" | "at_gun_creek" | "check_in_reminder" | "credit" | "problem" | "pay_day" | "test";
+export type AlertKind = "new_order" | "confirm_reminder" | "changes" | "changes_reminder" | "on_the_way" | "at_gun_creek" | "check_in_reminder" | "credit" | "problem" | "pay_day" | "driver_run" | "test";
 
 export interface AlertIntent {
   kind: AlertKind;
@@ -127,6 +128,19 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
   // Order desk: every new problem (box count off, no boat).
   for (const p of problems.filter((p) => p.status === "open" && fresh(p.createdAt, s.freshHours)))
     add("problem", [`problem:${p.id}`], { kind: "team" }, `MarketBVI problem: ${p.text}. Fix within ${Math.max(1, Math.round((Date.parse(p.dueBy) - t) / HOUR))} h: ${url}/team/todo`);
+
+  // Driver: the day's run, once, in the morning before the boxes are dropped (founder, 4/12).
+  const today0 = todayISO(now);
+  const run = live.filter((v) => v.shipment.deliveryDate === today0 && v.shipment.route === "speedys_gun_creek" && v.status !== "sent" && !v.checkIn);
+  if (run.length && now < tortolaInstant(today0, speedys.normal.sails)) {
+    const lines = [...new Set(run.map((v) => v.propertyId))].map((pid) => {
+      const vos = run.filter((v) => v.propertyId === pid);
+      const boxes = vos.reduce((n, v) => n + (v.boxesPacked ?? 0), 0);
+      return `${pName(pid)} ${plural(boxes, "box", "boxes")} (${names(vos.map((v) => vName(v.vendorId)))})`;
+    });
+    add("driver_run", [`driver_run:${today0}`], { kind: "drivers" },
+      `MarketBVI run today: Speedy's ${friendlyTime(speedys.normal.sails)} → Spanish Town ~${friendlyTime(speedys.normal.spanishTown)} → Gun Creek ~${friendlyTime(speedys.normal.gunCreek)}. ${lines.join("; ")}. ${url}/driver`);
+  }
 
   // Approvers: statements ready (preview day) and pay day itself, if not approved yet.
   const today = todayISO(now);

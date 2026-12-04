@@ -168,6 +168,7 @@ export const reasonLabel: Record<CheckInReason, string> = {
   expired: "Expired",
   too_warm: "Too warm",
   not_received: "Invoiced, not received",
+  poor_quality: "Poor quality",
 };
 
 export interface CheckInInput {
