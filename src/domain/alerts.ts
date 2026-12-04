@@ -34,8 +34,8 @@ export interface AlertInput {
 }
 
 const HOUR = 3600_000;
-const ORDERERS: Role[] = ["chef", "purchasing", "owner"];
-const KITCHEN: Role[] = ["chef", "purchasing", "owner", "receiver"];
+const ORDERERS: Role[] = ["chef", "bartender", "purchasing", "owner"];
+const KITCHEN: Role[] = ["chef", "bartender", "purchasing", "owner", "receiver"];
 const VENDORS: Role[] = ["vendor_admin", "vendor_staff"];
 const MONEY: Role[] = ["accounts", "purchasing", "owner"];
 

@@ -13,6 +13,7 @@ const ctx = (role: Ctx["memberships"][number]["role"], scope: { propertyId?: str
 const chef = ctx("chef", { propertyId: "saba-rock" }, "Chef Marco");
 const accounts = ctx("accounts", { propertyId: "saba-rock" }, "Kim");
 const receiver = ctx("receiver", { propertyId: "saba-rock" });
+const bartender = ctx("bartender", { propertyId: "saba-rock" }, "Bar Leo");
 const riteway = ctx("vendor_admin", { vendorId: "riteway" }, "RiteWay office");
 const packer = ctx("vendor_staff", { vendorId: "riteway" });
 const desk = ctx("order_desk", {}, "Kay");
@@ -30,6 +31,15 @@ describe("permission table", () => {
     expect(allowed(chef, "placeOrder", [{ propertyId: "oil-nut-bay" }])).toBe(false);
     expect(allowed(receiver, "placeOrder", [{ propertyId: "saba-rock" }])).toBe(false); // receivers check in, they don't order
     expect(allowed(receiver, "checkIn", ["saba-rock"])).toBe(true);
+  });
+
+  it("bartenders order, answer changes and check in like a chef — but don't approve money", () => {
+    expect(allowed(bartender, "placeOrder", [{ propertyId: "saba-rock" }])).toBe(true);
+    expect(allowed(bartender, "answerChange", ["saba-rock"])).toBe(true);
+    expect(allowed(bartender, "checkIn", ["saba-rock"])).toBe(true);
+    expect(allowed(bartender, "placeOrder", [{ propertyId: "oil-nut-bay" }])).toBe(false);
+    expect(allowed(bartender, "approvePaymentRun", ["saba-rock", "2026-12"])).toBe(false);
+    expect(allowed(bartender, "listCardCharges", ["saba-rock"])).toBe(false);
   });
 
   it("money: only the property's accounts/purchasing/owner approve — never MarketBVI", () => {

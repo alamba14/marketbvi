@@ -1,6 +1,6 @@
 /** Who someone is for a property, a vendor or MarketBVI (memberships.role). */
 export type Role =
-  | "chef" | "purchasing" | "accounts" | "owner" | "receiver" // buyer (property)
+  | "chef" | "bartender" | "purchasing" | "accounts" | "owner" | "receiver" // buyer (property)
   | "vendor_admin" | "vendor_staff" // vendor
   | "order_desk" | "account_manager" | "admin" // MarketBVI team
   | "driver";

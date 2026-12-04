@@ -22,8 +22,8 @@ export interface Ctx {
 }
 
 const TEAM: Role[] = ["order_desk", "account_manager", "admin"];
-const BUYER_ORDER: Role[] = ["chef", "purchasing", "owner"];
-const BUYER_ANY: Role[] = ["chef", "purchasing", "accounts", "owner", "receiver"];
+const BUYER_ORDER: Role[] = ["chef", "bartender", "purchasing", "owner"];
+const BUYER_ANY: Role[] = ["chef", "bartender", "purchasing", "accounts", "owner", "receiver"];
 const BUYER_MONEY: Role[] = ["accounts", "purchasing", "owner"];
 const VENDOR_ANY: Role[] = ["vendor_admin", "vendor_staff"];
 

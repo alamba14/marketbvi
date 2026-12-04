@@ -13,6 +13,7 @@ import { useRepo } from "@/state/useRepo";
 
 const ROLES: { role: Role; label: string; group: "buyer" | "vendor" | "team" }[] = [
   { role: "chef", label: "Chef (orders)", group: "buyer" },
+  { role: "bartender", label: "Bartender (orders)", group: "buyer" },
   { role: "purchasing", label: "Purchasing (orders, approves pay)", group: "buyer" },
   { role: "accounts", label: "Accounts (approves pay)", group: "buyer" },
   { role: "owner", label: "Owner / GM", group: "buyer" },

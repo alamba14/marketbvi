@@ -14,7 +14,7 @@ import { useSession } from "@/state/stores";
 import { Button, Card, Chevron, Screen } from "./ui";
 
 const roleLabel: Record<Membership["role"], string> = {
-  chef: "Chef", purchasing: "Purchasing", accounts: "Accounts", owner: "Owner / GM", receiver: "Receiving",
+  chef: "Chef", bartender: "Bartender", purchasing: "Purchasing", accounts: "Accounts", owner: "Owner / GM", receiver: "Receiving",
   vendor_admin: "Vendor", vendor_staff: "Packing", order_desk: "Order desk", account_manager: "Account manager", admin: "Admin", driver: "Driver",
 };
 

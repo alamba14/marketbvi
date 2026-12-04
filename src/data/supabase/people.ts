@@ -17,7 +17,7 @@ export interface Person {
   memberships: (Membership & { id: string })[];
 }
 
-export const BUYER_ROLES = ["chef", "purchasing", "accounts", "owner", "receiver"] as const;
+export const BUYER_ROLES = ["chef", "bartender", "purchasing", "accounts", "owner", "receiver"] as const;
 export const VENDOR_ROLES = ["vendor_admin", "vendor_staff"] as const;
 export const TEAM_ROLES = ["order_desk", "account_manager", "driver", "admin"] as const;
 export type Role = Membership["role"];
