@@ -13,12 +13,14 @@ import { countdown, formatDay, formatTimestamp } from "@/domain/dates";
 import { routeLabel } from "@/domain/planner";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
+import { useCan } from "@/state/useCan";
 
 const dropLabel = { speedys_road_town: "Speedy's Road Town", trellis_bay_barge: "Trellis Bay barge dock" } as const;
 
 export default function VendorOrderPage() {
   const { id } = useParams<{ id: string }>();
   const session = useSession((s) => s.session)!;
+  const office = useCan("vendorOffice");
   const vendorId = session.vendorId!;
   const { data: vo, loading } = useRepo((r) => r.getVendorOrder(vendorId, id), [vendorId, id]);
   const { data: props = [] } = useRepo((r) => r.listProperties(), []);
@@ -56,7 +58,7 @@ export default function VendorOrderPage() {
       </Card>
 
       {confirming ? (
-        <ConfirmOrder vo={vo} vendor={vendor} products={products} propertyName={property?.name ?? ""} actor={{ who: session.userName }} onDone={() => setEditing(false)} />
+        <ConfirmOrder vo={vo} vendor={vendor} products={products} propertyName={property?.name ?? ""} actor={{ who: session.userName }} onDone={() => setEditing(false)} canSetPrices={office} />
       ) : (
         <>
           {vo.status === "removed" && (
@@ -65,7 +67,7 @@ export default function VendorOrderPage() {
               <p className="text-[15px] text-mist">They didn&rsquo;t accept the new day. Don&rsquo;t pack or drop it.</p>
             </Card>
           )}
-          <Credits vo={vo} actor={{ who: session.userName }} />
+          <Credits vo={vo} actor={{ who: session.userName }} canAnswer={office} />
           <DropOff vo={vo} actor={{ who: session.userName }} />
           <div className="mt-3">
             <ConfirmedSummary vo={vo} />

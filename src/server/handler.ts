@@ -3,6 +3,7 @@
 import type { MarketService } from "@/data/core/service";
 import type { VendorOrder } from "@/domain/types";
 import { isPhotoName } from "@/lib/photos";
+import { VENDOR_OFFICE } from "@/domain/roles";
 import { actorArg, actorFor, allowed, hasTwoStep, isDriver, isTeam, twoStep, type Ctx, type Method } from "./permissions";
 
 export class HttpError extends Error {
@@ -19,6 +20,21 @@ function redactForDriver(vos: VendorOrder[]): VendorOrder[] {
     lines: v.lines.map((l) => ({ ...l, price: 0, change: l.change?.kind === "swap" ? { ...l.change, price: 0 } : l.change?.kind === "price" ? { ...l.change, newPrice: 0 } : l.change })),
     credits: [],
   }));
+}
+
+/** Packing staff (vendor_staff without the office role) can't change prices or set a swap price (founder, 4/12). */
+async function packersKeepPrices(svc: MarketService, ctx: Ctx, args: unknown[]) {
+  const vendorId = args[0];
+  if (ctx.memberships.some((m) => m.vendorId === vendorId && VENDOR_OFFICE.includes(m.role))) return;
+  const input = (args[2] ?? {}) as { lines?: Record<string, { change?: { kind?: string; productId?: string; price?: number } | null }> };
+  const products = await svc.listProducts("");
+  for (const c of Object.values(input.lines ?? {})) {
+    if (c?.change?.kind === "price") throw new HttpError(403, "Only the vendor's office can change prices");
+    if (c?.change?.kind === "swap") {
+      const p = products.find((x) => x.id === c.change!.productId);
+      if (!p || p.price !== c.change.price) throw new HttpError(403, "Swaps from packing staff use the catalog price");
+    }
+  }
 }
 
 export const TWO_STEP_NEEDED = "Type your two-step code first.";
@@ -58,6 +74,7 @@ export async function handle(svc: MarketService, ctx: Ctx, method: string, rawAr
 
   if (!allowed(ctx, method, args)) throw new HttpError(403, "Not allowed");
   if (twoStep.has(method as Method) && !hasTwoStep(ctx)) throw new HttpError(403, TWO_STEP_NEEDED);
+  if (method === "confirmVendorOrder" && !isTeam(ctx)) await packersKeepPrices(svc, ctx, args);
   const fn = (svc as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[method];
   if (typeof fn !== "function") throw new HttpError(404, "Unknown action");
   const result = await fn(...args);

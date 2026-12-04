@@ -5,23 +5,53 @@ import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { IslandMap, type MapLeg } from "@/components/IslandMap";
 import { ProductIcon } from "@/components/ProductIcon";
-import { Button, ButtonLink, Chevron, Row, Screen, SectionLabel, Stepper, Title, cx } from "@/components/ui";
+import {
+  Button,
+  ButtonLink,
+  Chevron,
+  Row,
+  Screen,
+  SectionLabel,
+  Stepper,
+  Title,
+  cx,
+} from "@/components/ui";
 import { getRepo } from "@/data/repo";
-import { countdown, dayChip, dayWord, formatDay, friendlyTime, eveningBefore } from "@/domain/dates";
+import {
+  countdown,
+  dayChip,
+  dayWord,
+  formatDay,
+  friendlyTime,
+  eveningBefore,
+} from "@/domain/dates";
 import { usd } from "@/domain/money";
-import { deliveryDayOptions, minimumShortfalls, orderCutoff, planOrder, routeLabel } from "@/domain/planner";
+import {
+  deliveryDayOptions,
+  minimumShortfalls,
+  orderCutoff,
+  planOrder,
+  routeLabel,
+} from "@/domain/planner";
 import { feeSettings, plannerSettings } from "@/domain/settings";
 import { useCart, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 
-const lowerRel = (w: string) => (w === "Today" || w === "Tomorrow" ? w.toLowerCase() : `on ${w}`);
+const lowerRel = (w: string) =>
+  w === "Today" || w === "Tomorrow" ? w.toLowerCase() : `on ${w}`;
 
 export default function CartPage() {
   const router = useRouter();
   const session = useSession((s) => s.session)!;
   const propertyId = session.propertyId!;
-  const { data: property } = useRepo((r) => r.getProperty(propertyId), [propertyId]);
-  const { data: products = [] } = useRepo((r) => r.listProducts(propertyId), [propertyId]);
+  const { data: property } = useRepo(
+    (r) => r.getProperty(propertyId),
+    [propertyId],
+  );
+  const { data: products = [] } = useRepo(
+    (r) => r.listProducts(propertyId),
+    [propertyId],
+  );
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
   const cart = useCart((s) => s.carts[propertyId]);
   const { setQty, setDay, setNote, clear } = useCart();
@@ -36,14 +66,21 @@ export default function CartPage() {
   }, []);
 
   const days = useMemo(() => deliveryDayOptions(now), [now]);
-  const day = cart?.deliveryDate && days.includes(cart.deliveryDate) ? cart.deliveryDate : days[0];
+  // The day the buyer picked stays picked. If its orders close (6 pm the evening before) while the cart is
+  // open, say so and block Send until they pick another day — never switch days silently.
+  const picked = cart?.deliveryDate ?? null;
+  const closedDay = picked && !days.includes(picked) ? picked : null;
+  const day = picked && !closedDay ? picked : (closedDay ?? days[0]);
   useEffect(() => {
-    if (cart && cart.deliveryDate !== day) setDay(propertyId, day);
-  }, [cart, day, propertyId, setDay]);
+    if (cart && !cart.deliveryDate) setDay(propertyId, days[0]);
+  }, [cart, days, propertyId, setDay]);
 
   const lines = useMemo(() => cart?.lines ?? [], [cart?.lines]);
   const plan = useMemo(
-    () => (property && products.length ? planOrder({ property, vendors, products, lines, requestedDate: day }) : null),
+    () =>
+      property && products.length
+        ? planOrder({ property, vendors, products, lines, requestedDate: day })
+        : null,
     [property, vendors, products, lines, day],
   );
 
@@ -51,7 +88,10 @@ export default function CartPage() {
     return (
       <Screen>
         <Title>Your order</Title>
-        <p className="py-6 text-mist">Your order is empty. Add products from any vendor — they all go in this one order.</p>
+        <p className="py-6 text-mist">
+          Your order is empty. Add products from any vendor — they all go in
+          this one order.
+        </p>
         <ButtonLink href="/buyer/shop">Go to Shop</ButtonLink>
       </Screen>
     );
@@ -62,7 +102,9 @@ export default function CartPage() {
   const vendorById = new Map(vendors.map((v) => [v.id, v]));
   const active = plan.shipments.filter((s) => !s.excluded);
   const excluded = plan.shipments.filter((s) => s.excluded);
-  const arrivalKeys = new Set(active.map((s) => `${s.deliveryDate}|${s.arrivesAt}|${s.eta}`));
+  const arrivalKeys = new Set(
+    active.map((s) => `${s.deliveryDate}|${s.arrivesAt}|${s.eta}`),
+  );
   const totals = plan.charges.reduce(
     (t, d) => ({
       goods: t.goods + d.charges.goods,
@@ -74,7 +116,11 @@ export default function CartPage() {
     }),
     { goods: 0, service: 0, gunCreek: 0, freight: 0, cardFee: 0, total: 0 },
   );
-  const serviceRates = [...new Set(plan.charges.map((d) => Math.round(d.charges.serviceRate * 100)))];
+  const serviceRates = [
+    ...new Set(
+      plan.charges.map((d) => Math.round(d.charges.serviceRate * 100)),
+    ),
+  ];
   const cutoff = orderCutoff(day);
   const shortfalls = minimumShortfalls(plan.shipments, vendors);
 
@@ -82,7 +128,10 @@ export default function CartPage() {
     setSending(true);
     setError(null);
     try {
-      const { order } = await getRepo().placeOrder({ ...cart!, deliveryDate: day }, session.userName);
+      const { order } = await getRepo().placeOrder(
+        { ...cart!, deliveryDate: day },
+        session.userName,
+      );
       clear(propertyId);
       router.push(`/buyer/orders/${order.id}?sent=1`);
     } catch (e) {
@@ -91,12 +140,19 @@ export default function CartPage() {
     }
   }
 
-  const legs: MapLeg[] = active.map((x) => ({ route: x.route, at: null, propertyId }));
+  const legs: MapLeg[] = active.map((x) => ({
+    route: x.route,
+    at: null,
+    propertyId,
+  }));
   const shortName = property.name.replace("Rosewood ", "");
 
   return (
     <Screen>
-      <Link href="/buyer/shop" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm">
+      <Link
+        href="/buyer/shop"
+        className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"
+      >
         <Icon name="back" size={20} /> Shop
       </Link>
       <Title>Your order</Title>
@@ -111,28 +167,59 @@ export default function CartPage() {
               key={d}
               onClick={() => setDay(propertyId, d)}
               aria-pressed={d === day}
-              className={cx("min-w-[58px] flex-1 rounded-2xl px-1.5 py-2.5 text-center", d === day ? "bg-palm text-white" : "bg-white")}
+              className={cx(
+                "min-w-[58px] flex-1 rounded-2xl px-1.5 py-2.5 text-center",
+                d === day ? "bg-palm text-white" : "bg-white",
+              )}
             >
-              <span className={cx("block text-[12.5px]", d === day ? "text-[#cfe3d8]" : "text-mist")}>{c.top}</span>
-              <span className="block font-display text-[19px] font-bold">{c.bottom.split("/")[0]}</span>
+              <span
+                className={cx(
+                  "block text-[12.5px]",
+                  d === day ? "text-[#cfe3d8]" : "text-mist",
+                )}
+              >
+                {c.top}
+              </span>
+              <span className="block font-display text-[19px] font-bold">
+                {c.bottom.split("/")[0]}
+              </span>
             </button>
           );
         })}
       </div>
       <p className="mt-2.5 text-[14px] text-mist">
-        Order by {friendlyTime(plannerSettings.orderCutoff)} {formatDay(eveningBefore(day))}, <b className="font-semibold text-ink">{countdown(cutoff, now)}</b>
+        {closedDay ? (
+          <b className="font-semibold text-coral">
+            Orders for {formatDay(closedDay)} closed at{" "}
+            {friendlyTime(plannerSettings.orderCutoff)}. Pick another day.
+          </b>
+        ) : (
+          <>
+            Order by {friendlyTime(plannerSettings.orderCutoff)}{" "}
+            {formatDay(eveningBefore(day))},{" "}
+            <b className="font-semibold text-ink">{countdown(cutoff, now)}</b>
+          </>
+        )}
       </p>
 
       <section className="my-3.5 rounded-card bg-white px-2 pt-2 pb-3.5">
-        <IslandMap legs={legs} focus label={shortName} className="relative aspect-[1.6] overflow-hidden rounded-2xl bg-sea2" />
+        <IslandMap
+          legs={legs}
+          focus
+          label={shortName}
+          className="relative aspect-[1.6] overflow-hidden rounded-2xl bg-sea2"
+        />
         <div className="px-2">
           {arrivalKeys.size === 1 && active[0] ? (
             <p className="mt-2.5">
-              <b>Arrives {lowerRel(dayWord(active[0].deliveryDate, now))}</b> at {active[0].arrivesAt}, around {friendlyTime(active[0].eta)}.
+              <b>Arrives {lowerRel(dayWord(active[0].deliveryDate, now))}</b> at{" "}
+              {active[0].arrivesAt}, around {friendlyTime(active[0].eta)}.
             </p>
           ) : (
             <>
-              <p className="mt-2.5 font-bold">Arrives in {arrivalKeys.size} deliveries</p>
+              <p className="mt-2.5 font-bold">
+                Arrives in {arrivalKeys.size} deliveries
+              </p>
               <ul className="text-[15px]">
                 {[...arrivalKeys].map((k) => {
                   const [d, at, eta] = k.split("|");
@@ -145,12 +232,27 @@ export default function CartPage() {
               </ul>
             </>
           )}
-          <p className="mt-1 text-[13.5px] text-mist">We tell every vendor where and when to drop, and follow each box until it reaches you.</p>
-          {active.filter((x) => x.note).map((x) => (
-            <p key={x.vendorId} className="mt-2 rounded-xl bg-mango-soft px-3 py-2.5 text-[14px]">{x.note}</p>
-          ))}
+          <p className="mt-1 text-[13.5px] text-mist">
+            We tell every vendor where and when to drop, and follow each box
+            until it reaches you.
+          </p>
+          {active
+            .filter((x) => x.note)
+            .map((x) => (
+              <p
+                key={x.vendorId}
+                className="mt-2 rounded-xl bg-mango-soft px-3 py-2.5 text-[14px]"
+              >
+                {x.note}
+              </p>
+            ))}
           {excluded.map((x) => (
-            <p key={x.vendorId} className="mt-2 rounded-xl bg-coral-soft px-3 py-2.5 text-[14px] text-coral">{x.note}</p>
+            <p
+              key={x.vendorId}
+              className="mt-2 rounded-xl bg-coral-soft px-3 py-2.5 text-[14px] text-coral"
+            >
+              {x.note}
+            </p>
           ))}
         </div>
       </section>
@@ -162,18 +264,44 @@ export default function CartPage() {
       <div className="rounded-card bg-white px-4">
         {plan.shipments.map((x) => {
           const vendor = vendorById.get(x.vendorId)!;
-          const vLines = lines.filter((l) => productById.get(l.productId)?.vendorId === x.vendorId);
+          const vLines = lines.filter(
+            (l) => productById.get(l.productId)?.vendorId === x.vendorId,
+          );
           const belowMin = shortfalls.find((m) => m.vendorId === x.vendorId);
           const isOpen = open === x.vendorId || !!belowMin;
           return (
-            <div key={x.vendorId} className={cx("border-b border-line last:border-b-0", x.excluded && "opacity-60")}>
-              <button onClick={() => setOpen(isOpen && !belowMin ? null : x.vendorId)} aria-expanded={isOpen} className="flex min-h-14 w-full items-center gap-2.5 py-[15px] text-left">
+            <div
+              key={x.vendorId}
+              className={cx(
+                "border-b border-line last:border-b-0",
+                x.excluded && "opacity-60",
+              )}
+            >
+              <button
+                onClick={() => setOpen(isOpen && !belowMin ? null : x.vendorId)}
+                aria-expanded={isOpen}
+                className="flex min-h-14 w-full items-center gap-2.5 py-[15px] text-left"
+              >
                 <span className="flex-1">
                   <b className="block">{vendor.name}</b>
-                  <span className={cx("block text-[13.5px]", belowMin ? "font-semibold text-coral" : "text-mist")}>
-                    {(() => { const n = vLines.reduce((t, l) => t + l.qty, 0); return `${n} item${n === 1 ? "" : "s"}`; })()}
-                    {belowMin ? `, under their ${usd(belowMin.minimum)} minimum` : !x.excluded ? `, ${routeLabel[x.route]}` : ""}
-                    {x.deliveryDate !== day && !x.excluded ? `, comes ${dayWord(x.deliveryDate, now)}` : ""}
+                  <span
+                    className={cx(
+                      "block text-[13.5px]",
+                      belowMin ? "font-semibold text-coral" : "text-mist",
+                    )}
+                  >
+                    {(() => {
+                      const n = vLines.reduce((t, l) => t + l.qty, 0);
+                      return `${n} item${n === 1 ? "" : "s"}`;
+                    })()}
+                    {belowMin
+                      ? `, under their ${usd(belowMin.minimum)} minimum`
+                      : !x.excluded
+                        ? `, ${routeLabel[x.route]}`
+                        : ""}
+                    {x.deliveryDate !== day && !x.excluded
+                      ? `, comes ${dayWord(x.deliveryDate, now)}`
+                      : ""}
                   </span>
                 </span>
                 <span className="tabular">{usd(x.goods)}</span>
@@ -183,23 +311,36 @@ export default function CartPage() {
                 <div className="pb-3">
                   {belowMin && (
                     <p className="mb-2 rounded-xl bg-coral-soft px-3 py-2.5 text-[14px] text-coral">
-                      Add {usd(belowMin.missing)} more from {vendor.name}, or remove these lines, to send your order.
+                      Add {usd(belowMin.missing)} more from {vendor.name}, or
+                      remove these lines, to send your order.
                     </p>
                   )}
                   <ul>
                     {vLines.map((l) => {
                       const pr = productById.get(l.productId)!;
                       return (
-                        <li key={l.productId} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
-                          <ProductIcon category={pr.category} name={pr.name} size={42} />
+                        <li
+                          key={l.productId}
+                          className="flex items-center gap-3 border-b border-line py-3 last:border-b-0"
+                        >
+                          <ProductIcon
+                            category={pr.category}
+                            name={pr.name}
+                            size={42}
+                          />
                           <div className="min-w-0 flex-1">
-                            <p className="leading-snug font-semibold">{pr.name}</p>
+                            <p className="leading-snug font-semibold">
+                              {pr.name}
+                            </p>
                             <p className="text-[13.5px] text-mist tabular">
                               {pr.pack}, {usd(pr.price)}/{pr.unit}
                               {pr.catchWeight && ", estimate"}
                             </p>
                           </div>
-                          <Stepper value={l.qty} onChange={(n) => setQty(propertyId, pr.id, n)} />
+                          <Stepper
+                            value={l.qty}
+                            onChange={(n) => setQty(propertyId, pr.id, n)}
+                          />
                         </li>
                       );
                     })}
@@ -207,7 +348,9 @@ export default function CartPage() {
                   {!x.excluded && (
                     <input
                       value={cart?.notes[x.vendorId] ?? ""}
-                      onChange={(e) => setNote(propertyId, x.vendorId, e.target.value)}
+                      onChange={(e) =>
+                        setNote(propertyId, x.vendorId, e.target.value)
+                      }
                       placeholder={`A note for ${vendor.name} (optional)`}
                       className="mt-2 min-h-12 w-full rounded-[14px] bg-sea px-3.5 text-[15px] outline-mango"
                     />
@@ -222,24 +365,48 @@ export default function CartPage() {
       {/* 3. Money, clearly split */}
       <section className="mt-[18px] py-1">
         <Row label="Goods" value={usd(totals.goods)} />
-        <Row label={`Service charge, ${serviceRates.join(" / ")}%`} value={usd(totals.service)} />
-        {totals.gunCreek > 0 && <Row label="Gun Creek hand-over" value={usd(totals.gunCreek)} />}
-        {totals.freight > 0 && <Row label="Speedy's freight" value={usd(totals.freight)} />}
-        <Row label={`Card fee, ${(feeSettings.cardFeeRate * 100).toFixed(1)}%`} value={usd(totals.cardFee)} />
+        <Row
+          label={`Service charge, ${serviceRates.join(" / ")}%`}
+          value={usd(totals.service)}
+        />
+        {totals.gunCreek > 0 && (
+          <Row label="Gun Creek hand-over" value={usd(totals.gunCreek)} />
+        )}
+        {totals.freight > 0 && (
+          <Row label="Speedy's freight" value={usd(totals.freight)} />
+        )}
+        <Row
+          label={`Card fee, ${(feeSettings.cardFeeRate * 100).toFixed(1)}%`}
+          value={usd(totals.cardFee)}
+        />
         <Row strong label="On your card" value={usd(totals.total)} />
         <p className="mt-1.5 text-[13.5px] text-mist">
-          You pay the vendors {usd(totals.goods)} from your bank on pay day. {usd(totals.total)} goes on your card when the vendors confirm, using their confirmed boxes and quantities. Vendors pay no commission.
+          You pay the vendors {usd(totals.goods)} from your bank on pay day.{" "}
+          {usd(totals.total)} goes on your card when the vendors confirm, using
+          their confirmed boxes and quantities. Vendors pay no commission.
         </p>
       </section>
 
-      {error && <p className="mt-3 text-center font-semibold text-coral">{error}</p>}
+      {error && (
+        <p className="mt-3 text-center font-semibold text-coral">{error}</p>
+      )}
       {shortfalls.length > 0 && (
         <p className="mt-3 text-center text-[14px] font-semibold text-coral">
-          {shortfalls.length === 1 ? `${shortfalls[0].vendorName} is below its minimum` : `${shortfalls.length} vendors are below their minimum`}
+          {shortfalls.length === 1
+            ? `${shortfalls[0].vendorName} is below its minimum`
+            : `${shortfalls.length} vendors are below their minimum`}
         </p>
       )}
-      <Button size="big" onClick={send} disabled={sending || active.length === 0 || shortfalls.length > 0}>
-        {sending ? "Sending…" : `Place order with ${active.length} vendor${active.length === 1 ? "" : "s"}`}
+      <Button
+        size="big"
+        onClick={send}
+        disabled={
+          sending || !!closedDay || active.length === 0 || shortfalls.length > 0
+        }
+      >
+        {sending
+          ? "Sending…"
+          : `Place order with ${active.length} vendor${active.length === 1 ? "" : "s"}`}
       </Button>
     </Screen>
   );

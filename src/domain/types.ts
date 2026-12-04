@@ -358,4 +358,6 @@ export interface Session {
   userName: string;
   propertyId?: string;
   vendorId?: string;
+  /** Live app: the person's roles at this place (decides which tabs and buttons show). Demo: absent = every role. */
+  roles?: Role[];
 }

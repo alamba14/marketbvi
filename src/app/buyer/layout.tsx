@@ -1,5 +1,6 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { can } from "@/domain/roles";
 import { useEffect } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
 import { DueJobs } from "@/components/DueJobs";
@@ -8,19 +9,36 @@ import { TopBar } from "@/components/TopBar";
 import { useRepo } from "@/state/useRepo";
 import { useCart, useHydrated, useSession } from "@/state/stores";
 
-export default function BuyerLayout({ children }: { children: React.ReactNode }) {
+export default function BuyerLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const hydrated = useHydrated();
   const session = useSession((s) => s.session);
   const router = useRouter();
   const propertyId = session?.propertyId ?? "";
-  const { data: property } = useRepo((r) => (propertyId ? r.getProperty(propertyId) : Promise.resolve(null)), [propertyId]);
+  const { data: property } = useRepo(
+    (r) => (propertyId ? r.getProperty(propertyId) : Promise.resolve(null)),
+    [propertyId],
+  );
   const cartCount = useCart((s) => s.carts[propertyId]?.lines.length ?? 0);
+
+  const path = usePathname();
+  const orders = can(session?.roles, "order");
+  const money = can(session?.roles, "money");
+  // Screens this role can't use on the live app go back to Home (the server refuses their calls anyway).
+  const blocked =
+    (!orders &&
+      (path.startsWith("/buyer/shop") || path.startsWith("/buyer/cart"))) ||
+    (!money && path.startsWith("/buyer/pay"));
 
   useEffect(() => {
     if (hydrated && session?.kind !== "buyer") router.replace("/");
-  }, [hydrated, session, router]);
+    else if (hydrated && blocked) router.replace("/buyer");
+  }, [hydrated, session, router, blocked]);
 
-  if (!hydrated || session?.kind !== "buyer") return null;
+  if (!hydrated || session?.kind !== "buyer" || blocked) return null;
 
   return (
     <>
@@ -31,11 +49,22 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
       {children}
       <BottomTabs
         tabs={[
-          { href: "/buyer", label: "Home", icon: "home", exact: true },
-          { href: "/buyer/shop", label: "Shop", icon: "shop" },
-          { href: "/buyer/cart", label: "Your order", icon: "cart", badge: cartCount },
-          { href: "/buyer/orders", label: "Orders", icon: "box" },
-          { href: "/buyer/pay", label: "Pay", icon: "pay" },
+          { href: "/buyer", label: "Home", icon: "home" as const, exact: true },
+          ...(orders
+            ? [
+                { href: "/buyer/shop", label: "Shop", icon: "shop" as const },
+                {
+                  href: "/buyer/cart",
+                  label: "Your order",
+                  icon: "cart" as const,
+                  badge: cartCount,
+                },
+              ]
+            : []),
+          { href: "/buyer/orders", label: "Orders", icon: "box" as const },
+          ...(money
+            ? [{ href: "/buyer/pay", label: "Pay", icon: "pay" as const }]
+            : []),
         ]}
       />
     </>

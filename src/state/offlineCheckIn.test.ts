@@ -38,10 +38,20 @@ describe("check-in saved with no signal", () => {
     expect(order.events.at(-1)!.text).toContain("with no signal");
   });
 
-  it("keeps a refused check-in on the phone with the reason, and doesn't retry it", async () => {
+  it("treats an already-done check-in as done, not refused", async () => {
     const { orderId, vo } = await deliveredToSabaRock();
     await mockRepo.checkIn("saba-rock", vo.id, { boxes: 2, signedBy: "Ana", lines: [{ lineId: vo.lines[0].id, result: "ok" }] }, { who: "Ana" });
     saveForLater({ voId: vo.id, orderId, propertyId: "saba-rock", vendorName: "RiteWay", who: "Chef Marco", input: { boxes: 2, signedBy: "Marco", lines: [{ lineId: vo.lines[0].id, result: "ok" }] } });
+    await sendWaiting();
+    expect(useOutbox.getState().items).toEqual([]);
+  });
+
+  it("keeps a refused check-in on the phone with the reason, and doesn't retry it", async () => {
+    const { orderId, vo } = await deliveredToSabaRock();
+    // a delivery that isn't at the kitchen yet can't be checked in
+    const { vendorOrders } = await mockRepo.placeOrder({ propertyId: "saba-rock", deliveryDate: "2026-12-03", lines: [{ productId: "rw-limes", qty: 1 }], notes: {} }, "Chef Marco");
+    void vo;
+    saveForLater({ voId: vendorOrders[0].id, orderId, propertyId: "saba-rock", vendorName: "RiteWay", who: "Chef Marco", input: { boxes: 1, signedBy: "Marco", lines: [{ lineId: vendorOrders[0].lines[0].id, result: "ok" }] } });
     await sendWaiting();
     const [item] = useOutbox.getState().items;
     expect(item.failed).toBeTruthy();

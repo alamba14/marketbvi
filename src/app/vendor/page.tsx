@@ -13,6 +13,7 @@ import type { VendorOrder } from "@/domain/types";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
+import { useCan } from "@/state/useCan";
 
 const dropPlace = (vo: VendorOrder) => (vo.shipment.route === "barge" ? "Trellis Bay dock" : "Speedy's cargo, Road Town");
 
@@ -32,6 +33,7 @@ export default function VendorToday() {
   const waiting = queue.filter((v) => (v.status === "confirmed" || v.status === "confirmed_with_changes") && pendingCount(v) > 0).sort(byDate);
   const drop = queue.filter((v) => (v.status === "confirmed" || v.status === "confirmed_with_changes") && pendingCount(v) === 0 && nextStage(v) === "dropped").sort(byDate);
   const moving = queue.filter((v) => ["dropped", "in_transit", "handed_over"].includes(v.status));
+  const office = useCan("vendorOffice");
   const credits = queue.reduce((n, v) => n + v.credits.filter((c) => c.status === "requested").length, 0);
   const todo = conf.length + drop.length;
   const actor = { who: session.userName };
@@ -129,7 +131,7 @@ export default function VendorToday() {
 
       {!loading && !todo && !waiting.length && <Empty title="Nothing to confirm or drop right now">New orders from hotels and restaurants appear here within a minute.</Empty>}
 
-      {credits > 0 && (
+      {credits > 0 && office && (
         <Link href="/vendor/payments" className="flex min-h-14 w-full items-center gap-2.5 border-b border-line px-0.5 py-4 font-semibold">
           <span className="flex-1">
             {credits} credit request{credits > 1 ? "s" : ""} to answer

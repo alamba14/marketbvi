@@ -106,6 +106,15 @@ export async function sendWaiting(): Promise<void> {
         dropWaiting(item.voId);
       } catch (e) {
         if (isNoSignal(e)) return;
+        // Already checked in (an earlier send got through, or someone else did it): that's done, not failed.
+        const vo = await getRepo()
+          .getOrder(item.propertyId, item.orderId)
+          .then((d) => d?.vendorOrders.find((v) => v.id === item.voId))
+          .catch(() => undefined);
+        if (vo?.checkIn) {
+          dropWaiting(item.voId);
+          continue;
+        }
         const failed = e instanceof Error ? e.message : "Couldn't send";
         useOutbox.setState((s) => ({ items: s.items.map((i) => (i.voId === item.voId ? { ...i, failed } : i)) }));
       }

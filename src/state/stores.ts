@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Cart, Session } from "@/domain/types";
+import { dataSource } from "@/lib/supabase";
 
 interface SessionState {
   session: Session | null;
@@ -19,7 +20,16 @@ export const useSession = create<SessionState>()(
       signIn: (session) => set({ session }),
       signOut: () => set({ session: null }),
     }),
-    { name: "mbvi-session" },
+    {
+      name: "mbvi-session",
+      // Live app: a session saved before roles were kept goes back to the role list once.
+      version: 1,
+      migrate: (old) => {
+        const s = old as { session?: Session | null } | undefined;
+        if (dataSource === "supabase" && s?.session && !s.session.roles) return { session: null } as SessionState;
+        return old as SessionState;
+      },
+    },
   ),
 );
 

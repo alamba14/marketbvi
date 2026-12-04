@@ -4,6 +4,7 @@
 import type { MarketRepo } from "@/data/repo";
 
 import type { Role } from "@/domain/types";
+import { BUYER_ANY, BUYER_MONEY, BUYER_ORDER, TEAM_ROLES as TEAM, VENDOR_ANY, VENDOR_OFFICE } from "@/domain/roles";
 export type { Role };
 
 export interface Membership {
@@ -21,11 +22,6 @@ export interface Ctx {
   aal?: "aal1" | "aal2";
 }
 
-const TEAM: Role[] = ["order_desk", "account_manager", "admin"];
-const BUYER_ORDER: Role[] = ["chef", "bartender", "purchasing", "owner"];
-const BUYER_ANY: Role[] = ["chef", "bartender", "purchasing", "accounts", "owner", "receiver"];
-const BUYER_MONEY: Role[] = ["accounts", "purchasing", "owner"];
-const VENDOR_ANY: Role[] = ["vendor_admin", "vendor_staff"];
 
 export const isTeam = (c: Ctx) => c.memberships.some((m) => TEAM.includes(m.role));
 export const isDriver = (c: Ctx) => c.memberships.some((m) => m.role === "driver");
@@ -59,15 +55,18 @@ export const rules: Record<Method, Rule> = {
   listVendorOrders: vendorOr(),
   getVendorOrder: vendorOr(),
   confirmVendorOrder: vendorOr(),
-  answerCredit: (c, a) => isTeam(c) || atVendor(c, a[0], ["vendor_admin"]),
-  listPaymentRunsForVendor: (c, a) => isTeam(c) || atVendor(c, a[0], ["vendor_admin"]),
-  markReceived: (c, a) => atVendor(c, a[0], ["vendor_admin"]),
+  answerCredit: (c, a) => isTeam(c) || atVendor(c, a[0], VENDOR_OFFICE),
+  listPaymentRunsForVendor: (c, a) => isTeam(c) || atVendor(c, a[0], VENDOR_OFFICE),
+  markReceived: (c, a) => atVendor(c, a[0], VENDOR_OFFICE),
 
   // Vendors record only their own drops (scope.vendorId, enforced again in the service); drivers and the team the rest.
   recordCheckpoints: (c, a) => {
     const scope = (a[2] ?? {}) as { vendorId?: string };
     if (scope.vendorId) return atVendor(c, scope.vendorId) || isTeam(c);
-    return isTeam(c) || isDriver(c);
+    if (isTeam(c)) return true;
+    // Drivers record only their own steps: collected at Spanish Town, handed over at Gun Creek.
+    const entries = Array.isArray(a[0]) ? (a[0] as { stage?: string }[]) : [];
+    return isDriver(c) && entries.length > 0 && entries.every((e) => e.stage === "collected" || e.stage === "handed_over");
   },
   reportNoBoat: (c) => isTeam(c) || isDriver(c),
 

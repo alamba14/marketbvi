@@ -3,19 +3,49 @@
 // ("confirm for vendor"). The vendor sees every line BEFORE confirming.
 import { useMemo, useState } from "react";
 import { getRepo, type Actor } from "@/data/repo";
-import { changeCount, describeChange, draftConfirmation, newDayOptions, normalizeLine, validateConfirmation, type ConfirmInput, type LineConfirmation } from "@/domain/confirm";
+import {
+  changeCount,
+  describeChange,
+  draftConfirmation,
+  newDayOptions,
+  normalizeLine,
+  validateConfirmation,
+  type ConfirmInput,
+  type LineConfirmation,
+} from "@/domain/confirm";
 import { dayChip, formatDay, friendlyTime } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
-import type { LineChange, OrderLine, Product, Vendor, VendorOrder } from "@/domain/types";
+import type {
+  LineChange,
+  OrderLine,
+  Product,
+  Vendor,
+  VendorOrder,
+} from "@/domain/types";
 import { ProductIcon } from "./ProductIcon";
 import { Button, Card, Pill, Stepper, cx } from "./ui";
 
 type ChangeKind = "out" | "swap" | "price";
 
 export function ConfirmOrder({
-  vo, vendor, products, propertyName, actor, onDone,
-}: { vo: VendorOrder; vendor: Vendor; products: Product[]; propertyName: string; actor: Actor; onDone?: () => void }) {
+  vo,
+  vendor,
+  products,
+  propertyName,
+  actor,
+  onDone,
+  canSetPrices = true,
+}: {
+  vo: VendorOrder;
+  vendor: Vendor;
+  products: Product[];
+  propertyName: string;
+  actor: Actor;
+  onDone?: () => void;
+  /** Packing staff can short, mark out and swap at the catalog price; only the vendor's office changes prices. */
+  canSetPrices?: boolean;
+}) {
   const [input, setInput] = useState<ConfirmInput>(() => draftConfirmation(vo));
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState<string | null>(null);
@@ -24,14 +54,27 @@ export function ConfirmOrder({
   const [serverError, setServerError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
 
-  const vendorProducts = useMemo(() => products.filter((p) => p.vendorId === vendor.id && p.availability !== "out"), [products, vendor.id]);
-  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const vendorProducts = useMemo(
+    () =>
+      products.filter(
+        (p) => p.vendorId === vendor.id && p.availability !== "out",
+      ),
+    [products, vendor.id],
+  );
+  const productById = useMemo(
+    () => new Map(products.map((p) => [p.id, p])),
+    [products],
+  );
 
-  const setLine = (id: string, c: LineConfirmation) => setInput((s) => ({ ...s, lines: { ...s.lines, [id]: c } }));
+  const setLine = (id: string, c: LineConfirmation) =>
+    setInput((s) => ({ ...s, lines: { ...s.lines, [id]: c } }));
   const preview: VendorOrder = {
     ...vo,
     newDayOffer: offerDay ? input.newDayOffer : null,
-    lines: vo.lines.map((l) => ({ ...l, ...normalizeLine(l, input.lines[l.id]) })),
+    lines: vo.lines.map((l) => ({
+      ...l,
+      ...normalizeLine(l, input.lines[l.id]),
+    })),
   };
   const final = { ...input, newDayOffer: offerDay ? input.newDayOffer : null };
   const errors = validateConfirmation(vo, final, vendor);
@@ -74,6 +117,7 @@ export function ConfirmOrder({
               isOpen={open === l.id}
               onToggle={() => setOpen(open === l.id ? null : l.id)}
               onChange={(c) => setLine(l.id, c)}
+              canSetPrices={canSetPrices}
               swapChoices={vendorProducts.filter((p) => p.id !== l.productId)}
             />
           ))}
@@ -82,13 +126,20 @@ export function ConfirmOrder({
 
       <Card className="mt-3">
         <label className="flex min-h-11 items-center justify-between gap-3">
-          <span className="font-semibold">Can&rsquo;t make {formatDay(vo.shipment.deliveryDate)}? Offer another day</span>
+          <span className="font-semibold">
+            Can&rsquo;t make {formatDay(vo.shipment.deliveryDate)}? Offer
+            another day
+          </span>
           <input
             type="checkbox"
             checked={offerDay}
             onChange={(e) => {
               setOfferDay(e.target.checked);
-              if (e.target.checked && !input.newDayOffer) setInput((s) => ({ ...s, newDayOffer: newDayOptions(vo, vendor)[0] ?? null }));
+              if (e.target.checked && !input.newDayOffer)
+                setInput((s) => ({
+                  ...s,
+                  newDayOffer: newDayOptions(vo, vendor)[0] ?? null,
+                }));
             }}
             className="h-6 w-6 accent-palm"
           />
@@ -101,9 +152,14 @@ export function ConfirmOrder({
                 <button
                   key={d}
                   onClick={() => setInput((s) => ({ ...s, newDayOffer: d }))}
-                  className={cx("flex h-14 w-16 flex-col items-center justify-center rounded-2xl", input.newDayOffer === d ? "bg-palm text-white" : "bg-sea")}
+                  className={cx(
+                    "flex h-14 w-16 flex-col items-center justify-center rounded-2xl",
+                    input.newDayOffer === d ? "bg-palm text-white" : "bg-sea",
+                  )}
                 >
-                  <span className="text-xs font-semibold opacity-80">{c.top}</span>
+                  <span className="text-xs font-semibold opacity-80">
+                    {c.top}
+                  </span>
                   <span className="font-display font-bold">{c.bottom}</span>
                 </button>
               );
@@ -112,7 +168,9 @@ export function ConfirmOrder({
         )}
         <textarea
           value={input.vendorNote}
-          onChange={(e) => setInput((s) => ({ ...s, vendorNote: e.target.value }))}
+          onChange={(e) =>
+            setInput((s) => ({ ...s, vendorNote: e.target.value }))
+          }
           placeholder={`Note to ${propertyName} (optional)`}
           rows={2}
           className="mt-3 w-full rounded-lg border border-line bg-sea/40 px-3 py-2 text-[15px] outline-none outline-mango"
@@ -121,29 +179,57 @@ export function ConfirmOrder({
 
       <Card className="mt-3">
         <h2 className="text-lg font-bold">Boxes packed</h2>
-        <p className="text-sm text-mist">Count every box and cooler. This number is checked again at the drop, the ferry, Spanish Town and the kitchen.</p>
+        <p className="text-sm text-mist">
+          Count every box and cooler. This number is checked again at the drop,
+          the ferry, Spanish Town and the kitchen.
+        </p>
         <div className="mt-3 flex items-center justify-between">
           <span className="font-semibold">All boxes</span>
-          <Stepper zeroAsAdd={false} value={input.boxesPacked} unit="boxes" onChange={(b) => setInput((s) => ({ ...s, boxesPacked: b, heavyBoxesPacked: Math.min(s.heavyBoxesPacked, b) }))} />
+          <Stepper
+            zeroAsAdd={false}
+            value={input.boxesPacked}
+            unit="boxes"
+            onChange={(b) =>
+              setInput((s) => ({
+                ...s,
+                boxesPacked: b,
+                heavyBoxesPacked: Math.min(s.heavyBoxesPacked, b),
+              }))
+            }
+          />
         </div>
         {vo.shipment.route !== "barge" && (
           <div className="mt-2 flex items-center justify-between">
             <span>
               <span className="font-semibold">Of which heavy</span>
-              <span className="block text-xs text-mist">Over Speedy&rsquo;s heavy limit</span>
+              <span className="block text-xs text-mist">
+                Over Speedy&rsquo;s heavy limit
+              </span>
             </span>
-            <Stepper zeroAsAdd={false} value={input.heavyBoxesPacked} max={input.boxesPacked} unit="heavy" onChange={(h) => setInput((s) => ({ ...s, heavyBoxesPacked: h }))} />
+            <Stepper
+              zeroAsAdd={false}
+              value={input.heavyBoxesPacked}
+              max={input.boxesPacked}
+              unit="heavy"
+              onChange={(h) => setInput((s) => ({ ...s, heavyBoxesPacked: h }))}
+            />
           </div>
         )}
         {input.boxesPacked > 0 && (
           <details className="mt-3 text-sm">
-            <summary className="cursor-pointer font-semibold text-palm">Box labels</summary>
+            <summary className="cursor-pointer font-semibold text-palm">
+              Box labels
+            </summary>
             <ul className="mt-1 space-y-0.5 font-mono text-[13px]">
-              {Array.from({ length: Math.min(input.boxesPacked, 12) }, (_, i) => (
-                <li key={i}>
-                  {vo.orderId} {propertyName} · via {vo.shipment.arrivesAt} · {i + 1} of {input.boxesPacked}
-                </li>
-              ))}
+              {Array.from(
+                { length: Math.min(input.boxesPacked, 12) },
+                (_, i) => (
+                  <li key={i}>
+                    {vo.orderId} {propertyName} · via {vo.shipment.arrivesAt} ·{" "}
+                    {i + 1} of {input.boxesPacked}
+                  </li>
+                ),
+              )}
               {input.boxesPacked > 12 && <li>…</li>}
             </ul>
           </details>
@@ -160,11 +246,21 @@ export function ConfirmOrder({
 
       <div className="fixed inset-x-0 bottom-16 z-10 bg-gradient-to-t from-sea via-sea to-transparent px-4 pt-4 pb-3">
         <div className="mx-auto max-w-md">
-          <Button full onClick={confirm} disabled={saving} className="h-14 text-base">
-            {saving ? "Confirming…" : n ? `Confirm order with ${n} change${n === 1 ? "" : "s"}` : "Confirm order"}
+          <Button
+            full
+            onClick={confirm}
+            disabled={saving}
+            className="h-14 text-base"
+          >
+            {saving
+              ? "Confirming…"
+              : n
+                ? `Confirm order with ${n} change${n === 1 ? "" : "s"}`
+                : "Confirm order"}
           </Button>
           <p className="mt-1 text-center text-xs text-mist">
-            {propertyName} sees every change at once and answers by {friendlyTime(plannerSettings.changesAnswerBy)}.
+            {propertyName} sees every change at once and answers by{" "}
+            {friendlyTime(plannerSettings.changesAnswerBy)}.
           </p>
         </div>
       </div>
@@ -173,8 +269,18 @@ export function ConfirmOrder({
 }
 
 function LineRow({
-  line, product, conf, ticked, onTick, isOpen, onToggle, onChange, swapChoices,
+  line,
+  product,
+  conf,
+  ticked,
+  onTick,
+  isOpen,
+  onToggle,
+  onChange,
+  swapChoices,
+  canSetPrices = true,
 }: {
+  canSetPrices?: boolean;
   line: OrderLine;
   product?: Product;
   conf: LineConfirmation;
@@ -187,9 +293,13 @@ function LineRow({
 }) {
   const change = line.change;
   const kind = change?.kind;
-  const setChange = (c: LineChange | null, qty = conf.qtyConfirmed) => onChange({ qtyConfirmed: qty, change: c });
+  const setChange = (c: LineChange | null, qty = conf.qtyConfirmed) =>
+    onChange({ qtyConfirmed: qty, change: c });
   const reason = conf.change?.reason ?? "";
-  const withReason = <T extends LineChange>(c: T): T => ({ ...c, reason: reason || undefined });
+  const withReason = <T extends LineChange>(c: T): T => ({
+    ...c,
+    reason: reason || undefined,
+  });
 
   return (
     <li className="py-3.5">
@@ -198,17 +308,51 @@ function LineRow({
           onClick={onTick}
           aria-label={ticked ? "Untick" : "Tick as packed"}
           aria-pressed={ticked}
-          className={cx("grid h-11 w-11 shrink-0 place-items-center rounded-full", ticked ? "text-white" : "text-transparent")}
+          className={cx(
+            "grid h-11 w-11 shrink-0 place-items-center rounded-full",
+            ticked ? "text-white" : "text-transparent",
+          )}
         >
-          <span className={cx("grid h-7 w-7 place-items-center rounded-full", ticked ? "bg-palm" : "bg-white shadow-[inset_0_0_0_2px_var(--color-line)]")}>
-            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <span
+            className={cx(
+              "grid h-7 w-7 place-items-center rounded-full",
+              ticked
+                ? "bg-palm"
+                : "bg-white shadow-[inset_0_0_0_2px_var(--color-line)]",
+            )}
+          >
+            <svg
+              width={16}
+              height={16}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.4}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
               <path d="m5 12.5 4.5 4.5L19 7.5" />
             </svg>
           </span>
         </button>
-        {product && <ProductIcon category={product.category} name={product.name} size={42} />}
+        {product && (
+          <ProductIcon
+            category={product.category}
+            name={product.name}
+            size={42}
+          />
+        )}
         <div className="min-w-0 flex-1">
-          <p className={cx("leading-snug font-semibold", (kind === "out" || kind === "swap") && "text-mist line-through", ticked && "text-mist line-through")}>{line.name}</p>
+          <p
+            className={cx(
+              "leading-snug font-semibold",
+              (kind === "out" || kind === "swap") && "text-mist line-through",
+              ticked && "text-mist line-through",
+            )}
+          >
+            {line.name}
+          </p>
           <p className="text-[13.5px] text-mist">
             {line.qtyOrdered} {line.unit} ordered, {line.pack}
           </p>
@@ -216,13 +360,38 @@ function LineRow({
       </div>
 
       <div className="mt-2 flex items-center gap-2 pl-[56px]">
-        <p className={cx("flex-1 text-[14px]", change ? "font-semibold text-mango-ink" : "text-mist")}>{describeChange(line) ?? "As ordered"}</p>
+        <p
+          className={cx(
+            "flex-1 text-[14px]",
+            change ? "font-semibold text-mango-ink" : "text-mist",
+          )}
+        >
+          {describeChange(line) ?? "As ordered"}
+        </p>
         {kind === "out" || kind === "swap" ? (
           <Pill tone="coral">{kind === "out" ? "Out" : "Swap"}</Pill>
         ) : (
-          <Stepper zeroAsAdd={false} value={conf.qtyConfirmed} max={line.qtyOrdered} onChange={(q) => onChange({ qtyConfirmed: q, change: conf.change?.kind === "price" ? conf.change : q < line.qtyOrdered ? { kind: "short", reason: conf.change?.reason } : null })} />
+          <Stepper
+            zeroAsAdd={false}
+            value={conf.qtyConfirmed}
+            max={line.qtyOrdered}
+            onChange={(q) =>
+              onChange({
+                qtyConfirmed: q,
+                change:
+                  conf.change?.kind === "price"
+                    ? conf.change
+                    : q < line.qtyOrdered
+                      ? { kind: "short", reason: conf.change?.reason }
+                      : null,
+              })
+            }
+          />
         )}
-        <button onClick={onToggle} className="min-h-11 px-2 text-[14px] font-semibold text-palm underline underline-offset-[3px]">
+        <button
+          onClick={onToggle}
+          className="min-h-11 px-2 text-[14px] font-semibold text-palm underline underline-offset-[3px]"
+        >
           {isOpen ? "Done" : "Change"}
         </button>
       </div>
@@ -236,24 +405,47 @@ function LineRow({
                 ["swap", "Offer a swap"],
                 ["price", "Price changed?"],
               ] as [ChangeKind, string][]
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                onClick={() => {
-                  if (k === "out") setChange(withReason({ kind: "out" }), 0);
-                  if (k === "swap" && swapChoices[0]) {
-                    const p = swapChoices[0];
-                    setChange(withReason({ kind: "swap", productId: p.id, name: p.name, pack: p.pack, unit: p.unit, qty: line.qtyOrdered, price: p.price }), 0);
-                  }
-                  if (k === "price") setChange(withReason({ kind: "price", newPrice: line.price }), conf.qtyConfirmed || line.qtyOrdered);
-                }}
-                className={cx("min-h-10 rounded-full px-3 text-sm font-semibold", kind === k ? "bg-ink text-white" : "bg-white")}
-              >
-                {label}
-              </button>
-            ))}
+            )
+              .filter(([k]) => canSetPrices || k !== "price")
+              .map(([k, label]) => (
+                <button
+                  key={k}
+                  onClick={() => {
+                    if (k === "out") setChange(withReason({ kind: "out" }), 0);
+                    if (k === "swap" && swapChoices[0]) {
+                      const p = swapChoices[0];
+                      setChange(
+                        withReason({
+                          kind: "swap",
+                          productId: p.id,
+                          name: p.name,
+                          pack: p.pack,
+                          unit: p.unit,
+                          qty: line.qtyOrdered,
+                          price: p.price,
+                        }),
+                        0,
+                      );
+                    }
+                    if (k === "price")
+                      setChange(
+                        withReason({ kind: "price", newPrice: line.price }),
+                        conf.qtyConfirmed || line.qtyOrdered,
+                      );
+                  }}
+                  className={cx(
+                    "min-h-10 rounded-full px-3 text-sm font-semibold",
+                    kind === k ? "bg-ink text-white" : "bg-white",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
             {change && (
-              <button onClick={() => setChange(null, line.qtyOrdered)} className="min-h-10 px-2 text-sm font-semibold text-coral">
+              <button
+                onClick={() => setChange(null, line.qtyOrdered)}
+                className="min-h-10 px-2 text-sm font-semibold text-coral"
+              >
                 Undo
               </button>
             )}
@@ -265,56 +457,116 @@ function LineRow({
               <input
                 type="date"
                 value={conf.change.backOn ?? ""}
-                onChange={(e) => setChange({ ...(conf.change as Extract<LineChange, { kind: "out" }>), backOn: e.target.value || undefined }, 0)}
+                onChange={(e) =>
+                  setChange(
+                    {
+                      ...(conf.change as Extract<LineChange, { kind: "out" }>),
+                      backOn: e.target.value || undefined,
+                    },
+                    0,
+                  )
+                }
                 className="mt-1 h-11 w-full rounded-lg bg-white px-3"
               />
             </label>
           )}
 
-          {conf.change?.kind === "swap" && (() => {
-            const sw = conf.change;
-            return (
-              <div className="space-y-2 text-sm">
-                <select
-                  value={sw.productId}
-                  onChange={(e) => {
-                    const p = swapChoices.find((x) => x.id === e.target.value)!;
-                    setChange({ ...sw, productId: p.id, name: p.name, pack: p.pack, unit: p.unit, price: p.price }, 0);
-                  }}
-                  className="h-11 w-full rounded-lg bg-white px-2"
-                >
-                  {swapChoices.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} · {p.pack} · {usd(p.price)}/{p.unit}
-                    </option>
-                  ))}
-                </select>
-                <div className="flex items-center justify-between">
-                  <span>How many</span>
-                  <Stepper zeroAsAdd={false} value={sw.qty} unit={sw.unit} onChange={(q) => setChange({ ...sw, qty: q }, 0)} />
+          {conf.change?.kind === "swap" &&
+            (() => {
+              const sw = conf.change;
+              return (
+                <div className="space-y-2 text-sm">
+                  <select
+                    value={sw.productId}
+                    onChange={(e) => {
+                      const p = swapChoices.find(
+                        (x) => x.id === e.target.value,
+                      )!;
+                      setChange(
+                        {
+                          ...sw,
+                          productId: p.id,
+                          name: p.name,
+                          pack: p.pack,
+                          unit: p.unit,
+                          price: p.price,
+                        },
+                        0,
+                      );
+                    }}
+                    className="h-11 w-full rounded-lg bg-white px-2"
+                  >
+                    {swapChoices.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} · {p.pack} · {usd(p.price)}/{p.unit}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex items-center justify-between">
+                    <span>How many</span>
+                    <Stepper
+                      zeroAsAdd={false}
+                      value={sw.qty}
+                      unit={sw.unit}
+                      onChange={(q) => setChange({ ...sw, qty: q }, 0)}
+                    />
+                  </div>
+                  {canSetPrices ? (
+                    <label className="flex items-center justify-between gap-2">
+                      Your price per {sw.unit}
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        value={sw.price}
+                        onChange={(e) =>
+                          setChange({ ...sw, price: Number(e.target.value) }, 0)
+                        }
+                        className="h-11 w-28 rounded-lg bg-white px-2 text-right"
+                      />
+                    </label>
+                  ) : (
+                    <p className="text-sm text-mist">
+                      Catalog price {usd(sw.price)}/{sw.unit}. Only your office
+                      can change prices.
+                    </p>
+                  )}
                 </div>
-                <label className="flex items-center justify-between gap-2">
-                  Your price per {sw.unit}
-                  <input type="number" inputMode="decimal" step="0.01" value={sw.price} onChange={(e) => setChange({ ...sw, price: Number(e.target.value) }, 0)} className="h-11 w-28 rounded-lg bg-white px-2 text-right" />
-                </label>
-              </div>
-            );
-          })()}
+              );
+            })()}
 
-          {conf.change?.kind === "price" && (() => {
-            const pc = conf.change;
-            return (
-              <label className="flex items-center justify-between gap-2 text-sm">
-                New price per {line.unit} (was {usd(line.price)})
-                <input type="number" inputMode="decimal" step="0.01" value={pc.newPrice} onChange={(e) => setChange({ ...pc, newPrice: Number(e.target.value) })} className="h-11 w-28 rounded-lg bg-white px-2 text-right" />
-              </label>
-            );
-          })()}
+          {conf.change?.kind === "price" &&
+            (() => {
+              const pc = conf.change;
+              return (
+                <label className="flex items-center justify-between gap-2 text-sm">
+                  New price per {line.unit} (was {usd(line.price)})
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    value={pc.newPrice}
+                    onChange={(e) =>
+                      setChange({ ...pc, newPrice: Number(e.target.value) })
+                    }
+                    className="h-11 w-28 rounded-lg bg-white px-2 text-right"
+                  />
+                </label>
+              );
+            })()}
 
           {conf.change && (
             <input
               value={reason}
-              onChange={(e) => onChange({ ...conf, change: { ...conf.change!, reason: e.target.value || undefined } })}
+              onChange={(e) =>
+                onChange({
+                  ...conf,
+                  change: {
+                    ...conf.change!,
+                    reason: e.target.value || undefined,
+                  },
+                })
+              }
               placeholder="Reason (optional), e.g. boat didn't come in"
               className="h-11 w-full rounded-lg bg-white px-3 text-sm"
             />

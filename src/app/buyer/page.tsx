@@ -2,23 +2,53 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { IslandMap, mapLeg } from "@/components/IslandMap";
-import { headline, placeWords, stepIndex, SIMPLE_STEPS, vendorList } from "@/components/orderText";
-import { ActionBanner, Chevron, Screen, StageBar, Title } from "@/components/ui";
-import { countdown, dayWord, eveningBefore, formatDay, friendlyTime, greeting } from "@/domain/dates";
+import {
+  headline,
+  placeWords,
+  stepIndex,
+  SIMPLE_STEPS,
+  vendorList,
+} from "@/components/orderText";
+import {
+  ActionBanner,
+  Chevron,
+  Screen,
+  StageBar,
+  Title,
+} from "@/components/ui";
+import {
+  countdown,
+  dayWord,
+  eveningBefore,
+  formatDay,
+  friendlyTime,
+  greeting,
+} from "@/domain/dates";
 import { deliveryDayOptions, orderCutoff } from "@/domain/planner";
 import { plannerSettings } from "@/domain/settings";
 import { orderPendingCount as orderChangeCount } from "@/domain/answers";
 import { readyToCheckIn } from "@/domain/delivery";
 import { useCart, useSession } from "@/state/stores";
+import { useCan } from "@/state/useCan";
 import { useRepo } from "@/state/useRepo";
 
 export default function Home() {
   const session = useSession((s) => s.session)!;
+  const canOrder = useCan("order");
+  const canPay = useCan("money");
   const propertyId = session.propertyId!;
-  const { data: property } = useRepo((r) => r.getProperty(propertyId), [propertyId]);
+  const { data: property } = useRepo(
+    (r) => r.getProperty(propertyId),
+    [propertyId],
+  );
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
   const { data: full = [] } = useRepo(
-    async (r) => Promise.all((await r.listOrders(propertyId)).map((o) => r.getOrder(propertyId, o.id))).then((xs) => xs.filter((x) => x !== null)),
+    async (r) =>
+      Promise.all(
+        (await r.listOrders(propertyId)).map((o) =>
+          r.getOrder(propertyId, o.id),
+        ),
+      ).then((xs) => xs.filter((x) => x !== null)),
     [propertyId],
   );
   const cartLines = useCart((s) => s.carts[propertyId]?.lines.length ?? 0);
@@ -30,12 +60,18 @@ export default function Home() {
 
   const vName = (id: string) => vendors.find((v) => v.id === id)?.name ?? id;
   const next = deliveryDayOptions(now, 1)[0];
-  const active = full.filter((f) => f.order.status !== "closed" && f.order.status !== "checked_in");
+  const active = full.filter(
+    (f) => f.order.status !== "closed" && f.order.status !== "checked_in",
+  );
   const toReview = active.filter((f) => orderChangeCount(f.vendorOrders) > 0);
   const toCheckIn = active.filter((f) => f.vendorOrders.some(readyToCheckIn));
-  const upcoming = [...active].sort((a, b) => a.order.requestedDate.localeCompare(b.order.requestedDate));
+  const upcoming = [...active].sort((a, b) =>
+    a.order.requestedDate.localeCompare(b.order.requestedDate),
+  );
   const nx = upcoming.find((f) => !f.vendorOrders.some(readyToCheckIn));
-  const legs = active.flatMap((f) => f.vendorOrders.filter((v) => v.status !== "removed").map(mapLeg));
+  const legs = active.flatMap((f) =>
+    f.vendorOrders.filter((v) => v.status !== "removed").map(mapLeg),
+  );
   const shortName = property?.name.replace("Rosewood ", "");
 
   return (
@@ -44,56 +80,116 @@ export default function Home() {
 
       {toReview.map((f) => {
         const n = orderChangeCount(f.vendorOrders);
-        const who = vendorList([...new Set(f.vendorOrders.filter((v) => v.lines.some((l) => l.change)).map((v) => vName(v.vendorId)))]);
+        const who = vendorList([
+          ...new Set(
+            f.vendorOrders
+              .filter((v) => v.lines.some((l) => l.change))
+              .map((v) => vName(v.vendorId)),
+          ),
+        ]);
         return (
-          <ActionBanner key={f.order.id} tone="mango" action="Review" href={`/buyer/orders/${f.order.id}`}>
-            {who || "Your vendors"} {n === 1 ? "made a change" : `made ${n} changes`} to your {dayWord(f.order.requestedDate, now)} order. Answer by {friendlyTime(plannerSettings.changesAnswerBy)}.
+          <ActionBanner
+            key={f.order.id}
+            tone="mango"
+            action="Review"
+            href={`/buyer/orders/${f.order.id}`}
+          >
+            {who || "Your vendors"}{" "}
+            {n === 1 ? "made a change" : `made ${n} changes`} to your{" "}
+            {dayWord(f.order.requestedDate, now)} order. Answer by{" "}
+            {friendlyTime(plannerSettings.changesAnswerBy)}.
           </ActionBanner>
         );
       })}
       {toCheckIn.map((f) => (
-        <ActionBanner key={f.order.id} action="Check it in" href={`/buyer/orders/${f.order.id}`}>
-          Your {vendorList(f.vendorOrders.filter(readyToCheckIn).map((v) => vName(v.vendorId)))} order has arrived.
+        <ActionBanner
+          key={f.order.id}
+          action="Check it in"
+          href={`/buyer/orders/${f.order.id}`}
+        >
+          Your{" "}
+          {vendorList(
+            f.vendorOrders.filter(readyToCheckIn).map((v) => vName(v.vendorId)),
+          )}{" "}
+          order has arrived.
         </ActionBanner>
       ))}
 
-      <IslandMap legs={legs} label={shortName} note={active.length ? `${active.length} order${active.length === 1 ? "" : "s"} on the way` : "Nothing on the way"} />
+      <IslandMap
+        legs={legs}
+        label={shortName}
+        note={
+          active.length
+            ? `${active.length} order${active.length === 1 ? "" : "s"} on the way`
+            : "Nothing on the way"
+        }
+      />
 
       {nx && (
-        <Link href={`/buyer/orders/${nx.order.id}`} className="mt-1.5 mb-2.5 block rounded-card bg-white p-[18px]">
+        <Link
+          href={`/buyer/orders/${nx.order.id}`}
+          className="mt-1.5 mb-2.5 block rounded-card bg-white p-[18px]"
+        >
           <span className="block text-[14px] text-mist">Next delivery</span>
-          <span className="block font-display text-[34px] leading-[1.1] font-bold tracking-[-0.025em]">{dayWord(nx.order.requestedDate, now)}</span>
+          <span className="block font-display text-[34px] leading-[1.1] font-bold tracking-[-0.025em]">
+            {dayWord(nx.order.requestedDate, now)}
+          </span>
           <span className="mb-3 block">
             {formatDay(nx.order.requestedDate)}, {placeWords(nx.vendorOrders)}
           </span>
-          <StageBar steps={SIMPLE_STEPS.length} done={stepIndex(nx.order.status)} />
-          <span className="mt-2 block text-[14px] text-mist">{headline(nx.order, nx.vendorOrders)}</span>
+          <StageBar
+            steps={SIMPLE_STEPS.length}
+            done={stepIndex(nx.order.status)}
+          />
+          <span className="mt-2 block text-[14px] text-mist">
+            {headline(nx.order, nx.vendorOrders)}
+          </span>
         </Link>
       )}
 
-      <Link href={cartLines ? "/buyer/cart" : "/buyer/shop"} className="flex w-full items-center justify-between gap-3 border-b border-line px-0.5 py-4">
-        <span className="text-[15px] text-mist">
-          <b className="block text-[16px] text-ink">
-            Order by {friendlyTime(plannerSettings.orderCutoff)} {["Today", "Tomorrow"].includes(dayWord(eveningBefore(next), now)) ? dayWord(eveningBefore(next), now).toLowerCase() : dayWord(eveningBefore(next), now)}
-          </b>
-          for {dayWord(next, now).toLowerCase() === "tomorrow" ? "tomorrow" : formatDay(next)} · {countdown(orderCutoff(next), now)}
-        </span>
-        <span className="inline-flex min-h-11 items-center rounded-xl bg-palm px-3.5 text-[14.5px] font-semibold whitespace-nowrap text-white">
-          {cartLines ? `Finish order (${cartLines})` : "Start an order"}
-        </span>
-      </Link>
+      {canOrder && (
+        <Link
+          href={cartLines ? "/buyer/cart" : "/buyer/shop"}
+          className="flex w-full items-center justify-between gap-3 border-b border-line px-0.5 py-4"
+        >
+          <span className="text-[15px] text-mist">
+            <b className="block text-[16px] text-ink">
+              Order by {friendlyTime(plannerSettings.orderCutoff)}{" "}
+              {["Today", "Tomorrow"].includes(dayWord(eveningBefore(next), now))
+                ? dayWord(eveningBefore(next), now).toLowerCase()
+                : dayWord(eveningBefore(next), now)}
+            </b>
+            for{" "}
+            {dayWord(next, now).toLowerCase() === "tomorrow"
+              ? "tomorrow"
+              : formatDay(next)}{" "}
+            · {countdown(orderCutoff(next), now)}
+          </span>
+          <span className="inline-flex min-h-11 items-center rounded-xl bg-palm px-3.5 text-[14.5px] font-semibold whitespace-nowrap text-white">
+            {cartLines ? `Finish order (${cartLines})` : "Start an order"}
+          </span>
+        </Link>
+      )}
 
       {upcoming.length > 1 && (
-        <Link href="/buyer/orders" className="flex min-h-14 w-full items-center gap-2.5 border-b border-line px-0.5 py-4 font-semibold">
+        <Link
+          href="/buyer/orders"
+          className="flex min-h-14 w-full items-center gap-2.5 border-b border-line px-0.5 py-4 font-semibold"
+        >
           <span className="flex-1">All open orders</span>
           <b className="font-semibold text-mist">{upcoming.length}</b>
           <Chevron />
         </Link>
       )}
-      <Link href="/buyer/pay" className="flex min-h-14 w-full items-center gap-2.5 border-b border-line px-0.5 py-4 font-semibold">
-        <span className="flex-1">Pay and statements</span>
-        <Chevron />
-      </Link>
+      {canPay && (
+        <Link
+          href="/buyer/pay"
+          className="flex min-h-14 w-full items-center gap-2.5 border-b border-line px-0.5 py-4 font-semibold"
+        >
+          <span className="flex-1">Pay and statements</span>
+          <Chevron />
+        </Link>
+      )}
     </Screen>
   );
 }

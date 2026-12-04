@@ -60,7 +60,12 @@ describe("permission table", () => {
   });
 
   it("drivers: hand-overs only", () => {
-    expect(allowed(driver, "recordCheckpoints", [[], {}, {}])).toBe(true);
+    expect(allowed(driver, "recordCheckpoints", [[{ stage: "collected" }, { stage: "handed_over" }], {}, {}])).toBe(true);
+    // a driver never records the vendor's drop or the ferry leaving
+    expect(allowed(driver, "recordCheckpoints", [[{ stage: "dropped" }], {}, {}])).toBe(false);
+    expect(allowed(driver, "recordCheckpoints", [[{ stage: "collected" }, { stage: "departed" }], {}, {}])).toBe(false);
+    expect(allowed(driver, "recordCheckpoints", [[], {}, {}])).toBe(false);
+    expect(allowed(desk, "recordCheckpoints", [[{ stage: "departed" }], {}, {}])).toBe(true);
     expect(allowed(driver, "reportNoBoat", [])).toBe(true);
     expect(allowed(driver, "listOrders", ["saba-rock"])).toBe(false);
     expect(allowed(driver, "listCardCharges", [])).toBe(false);
