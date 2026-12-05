@@ -1,4 +1,5 @@
 "use client";
+import { inTour } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
@@ -18,7 +19,7 @@ export default function TeamLayout({ children }: { children: React.ReactNode }) 
   const todo = tasks.filter((t) => t.kind !== "drops" || dueInfo(t.due, now).st === "late").length;
 
   useEffect(() => {
-    if (hydrated && session?.kind !== "team") router.replace("/");
+    if (hydrated && session?.kind !== "team" && !inTour()) router.replace("/"); // the walkthrough switches screens itself
   }, [hydrated, session, router]);
 
   if (!hydrated || session?.kind !== "team") return null;

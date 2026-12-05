@@ -1,4 +1,5 @@
 "use client";
+import { inTour } from "@/lib/supabase";
 import { usePathname, useRouter } from "next/navigation";
 import { can } from "@/domain/roles";
 import { rolesOf } from "@/state/useCan";
@@ -28,8 +29,8 @@ export default function VendorLayout({
   const blocked = !office && path.startsWith("/vendor/payments"); // packing staff: no credits or payments
 
   useEffect(() => {
-    if (hydrated && session?.kind !== "vendor") router.replace("/");
-    else if (hydrated && blocked) router.replace("/vendor");
+    if (hydrated && session?.kind !== "vendor" && !inTour()) router.replace("/"); // the walkthrough switches screens itself
+    else if (hydrated && blocked && !inTour()) router.replace("/vendor");
   }, [hydrated, session, router, blocked]);
 
   if (!hydrated || session?.kind !== "vendor" || blocked) return null;

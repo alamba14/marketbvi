@@ -1,4 +1,5 @@
 "use client";
+import { inTour } from "@/lib/supabase";
 import { usePathname, useRouter } from "next/navigation";
 import { can } from "@/domain/roles";
 import { rolesOf } from "@/state/useCan";
@@ -35,8 +36,8 @@ export default function BuyerLayout({
     (!money && path.startsWith("/buyer/pay"));
 
   useEffect(() => {
-    if (hydrated && session?.kind !== "buyer") router.replace("/");
-    else if (hydrated && blocked) router.replace("/buyer");
+    if (hydrated && session?.kind !== "buyer" && !inTour()) router.replace("/"); // the walkthrough switches screens itself
+    else if (hydrated && blocked && !inTour()) router.replace("/buyer");
   }, [hydrated, session, router, blocked]);
 
   if (!hydrated || session?.kind !== "buyer" || blocked) return null;

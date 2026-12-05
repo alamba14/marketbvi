@@ -30,6 +30,8 @@ export function exitTour() {
     else useSession.getState().signOut();
   }
   localStorage.removeItem(TOUR_KEY);
-  window.location.assign(`/tour${s ? `?role=${s.role}` : ""}`); // back to the overview, on the live app again
+  // Back to their own Home, reloaded so every screen reads the live data again.
+  const home = s?.real ? { buyer: "/buyer", vendor: "/vendor", team: "/team", driver: "/driver" }[s.real.kind] : "/";
+  window.location.assign(home);
 }
 

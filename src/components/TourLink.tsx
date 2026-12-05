@@ -1,10 +1,15 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { inTour } from "@/lib/supabase";
 import { Icon } from "./Icon";
 import { cx } from "./ui";
 
 /** "See how an order moves" — opens the walkthrough for the signed-in role (src/app/tour). */
 export function TourLink({ className }: { className?: string }) {
+  const [hide, setHide] = useState(false);
+  useEffect(() => setHide(inTour()), []); // already in the walkthrough
+  if (hide) return null;
   return (
     <Link
       href="/tour"

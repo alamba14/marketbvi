@@ -189,8 +189,9 @@ async function prepare(i: number): Promise<{ session: Session; path: string }> {
   throw new Error(`No screen for step ${id}`);
 }
 
-/** Start the walkthrough (or move to another step) and open that step's screen. */
-export async function goToStep(i: number, role?: Role) {
+/** Start the walkthrough (or move to another step) and open that step's screen — no reload, no sign-in:
+ *  the example sign-in for that screen is set here, and the layouts don't send anyone to sign in while it runs. */
+export async function goToStep(i: number, role: Role | undefined, open: (path: string) => void) {
   const was = tourState();
   const state: TourState = was
     ? { ...was, step: i, role: role ?? was.role }
@@ -198,19 +199,19 @@ export async function goToStep(i: number, role?: Role) {
   localStorage.setItem(TOUR_KEY, JSON.stringify(state)); // from here this browser uses example data
   const { session, path } = await prepare(i);
   useSession.getState().signIn(session);
-  window.location.assign(path); // a fresh load, so every screen reads the example data
+  open(path);
 }
 
-/** Whose screen each step shows, in words. */
+/** Whose screen each step shows. */
 export const SCREEN_OF: Record<string, string> = {
-  order: "the chef's cart",
-  "vendor-new": "the vendor office's Today",
-  confirm: "the vendor's order",
-  answer: "the chef's order",
-  drop: "the vendor's Today",
-  ferry: "the order desk's delivery day",
-  handover: "the driver's run",
-  checkin: "Receiving's check-in",
-  credit: "the vendor's order",
-  payday: "Accounts' Pay",
+  order: "Chef's screen",
+  "vendor-new": "Vendor's screen",
+  confirm: "Vendor's screen",
+  answer: "Chef's screen",
+  drop: "Vendor's screen",
+  ferry: "Order desk's screen",
+  handover: "Driver's screen",
+  checkin: "Receiving's screen",
+  credit: "Vendor's screen",
+  payday: "Accounts' screen",
 };
