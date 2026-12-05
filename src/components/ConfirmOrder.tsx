@@ -377,7 +377,9 @@ function LineRow({
           change ? "font-semibold text-mango-ink" : "text-mist",
         )}
       >
-        {describeChange(line) ?? weighedNote(line) ?? "As ordered"}
+        {product?.catchWeight && conf.qtyConfirmed > maxWeight(line)
+          ? "Weight over the limit: fix it below" // never the capped figure while the field says otherwise
+          : (describeChange(line) ?? weighedNote(line) ?? "As ordered")}
       </p>
       <div className="mt-1 flex items-center justify-end gap-2 pl-[56px]">
         {kind === "out" || kind === "swap" ? (

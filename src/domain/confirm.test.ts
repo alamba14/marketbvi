@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockRepo } from "../data/mock/mockRepo";
 import { vendors } from "../data/mock/seed";
-import { applyConfirmation, confirmUrgency, changeCount, chargesForVendorOrders, confirmedGoods, describeChange, draftConfirmation, newDayOptions, validateConfirmation } from "./confirm";
+import { applyConfirmation, confirmUrgency, changeCount, chargesForVendorOrders, confirmedGoods, describeChange, draftConfirmation, newDayOptions, validateConfirmation, weighed } from "./confirm";
 import type { VendorOrder } from "./types";
 
 const gf = vendors.find((v) => v.id === "gourmet-foods")!;
@@ -124,5 +124,21 @@ describe("order desk urgency", () => {
     expect(confirmUrgency(vo, new Date("2026-11-30T23:59:00Z"))).toBe("waiting");
     expect(confirmUrgency(vo, new Date("2026-12-01T00:10:00Z"))).toBe("due_now");
     expect(confirmUrgency(vo, new Date("2026-12-01T00:16:00Z"))).toBe("late");
+  });
+});
+
+describe("weighed lines on the buyer's order (round 3)", () => {
+  const base = { id: "l1", productId: "rw-mahi", name: "Mahi", pack: "per lb", unit: "lb", price: 12.49, qtyOrdered: 12, qtyConfirmed: 11.6, answer: null } as unknown as import("./types").OrderLine;
+  it("shows the real weight at the line price", () => {
+    expect(weighed(base)).toEqual({ qty: 11.6, amount: 144.88 });
+  });
+  it("still shows it when the vendor also changed the price: the new price unless declined", () => {
+    const priced = { ...base, change: { kind: "price", newPrice: 13 } } as typeof base;
+    expect(weighed(priced)).toEqual({ qty: 11.6, amount: 150.8 });
+    expect(weighed({ ...priced, answer: { choice: "decline", by: "x", at: "x" } })).toEqual({ qty: 11.6, amount: 144.88 });
+  });
+  it("not for swaps, shortages or the ordered weight", () => {
+    expect(weighed({ ...base, qtyConfirmed: 12 })).toBeNull();
+    expect(weighed({ ...base, change: { kind: "short" } } as typeof base)).toBeNull();
   });
 });

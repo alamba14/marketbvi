@@ -10,13 +10,14 @@ import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types
 import { adjustmentsDue, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
 import { paySettings, plannerSettings } from "@/domain/settings";
 import type { CardProcessor } from "./cardProcessor";
-import { nextStage, answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel } from "@/domain/delivery";
+import { nextStage, earliestDrop, answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel } from "@/domain/delivery";
 import { deliverySettings } from "@/domain/settings";
 import { formatDay, formatTime, friendlyTime, todayISO } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
 import { moveShipment as planMove } from "@/domain/reroute";
 import { productsFor, worldMismatch } from "@/domain/rehearsal";
 import { possessive } from "@/domain/words";
+import { holdText } from "@/domain/setup";
 import type { MarketRepo } from "../repo";
 import type { Catalog, DB, Store } from "./store";
 
@@ -112,6 +113,7 @@ const service: MarketService = {
   async placeOrder(cart, placedBy) {
     const property = properties.find((p) => p.id === cart.propertyId);
     if (!property) throw new Error("Unknown property");
+    if (property.hold) throw new Error(holdText(property));
     if (!cart.deliveryDate) throw new Error("Pick a delivery day");
     if (new Date() >= orderCutoff(cart.deliveryDate)) throw new Error(`Orders for ${formatDay(cart.deliveryDate)} have closed — pick another day`);
     const lines = cart.lines.filter((l) => l.qty > 0);
@@ -378,6 +380,8 @@ const service: MarketService = {
       if (scope.vendorId && vo.vendorId !== scope.vendorId) throw new Error("Order not found");
       // The driver collected at Spanish Town but the desk hadn't marked the ferry as left: the ferry clearly left,
       // so record it with the drop count (it was on the boat), then the collection.
+      if (e.stage === "dropped" && Date.parse(at) < earliestDrop(vo).getTime())
+        throw new Error(`Too early: drops for ${formatDay(vo.shipment.deliveryDate)} are recorded from ${friendlyTime(plannerSettings.orderCutoff)} the evening before`);
       let base = vo;
       if (e.stage === "collected" && nextStage(vo) === "departed") {
         base = recordCheckpoint(vo, { stage: "departed", count: lastCount(vo), at, by: `${actor.who} (ferry arrived)` }).vo;
@@ -605,6 +609,9 @@ const service: MarketService = {
     if (todayISO() < preview) throw new Error(`${monthLabel(month)} can be approved from ${formatDay(preview)}, when its deliveries and credits are final`);
     const at = new Date().toISOString();
     const run = buildPaymentRun(property, month, vendors, db.vendorOrders, db.payRuns.filter((r) => r.propertyId === propertyId), actor.who, at);
+    // Never a bank-file line with no bank: the order desk adds the vendor's bank first (Kitchens and vendors).
+    const noBank = run.lines.filter((l) => l.total > 0).map((l) => vendors.find((v) => v.id === l.vendorId)).filter((v) => v && (!v.bankName || !v.accountMasked));
+    if (noBank.length) throw new Error(`${noBank.map((v) => v!.name).join(", ")} ${noBank.length === 1 ? "has" : "have"} no bank details yet. MarketBVI adds them, then you can approve.`);
     const orderIds = new Set(run.lines.flatMap((l) => l.invoices.map((i) => db.vendorOrders.find((v) => v.id === i.vendorOrderId)?.orderId)));
     await store.commit(db, {
       ...db,

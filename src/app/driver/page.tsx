@@ -1,7 +1,7 @@
 "use client";
 import { ContactUs } from "@/components/ContactUs";
 // Contracted driver: the day's Spanish Town pickups and Gun Creek hand-overs. No prices, no money.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CountTask } from "@/components/CountTask";
 import { DayChips, deliveryDaysOf } from "@/components/DayChips";
 import { Card, Pill, Screen, Title } from "@/components/ui";
@@ -38,7 +38,8 @@ export default function Driver() {
   // Gun Creek counts that were off, per property, to show once its card is done.
   const [off, setOff] = useState<Record<string, number>>({});
   // Counts saved on the phone with no signal: not shown as still to do (the banner says they're waiting).
-  const waitingIds = new Set(useCountsOutbox((s) => s.items.filter((i) => !i.failed).flatMap((i) => i.entries.map((e) => e.vendorOrderId))));
+  const outbox = useCountsOutbox((s) => s.items); // stable reference: never build a new array inside a zustand selector
+  const waitingIds = useMemo(() => new Set(outbox.filter((i) => !i.failed).flatMap((i) => i.entries.map((e) => e.vendorOrderId))), [outbox]);
 
   const propName = (id: string) => props.find((p) => p.id === id)?.name ?? id;
   const byProperty = (a: VendorOrder, b: VendorOrder) => propName(a.propertyId).localeCompare(propName(b.propertyId));
@@ -52,8 +53,9 @@ export default function Driver() {
   const toHand = todays.filter((v) => nextStage(v) === "handed_over" && !waitingIds.has(v.id));
   const handProps = [...new Set(toHand.map((v) => v.propertyId))];
   const handed = todays.filter((v) => !["dropped", "departed", "collected", "handed_over"].includes(nextStage(v) ?? ""));
-  // Valley properties collect their own boxes at Spanish Town: leave them on the dock.
-  const leave = live.filter((v) => v.shipment.deliveryDate === day && v.shipment.route === "speedys_spanish_town" && !v.checkIn);
+  // Valley properties collect their own boxes at Spanish Town: leave them on the dock. Only while the driver
+  // still has Gun Creek boxes to collect there (once collected, they've left Spanish Town).
+  const leave = toCollect.length ? live.filter((v) => v.shipment.deliveryDate === day && v.shipment.route === "speedys_spanish_town" && !v.checkIn) : [];
   const late = (hhmm: string) => now >= tortolaInstant(day, hhmm);
   const totals = (vos: VendorOrder[]) =>
     [...new Set(vos.map((v) => v.propertyId))].map((pid) => `${propName(pid)} ${plural(vos.filter((v) => v.propertyId === pid).reduce((n, v) => n + last(v), 0), "box", "boxes")}`).join(" · ");
@@ -164,7 +166,7 @@ export default function Driver() {
             ))}
         </Card>
       )}
-      <ContactUs className="mt-6" context="driver" />
+      <ContactUs className="mt-6" context={`${session.userName} here, the driver`} />
     </Screen>
   );
 }

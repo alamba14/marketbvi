@@ -80,9 +80,11 @@ export default function TeamDay() {
                     </div>
                     {late(vo.shipment.dropBy) ? <Pill tone="coral">Late, was due {vo.shipment.dropBy}</Pill> : <Pill>Waiting</Pill>}
                   </div>
-                  <a href={`tel:${vendorPhone(vo).replace(/\s/g, "")}`} className="mt-2 inline-flex min-h-10 items-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
-                    Call {vendorName(vo)}
-                  </a>
+                  {vendorPhone(vo) && (
+                    <a href={`tel:${vendorPhone(vo).replace(/\s/g, "")}`} className="mt-2 inline-flex min-h-10 items-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
+                      Call {vendorName(vo)}
+                    </a>
+                  )}
                 </Card>
               </li>
             ))}

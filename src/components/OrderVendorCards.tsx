@@ -19,7 +19,7 @@ import {
 } from "@/domain/answers";
 import { possessive, qtyUnit } from "@/domain/words";
 import { contactSettings } from "@/domain/settings";
-import { describeChange, weighedNote } from "@/domain/confirm";
+import { describeChange, weighed } from "@/domain/confirm";
 import { formatDay, friendlyTime } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import { routeLabel } from "@/domain/planner";
@@ -275,6 +275,7 @@ function LineView({
   const send = lineToSend(line);
   const struck = line.change && send.qty === 0;
   const change = line.change;
+  const w = weighed(line);
 
   return (
     <li className="border-b border-line py-3 last:border-b-0">
@@ -294,14 +295,21 @@ function LineView({
             {qtyUnit(line.qtyOrdered, line.unit)}, {line.pack}
             {addedForName && `, instead of ${addedForName}`}
           </span>
-          {weighedNote(line) && (
+          {w && (
             <span className="block text-[13.5px] font-semibold text-palm">
-              Weighed {line.qtyConfirmed} {line.unit}: {usd(Math.round((line.qtyConfirmed ?? 0) * line.price * 100) / 100)}
+              Weighed {qtyUnit(w.qty, line.unit)}: {usd(w.amount)}
             </span>
           )}
         </span>
-        <span className="tabular text-mist">
-          {usd(line.price * line.qtyOrdered)}
+        <span className="tabular text-right text-mist">
+          {w ? (
+            <>
+              <s className="block text-[13px]">{usd(line.price * line.qtyOrdered)}</s>
+              <b className="text-ink">{usd(w.amount)}</b>
+            </>
+          ) : (
+            usd(line.price * line.qtyOrdered)
+          )}
         </span>
       </div>
 

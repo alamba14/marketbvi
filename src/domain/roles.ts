@@ -13,6 +13,10 @@ export const VENDOR_ANY: Role[] = ["vendor_admin", "vendor_staff"];
 /** The vendor's office: credits, payments, prices. Packing staff can't. */
 export const VENDOR_OFFICE: Role[] = ["vendor_admin"];
 
+/** Roles that see money or every kitchen: an invite for one is for one person (1 use) and lasts at most 2 days,
+ *  so a forwarded photo of the QR can't hand them to anyone else. (Also checked in Postgres, migration 0013.) */
+export const ONE_PERSON_ROLES: Role[] = ["order_desk", "account_manager", "accounts", "purchasing", "owner", "vendor_admin"];
+
 export type Ability = "order" | "checkIn" | "money" | "vendorOffice" | "admin";
 const NEEDS: Record<Ability, Role[]> = {
   order: BUYER_ORDER,

@@ -102,6 +102,21 @@ export default function CheckInPage() {
   >[];
   const products = copy?.products ?? [];
   const waiting = useOutbox((s) => s.items.find((i) => i.voId === voId));
+  const outbox = useOutbox((s) => s.items);
+  // Other deliveries on this order still to check in (their screens are kept on the phone too), so a second
+  // vendor arriving at the same time can be checked in with no signal straight from here.
+  const others = (data?.vendorOrders ?? []).filter((v) => v.id !== voId && readyToCheckIn(v) && !outbox.some((i) => i.voId === v.id));
+  const nameOf = (v: { id: string; vendorId: string }) =>
+    vendors.find((x) => x.id === v.vendorId)?.name ?? readCheckInCopy(v.id)?.vendor?.name ?? "the next vendor";
+  const nextUp = others.length > 0 && (
+    <div className="mt-4">
+      {others.map((v) => (
+        <ButtonLink key={v.id} full className="mt-2" href={`/buyer/orders/${id}/check-in/${v.id}`}>
+          Check in {nameOf(v)} next
+        </ButtonLink>
+      ))}
+    </div>
+  );
   const [savedHere, setSavedHere] = useState(false);
   const [boxes, setBoxes] = useState(0);
   const [tempF, setTempF] = useState<string>("");
@@ -132,9 +147,11 @@ export default function CheckInPage() {
         {back}
         <Empty title="Checked in ✓">
           The check-in was sent.
-          <ButtonLink full className="mt-4" href={`/buyer/orders/${id}`}>
-            Back to the order
-          </ButtonLink>
+          {nextUp || (
+            <ButtonLink full className="mt-4" href={`/buyer/orders/${id}`}>
+              Back to the order
+            </ButtonLink>
+          )}
         </Empty>
       </Screen>
     );
@@ -153,6 +170,7 @@ export default function CheckInPage() {
           <Empty title="Saved on this phone">
             Your check-in of {waiting.vendorName} is saved. It sends by itself
             when there is signal — keep the app on this phone until then.
+            {nextUp}
           </Empty>
         )}
       </Screen>

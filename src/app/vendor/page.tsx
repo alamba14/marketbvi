@@ -147,7 +147,7 @@ export default function VendorToday() {
           <Chevron />
         </Link>
       )}
-      <ContactUs className="mt-6" />
+      <ContactUs className="mt-6" context={vendor ? `${vendor.name} here` : ""} />
     </Screen>
   );
 }

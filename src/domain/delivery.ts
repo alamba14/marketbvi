@@ -74,6 +74,8 @@ export function canDrop(vo: VendorOrder): boolean {
 
 /** A drop can be recorded from the evening before the delivery (orders close at 6 pm), never days early. */
 export const dropOpensAt = (vo: VendorOrder) => tortolaInstant(eveningBefore(vo.shipment.deliveryDate), plannerSettings.orderCutoff);
+/** What the server enforces: never before the day before delivery (the vendor's screen keeps the 6 pm rule above). */
+export const earliestDrop = (vo: VendorOrder) => tortolaInstant(eveningBefore(vo.shipment.deliveryDate), "00:00");
 
 export interface ChainStep {
   stage: Stage;

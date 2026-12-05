@@ -11,7 +11,7 @@ import type { Weekday } from "@/domain/types";
 import { dataSource } from "@/lib/supabase";
 
 const DAYS: { d: Weekday; label: string }[] = [
-  { d: 1, label: "Mon" }, { d: 2, label: "Tue" }, { d: 3, label: "Wed" }, { d: 4, label: "Thu" }, { d: 5, label: "Fri" }, { d: 6, label: "Sat" }, { d: 0, label: "Sun" },
+  { d: 1, label: "Mon" }, { d: 2, label: "Tue" }, { d: 3, label: "Wed" }, { d: 4, label: "Thu" }, { d: 5, label: "Fri" }, { d: 6, label: "Sat" },
 ];
 const STATUS: Record<PlaceStatus, { label: string; tone: "palm" | "mango" | "grey" }> = {
   active: { label: "Ordering", tone: "palm" },
@@ -63,7 +63,11 @@ function PropertyForm({ start, isNew, onSaved, onCancel }: { start: PropertySetu
       </label>
       <label className={lbl}>
         Where
-        <select value={p.area} onChange={(e) => set("area", e.target.value as PropertySetup["area"])} className={input}>
+        <select value={p.area} onChange={(e) => {
+            const area = e.target.value as PropertySetup["area"];
+            set("area", area);
+            set("deliveryPoint", area === "valley" ? "spanish_town_collect" : "gun_creek"); // the only way each area is reached
+          }} className={input}>
           <option value="north_sound">North Sound</option>
           <option value="valley">The Valley</option>
         </select>
@@ -106,6 +110,9 @@ function PropertyForm({ start, isNew, onSaved, onCancel }: { start: PropertySetu
           <option value="active">Ordering</option>
           <option value="paused">Paused</option>
         </select>
+        <span className="mt-1 block text-[13.5px] font-normal text-mist">
+          Setting up and Paused only stop new orders. Deliveries already on their way, credits and pay day carry on.
+        </span>
       </label>
       {error && <p className="mt-3 font-semibold text-coral">{error}</p>}
       <Button

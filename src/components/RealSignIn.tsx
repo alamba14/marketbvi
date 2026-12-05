@@ -96,7 +96,10 @@ export function RealSignIn() {
   // Back from Google after scanning a QR invite: return to the invite to finish joining.
   useEffect(() => {
     const pending = localStorage.getItem("mbvi-invite");
-    if (pending) router.replace(`/join/${pending}`);
+    if (!pending) return;
+    // Google sent back an error: show it here (below) and forget the invite, so they're never stuck in a loop.
+    if (/error/.test(window.location.search + window.location.hash)) localStorage.removeItem("mbvi-invite");
+    else router.replace(`/join/${pending}`);
   }, [router]);
 
   useEffect(() => {

@@ -1,7 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { demoCards } from "../data/mock/cardProcessor";
-import { mockRepo } from "../data/mock/mockRepo";
-import { properties, vendors } from "../data/mock/seed";
+import { localStore, mockRepo } from "../data/mock/mockRepo";
+import { mockProcessor } from "../data/mock/cardProcessor";
+import { createMarketService } from "../data/core/service";
+import { products, properties, vendors } from "../data/mock/seed";
 import { draftConfirmation } from "./confirm";
 import { autoAcceptInput } from "./delivery";
 import { bankFileCsv, payDateFor, runStatus, statementFor, weekStart } from "./settle";
@@ -144,6 +146,25 @@ describe("month statement and pay run", () => {
     expect(gf).toMatchObject({ goods: 178, credits: 0, held: 89, toPay: 89 });
     expect(payDateFor(saba, "2026-12")).toBe("2027-01-05");
     expect(runStatus(saba, "2026-12", undefined, "2027-01-03")).toBe("preview");
+  });
+
+  it("won't approve a pay day with a vendor that has no bank details (round 3)", async () => {
+    await decemberWithHeldCredit();
+    vi.setSystemTime(new Date("2027-01-04T14:00:00Z"));
+    const noBank = vendors.map((v) => (v.id === "riteway" ? { ...v, bankName: "", accountMasked: "" } : v));
+    const svc = createMarketService(localStore, { properties, vendors: noBank, products }, mockProcessor);
+    await expect(svc.approvePaymentRun("saba-rock", "2026-12", { who: "Kim" })).rejects.toThrow("RiteWay has no bank details yet");
+  });
+
+  it("a paused or still-setting-up kitchen can't send orders (round 3)", async () => {
+    vi.setSystemTime(new Date("2026-11-30T16:00:00Z"));
+    const cart = { propertyId: "saba-rock", deliveryDate: "2026-12-01", lines: [{ productId: "rw-limes", qty: 2 }], notes: {} };
+    for (const hold of ["paused", "pending"] as const) {
+      const held = properties.map((p) => (p.id === "saba-rock" ? { ...p, hold } : p));
+      const svc = createMarketService(localStore, { properties: held, vendors, products }, mockProcessor);
+      await expect(svc.placeOrder(cart, "Chef")).rejects.toThrow(hold === "paused" ? "paused for new orders" : "still being set up");
+      expect((await svc.listProperties()).some((p) => p.id === "saba-rock")).toBe(true); // still listed: deliveries and pay day carry on
+    }
   });
 
   it("approve once → bank file → sent → each vendor marks received", async () => {

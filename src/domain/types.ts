@@ -36,6 +36,8 @@ export interface Property {
   test?: boolean;
   /** The property's boat / receiving phone, for the driver at Gun Creek. */
   phone?: string;
+  /** Not ordering yet ("pending") or paused by MarketBVI. Absent = ordering. Deliveries in progress and pay day carry on. */
+  hold?: "pending" | "paused";
 }
 
 export interface Vendor {

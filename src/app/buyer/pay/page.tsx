@@ -113,6 +113,7 @@ export default function Pay() {
 
   async function act(f: () => Promise<unknown>) {
     setError(null);
+    if (month) setPicked(month); // stay on this month after approving or sending (don't jump to the next one)
     try {
       await f();
     } catch (e) {
@@ -204,7 +205,7 @@ export default function Pay() {
               [
                 "bg-palm",
                 run?.sentAt ? "Sent to the bank" : run ? "Approved" : "Next pay day",
-                run?.sentAt ? "waiting for the vendors to confirm" : run ? "send it to the bank" : "checked in, ready to approve",
+                run?.sentAt ? "waiting for the vendors to confirm" : run ? "send it to the bank" : today < preview ? "checked in so far this month" : "checked in, ready to approve",
                 run ? run.total : toPay,
               ],
               [
@@ -386,9 +387,11 @@ export default function Pay() {
                       {nVend === 1 ? "" : "s"}
                     </Button>
                     <p className="text-center text-[13.5px] text-mist">
-                      Approve by noon {formatDay(pay)}. Your bank (
-                      {property.bank}) sends each vendor its amount. Approver{" "}
-                      {property.approver}, backup {property.backupApprover}.
+                      Approve by noon {formatDay(pay)}. Your bank
+                      {property.bank ? ` (${property.bank})` : ""} sends each vendor its amount.
+                      {property.approver && ` Approver ${property.approver}`}
+                      {property.approver && property.backupApprover && `, backup ${property.backupApprover}`}
+                      {property.approver && "."}
                       {today < preview &&
                         toPay > 0 &&
                         ` Usually approved from ${formatDay(preview)}.`}

@@ -26,13 +26,24 @@ export default function Join() {
 
   useEffect(() => {
     if (dataSource !== "supabase") return;
-    fetch(`/api/invites/${encodeURIComponent(code)}`).then((r) => r.json()).then(setInfo).catch(() => setInfo({ ok: false, why: "No signal. Try again." }));
+    fetch(`/api/invites/${encodeURIComponent(code)}`)
+      .then((r) => r.json())
+      .then((i: Info) => {
+        if (!i.ok) localStorage.removeItem(PENDING_INVITE); // never send them back to a dead invite
+        setInfo(i);
+      })
+      .catch(() => {
+        localStorage.removeItem(PENDING_INVITE);
+        setInfo({ ok: false, why: "No signal. Open the link again when you have signal." });
+      });
     supabaseBrowser().auth.getUser().then(({ data }) => setSignedIn(!!data.user));
   }, [code]);
 
-  // Signed in (back from Google, or already): use the invite straight away.
+  // Back from Google for this invite: use it straight away. Already signed in before opening it: ask first (below).
+  const [cameBack] = useState(() => typeof window !== "undefined" && localStorage.getItem(PENDING_INVITE) === code);
+  const [confirmed, setConfirmed] = useState(false);
   useEffect(() => {
-    if (!signedIn || !info?.ok || state !== "idle") return;
+    if (!signedIn || !info?.ok || state !== "idle" || !(cameBack || confirmed)) return;
     setState("joining");
     fetch(`/api/invites/${encodeURIComponent(code)}`, { method: "POST" })
       .then(async (r) => {
@@ -47,7 +58,7 @@ export default function Join() {
         setError(e instanceof Error ? e.message : "Couldn't use this invite");
         setState("failed");
       });
-  }, [signedIn, info, state, code, router, signOutLocal]);
+  }, [signedIn, info, state, code, router, signOutLocal, cameBack, confirmed]);
 
   const google = async () => {
     localStorage.setItem(PENDING_INVITE, code); // the sign-in screen brings them back here
@@ -73,6 +84,9 @@ export default function Join() {
           <Title>This invite can&rsquo;t be used</Title>
           <Card className="text-[15px]">{info.why}</Card>
           <ContactUs className="mt-3" context={`my invite ${code} doesn't work`} />
+          <p className="mt-4 text-center">
+            <Link href="/" className="font-semibold text-palm underline">Go to sign in</Link>
+          </p>
         </>
       ) : (
         <>
@@ -90,6 +104,13 @@ export default function Join() {
             <>
               <p className="mt-4 font-semibold text-coral">{error}</p>
               <ContactUs className="mt-3" context={`my invite ${code} didn't work`} />
+            </>
+          ) : signedIn && !cameBack && !confirmed ? (
+            <>
+              <Button size="big" onClick={() => setConfirmed(true)}>
+                Join as {ROLE_LABEL[info.role]} · {info.place}
+              </Button>
+              <p className="mt-2 text-center text-[13.5px] text-mist">You&rsquo;re already signed in. This adds the role to your account.</p>
             </>
           ) : signedIn === false ? (
             <>

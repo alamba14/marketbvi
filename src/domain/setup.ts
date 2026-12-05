@@ -4,6 +4,14 @@ import type { Area, DeliveryPoint, DropPoint, Property, Vendor, Weekday } from "
 
 export type PlaceStatus = "pending" | "active" | "paused";
 
+/** Why a kitchen can't send orders right now (null = it can). Deliveries in progress and pay day carry on either way. */
+export const holdText = (p: Pick<Property, "name" | "hold">) =>
+  p.hold === "paused"
+    ? `${p.name} is paused for new orders. Contact MarketBVI to order again.`
+    : p.hold === "pending"
+      ? `${p.name} is still being set up. MarketBVI will tell you when you can order.`
+      : "";
+
 export interface PropertySetup {
   id?: string;
   name: string;
@@ -44,10 +52,14 @@ export function checkProperty(p: PropertySetup): PropertySetup {
   if (!["hotel", "restaurant", "beach_bar", "caterer"].includes(p.kind)) throw new Error("Pick what kind of place it is");
   if (!["north_sound", "valley"].includes(p.area)) throw new Error("Pick North Sound or the Valley");
   if (!["gun_creek", "spanish_town_collect"].includes(p.deliveryPoint)) throw new Error("Pick how Speedy's boxes reach them");
+  if (p.area === "valley" && p.deliveryPoint === "gun_creek") throw new Error("A Valley kitchen collects at Spanish Town: our driver only hands over at Gun Creek for North Sound");
+  if (p.area === "north_sound" && p.deliveryPoint === "spanish_town_collect") throw new Error("A North Sound kitchen is handed its boxes at Gun Creek, not Spanish Town");
+  if (p.bargeDays.includes(0)) throw new Error("No barge deliveries on Sunday: pick Monday to Saturday");
   if (!Number.isInteger(p.payDayOfMonth) || p.payDayOfMonth < 1 || p.payDayOfMonth > 28) throw new Error("Pay day is a day of the month from 1 to 28");
   if (p.status === "active" && !p.approver.trim()) throw new Error("Add the approver before making it active: they approve pay day");
+  if (p.status === "active" && !p.bank.trim()) throw new Error("Add their bank before making it active: it sends the vendors their money on pay day");
   const phone = p.phone.trim() ? normalizePhone(p.phone) : "";
-  if (phone === null) throw new Error("That boat phone doesn't look like a phone number. Try 340 1234");
+  if (phone === null) throw new Error("That phone number doesn't look right. Try 340 1234");
   return { ...p, id: p.id ?? idFor(name), name, bargeDays: days(p.bargeDays), approver: p.approver.trim(), backupApprover: p.backupApprover.trim(), bank: p.bank.trim(), phone };
 }
 
@@ -61,10 +73,13 @@ export function checkVendor(v: VendorSetup): VendorSetup {
   if (!dropPoints.length) throw new Error("Pick where they drop: Speedy's Road Town and/or the Trellis Bay barge");
   const deliveryDays = days(v.deliveryDays);
   if (!deliveryDays.length) throw new Error("Pick at least one delivery day");
+  if (deliveryDays.includes(0)) throw new Error("No deliveries on Sunday: pick Monday to Saturday");
   if (!(v.minimumOrder >= 0) || v.minimumOrder > 100000) throw new Error("The minimum order is an amount in dollars (0 for none)");
-  if (v.accountLast4 && !/^\d{4}$/.test(v.accountLast4)) throw new Error("Only the last 4 digits of the bank account — never the full number");
-  const phone = v.phone.trim() ? normalizePhone(v.phone) : "";
-  if (phone === null) throw new Error("That phone doesn't look like a phone number. Try 340 1234");
+  if (!/^\d{4}$/.test(v.accountLast4)) throw new Error("Add the last 4 digits of their bank account (never the full number): pay day can't pay them without it");
+  if (!v.bankName.trim()) throw new Error("Add their bank: pay day can't pay them without it");
+  if (!v.phone.trim()) throw new Error("Add their phone: the order desk and kitchens call it");
+  const phone = normalizePhone(v.phone);
+  if (phone === null) throw new Error("That phone number doesn't look right. Try 340 1234");
   return { ...v, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
 }
 

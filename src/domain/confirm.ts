@@ -163,6 +163,15 @@ export function weighedNote(line: OrderLine): string | null {
   return `${line.name}: weighed ${line.qtyConfirmed} ${line.unit} (ordered ${line.qtyOrdered}), ${usd(Math.round(line.qtyConfirmed * line.price * 100) / 100)}`;
 }
 
+/** What the buyer is invoiced for a weighed line, also when the vendor changed its price (at the new price
+ *  unless declined). null = not weighed differently, or a swap / shortage (shown as the change instead). */
+export function weighed(line: OrderLine): { qty: number; amount: number } | null {
+  if (line.qtyConfirmed == null || line.qtyConfirmed === line.qtyOrdered) return null;
+  if (line.change && line.change.kind !== "price") return null;
+  const price = line.change?.kind === "price" && line.answer?.choice !== "decline" ? line.change.newPrice : line.price;
+  return { qty: line.qtyConfirmed, amount: cents(line.qtyConfirmed * price) };
+}
+
 /** Goods value as confirmed (proposed swaps and prices included, pending the chef's answer). */
 export function confirmedGoods(vo: VendorOrder): number {
   return cents(

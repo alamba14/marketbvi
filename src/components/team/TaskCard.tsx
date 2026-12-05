@@ -11,6 +11,7 @@ import { CountTask } from "../CountTask";
 import { Icon } from "../Icon";
 import { cx } from "../ui";
 import { friendlyTime } from "@/domain/dates";
+import { speedys } from "@/domain/settings";
 import { dueInfo, friendlyTimeOf, play, PRI, PRIN, priOf, type FixAction, type Kind, type Priority, type Task } from "./tasks";
 
 const priTone = { 1: "bg-coral text-white", 2: "bg-mango-soft text-mango-ink", 3: "bg-sea text-mist" } as const;
@@ -26,10 +27,15 @@ export function PriChip({ kind, pri }: { kind: Kind; pri?: Priority }) {
   return <span className={cx("rounded-full px-[9px] py-[3px] text-[12px] font-bold whitespace-nowrap", priTone[n])}>{PRIN[n]}</span>;
 }
 
-export function LimitBox({ kind, late, sailing }: { kind: Kind; late?: boolean; sailing?: { sails: string; from: string } }) {
+export function LimitBox({ kind, late, sailing }: { kind: Kind; late?: boolean; sailing?: { sails: string; from: string; dropBy?: string } }) {
   const base = play(kind);
-  // A shipment moved to another sailing: say that sailing, not the usual 10:40.
-  const p = kind === "ferry" && sailing ? { ...base, limit: `Sails ${friendlyTime(sailing.sails)} from ${sailing.from}` } : base;
+  // A shipment moved to another sailing: say that sailing (and its drop time), not the usual 10:40.
+  const p =
+    kind === "ferry" && sailing
+      ? { ...base, limit: `Sails ${friendlyTime(sailing.sails)} from ${sailing.from}` }
+      : kind === "drops" && sailing?.dropBy
+        ? { ...base, limit: `Drop at Speedy's, ${sailing.from} by ${friendlyTime(sailing.dropBy)} for the ${friendlyTime(sailing.sails)} sailing` }
+        : base;
   return (
     <p className={cx("mt-2.5 flex items-start gap-2 rounded-[10px] px-[11px] py-[9px] text-[13.5px] leading-[1.4]", late ? "bg-coral-soft" : "bg-sea")}>
       <Icon name="clock" size={16} className="mt-px" />
@@ -365,7 +371,11 @@ export function TaskCard({ t, first, ctx }: { t: Task; first?: boolean; ctx: Tas
       </div>
       <b className={cx("block leading-[1.3]", ctx.inline ? "text-[15px]" : "text-[16.5px]")}>{t.title}</b>
       {!ctx.inline && <span className="mt-0.5 block text-[14px] text-mist">{t.sub}</span>}
-      <LimitBox kind={t.kind} late={d.st === "late"} sailing={t.kind === "ferry" && t.vos[0]?.shipment.sailing ? { sails: t.vos[0].shipment.sailing, from: t.vos[0].shipment.dropPoint === "trellis_bay_barge" ? "Trellis Bay" : "Road Town" } : undefined} />
+      <LimitBox kind={t.kind} late={d.st === "late"} sailing={
+          (t.kind === "ferry" || (t.kind === "drops" && t.vos[0]?.shipment.sailing !== speedys.normal.sails)) && t.vos[0]?.shipment.sailing
+            ? { sails: t.vos[0].shipment.sailing, from: t.vos[0].shipment.dropPoint === "trellis_bay_barge" ? "Trellis Bay" : "Road Town", dropBy: t.vos[0].shipment.dropBy }
+            : undefined
+        } />
       {body}
       {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
       {msg && <p className={cx("mt-2 text-[14px] font-semibold", msgBad ? "text-coral" : "text-palm")}>{msg}</p>}

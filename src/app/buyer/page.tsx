@@ -1,4 +1,5 @@
 "use client";
+import { holdText } from "@/domain/setup";
 import { ContactUs } from "@/components/ContactUs";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -12,6 +13,7 @@ import {
 } from "@/components/orderText";
 import {
   ActionBanner,
+  Card,
   Chevron,
   Screen,
   StageBar,
@@ -95,6 +97,7 @@ export default function Home() {
   return (
     <Screen>
       <Title kicker={greeting(now)}>{shortName}</Title>
+      {property?.hold && <Card className="mb-3 border-l-4 border-mango">{holdText(property)}</Card>}
 
       {toReview.map((f) => {
         const n = orderChangeCount(f.vendorOrders);
@@ -115,7 +118,7 @@ export default function Home() {
             {who || "Your vendors"}{" "}
             {n === 1 ? "made a change" : `made ${n} changes`} to your{" "}
             {dayWord(f.order.requestedDate, now)} order.{" "}
-            {canOrder ? "Answer by" : "Your chef or purchasing answers by"}{" "}
+            {canOrder ? "Answer by" : "Someone who orders answers by"}{" "}
             {friendlyTime(plannerSettings.changesAnswerBy)}.
           </ActionBanner>
         );
@@ -215,7 +218,7 @@ export default function Home() {
           <Chevron />
         </Link>
       )}
-      <ContactUs className="mt-6" />
+      <ContactUs className="mt-6" context={property ? `${property.name} here` : ""} />
     </Screen>
   );
 }

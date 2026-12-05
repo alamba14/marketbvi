@@ -7,6 +7,14 @@
 - Founder: Supabase sign-ups ON; Twilio keys in Vercel; enter each pilot kitchen and vendor (Kitchens and vendors), boat phones, approvers; import trade price lists (Catalog import); QR-invite each person; run the rehearsal before ~10/12.
 - Payments for the pilot (until a processor is chosen): MarketBVI's own charges are recorded in the app and invoiced by hand; vendors are paid by each kitchen's bank from the pay-day file (CSV, accounts masked: the kitchen's accounts person adds them in their bank). Bank-specific file formats once each bank sends a sample.
 
+- [x] (4/12) **Role retest (round 3)** on the latest version: all round-2 items confirmed fixed; new findings fixed:
+  - Blocker: the driver screen crashed on load (a zustand selector built a new array each render) — fixed and smoke-tested.
+  - A paused or still-setting-up kitchen is no longer hidden everywhere: it stays listed (deliveries, credits, pay day carry on); only new orders are refused, with a plain message on Home and the cart (`Property.hold`, tested).
+  - QR invites: money and team roles (order desk, account manager, accounts, purchasing, owner, vendor office) are 1 person and 2 days at most; known roles only (also in Postgres, **migration 0013**, applied live); scanning again with the role already held takes no use; an invite that can't be used is forgotten on the phone (no sign-in loop), Google errors show on sign-in; someone already signed in confirms "Join as …" first. Tested on Postgres.
+  - Setup: area and delivery point must match (Valley → Spanish Town, North Sound → Gun Creek; the point follows the area); a kitchen needs its bank to go active; vendors need bank, last 4 and phone; no Sunday days. Pay day refuses a vendor with no bank details (never a blank bank-file line).
+  - Smaller: server refuses drops before the day before delivery (screen keeps the 6 pm rule); weighed lines show the real weight also with a price change, and the line total; over-limit weight never shows a capped line; cart after 6 pm says "Pick a day" instead of an old arrival and minimum; Pay stays on the month just approved/sent and says "so far this month" before the preview day; after a check-in, the next delivery on the same order opens from there (also with no signal); driver's "leave at Spanish Town" card goes once Gun Creek boxes are collected; contact links say who is writing and the account menu has the same three; Call buttons hidden with no phone; moved drops show their own drop time; one wording for roles that can't answer.
+  - Live data to complete (setup screen): Supa Valu, OneMart, Botella and Mangia have no bank details (their pay day can't be approved until added); Mangia and Test Vendor have no phone.
+  - Not built: pausing a vendor (vendors have no status yet).
 - [x] (4/12) **Two-step codes switched OFF for now** (founder: move freely while testing). One setting, `securitySettings.twoStepRequired` in src/domain/settings.ts, drives every check (server `hasTwoStep`, screens `TwoStepGate`). **Switch it back ON before real money moves** (pay day approvals, card changes).
 - [x] (4/12) **Kitchens and vendors setup screen** (admins, two-step): add/edit hotels and restaurants (kind, area, Gun Creek or Spanish Town, own barge days, boat phone, approver + backup, bank, pay day, status Setting up / Ordering / Paused — active needs an approver) and vendors (short code unique, drop points, delivery days, minimum, phone, bank + last 4 only). Rules in `src/domain/setup.ts`, saved in `src/data/supabase/setup.ts`; tested. New orders use changes at once (catalog loads per request).
 - [x] (4/12) **QR invites** (founder; migration 0012, package `qrcode` approved): admins create an invite for one place + role (never admin), valid 1–30 days, 1–20 people; the QR opens /join/<code> → Google sign-in → the role is given at once (one use taken atomically; cancelled/expired/used refused; tested on Postgres). Account menu → Invite with QR code; also Copy link / Send by WhatsApp.
@@ -131,7 +139,8 @@
 - Who pays a credit by where the count broke (vendor / Speedy's claim / MarketBVI) — all credits go to the vendor for now
 
 ## Open questions for the founder
-- (none right now)
+- Gun Creek $35 hand-over and the $10 minimum are charged per order: two orders for the same day pay twice. Keep per order, or combine a kitchen's orders for the same day?
+- Contact email is a personal Gmail (alamba14@gmail.com): use a MarketBVI address before the pilot?
 
 ## Speedy's timetable (29/11)
 - Published passenger timetable now in `src/domain/settings.ts` (`speedysTimetable`, source: BVI Tourist Board ferry schedules, read 29/11/2026, "subject to change"). Road Town → Spanish Town Mon–Thu 7:45, 9:00, **10:40**, 1:30 pm, 4:30 pm; Friday extra 6:00 pm; **no Sunday**. Trellis Bay → Spanish Town daily 6:30, 9:00, 1:00 pm, 4:30, 6:30, 9:00 pm (+ weekend 11:30 am, Fri–Sun 11:15 pm).

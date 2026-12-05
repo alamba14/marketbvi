@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Screen, Title } from "@/components/ui";
 import { formatTimestamp } from "@/domain/dates";
-import { BUYER_ORDER, ROLE_LABEL } from "@/domain/roles";
+import { BUYER_ORDER, ONE_PERSON_ROLES, ROLE_LABEL } from "@/domain/roles";
 import type { Role } from "@/domain/types";
 import { dataSource } from "@/lib/supabase";
 import { useRepo } from "@/state/useRepo";
@@ -137,6 +137,11 @@ export default function Invites() {
           Who it&rsquo;s for (optional)
           <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Chef Marco" className="mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal" />
         </label>
+        {ONE_PERSON_ROLES.includes(role) ? (
+          <p className="mt-3 text-[14px] text-mist">
+            {ROLE_LABEL[role]} sees money or every kitchen, so this invite is for 1 person and lasts 2 days. Show the QR to them only.
+          </p>
+        ) : (
         <div className="mt-3 grid grid-cols-2 gap-2">
           <label className="block text-[14px] font-semibold">
             Valid for
@@ -159,6 +164,7 @@ export default function Invites() {
             </select>
           </label>
         </div>
+        )}
         {error && <p className="mt-2 font-semibold text-coral">{error}</p>}
         <Button
           size="big"

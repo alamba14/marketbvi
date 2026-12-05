@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkProperty, checkVendor, idFor, type PropertySetup, type VendorSetup } from "./setup";
 
 const kitchen: PropertySetup = { name: " Bitter End ", kind: "hotel", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [3, 3, 1], payDayOfMonth: 5, approver: "GM Sam", backupApprover: "", bank: "FirstBank", phone: "340 1234", status: "active" };
-const vendor: VendorSetup = { name: "Island Fish Co.", short: "ifc", dropPoints: ["speedys_road_town"], deliveryDays: [1, 3, 5], minimumOrder: 150, phone: "", bankName: "CIBC", accountLast4: "1234" };
+const vendor: VendorSetup = { name: "Island Fish Co.", short: "ifc", dropPoints: ["speedys_road_town"], deliveryDays: [1, 3, 5], minimumOrder: 150, phone: "340 5555", bankName: "CIBC", accountLast4: "1234" };
 
 describe("setting up kitchens and vendors", () => {
   it("makes stable ids from names", () => {
@@ -22,5 +22,17 @@ describe("setting up kitchens and vendors", () => {
     expect(() => checkVendor({ ...vendor, accountLast4: "001234567" })).toThrow("never the full number");
     expect(() => checkVendor({ ...vendor, deliveryDays: [] })).toThrow("delivery day");
     expect(() => checkVendor({ ...vendor, short: "TOOLONG" })).toThrow("short code");
+  });
+  it("won't save a vendor that can't be paid or called, or deliveries on Sunday", () => {
+    expect(() => checkVendor({ ...vendor, bankName: "" })).toThrow("bank");
+    expect(() => checkVendor({ ...vendor, accountLast4: "" })).toThrow("last 4");
+    expect(() => checkVendor({ ...vendor, phone: "" })).toThrow("phone");
+    expect(() => checkVendor({ ...vendor, deliveryDays: [0, 1] })).toThrow("Sunday");
+  });
+  it("keeps area and delivery point together, needs a bank to go active, no Sunday barge", () => {
+    expect(() => checkProperty({ ...kitchen, area: "valley" })).toThrow("Valley");
+    expect(() => checkProperty({ ...kitchen, deliveryPoint: "spanish_town_collect" })).toThrow("North Sound");
+    expect(() => checkProperty({ ...kitchen, bank: "" })).toThrow("bank");
+    expect(() => checkProperty({ ...kitchen, bargeDays: [0] })).toThrow("Sunday");
   });
 });

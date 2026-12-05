@@ -34,6 +34,19 @@ beforeEach(async () => {
 const fresh = async () => (await mockRepo.getVendorOrder("riteway", vo.id))!;
 
 describe("box count chain", () => {
+  it("the server refuses a drop days before delivery (round 3)", async () => {
+    vi.setSystemTime(new Date("2026-11-30T16:00:00Z")); // Mon midday, order for Thursday
+    const { vendorOrders } = await mockRepo.placeOrder({ propertyId: "saba-rock", deliveryDate: "2026-12-03", lines: [{ productId: "rw-limes", qty: 2 }], notes: {} }, "Chef Marco");
+    const input = draftConfirmation(vendorOrders[0]);
+    input.boxesPacked = 1;
+    const thu = await mockRepo.confirmVendorOrder("riteway", vendorOrders[0].id, input, { who: "RiteWay" });
+    const drop = () => mockRepo.recordCheckpoints([{ vendorOrderId: thu.id, stage: "dropped", count: 1 }], { who: "RiteWay" }, { vendorId: "riteway" });
+    await expect(drop()).rejects.toThrow("Too early");
+    vi.setSystemTime(new Date("2026-12-03T00:30:00Z")); // Wed 8:30 pm Tortola
+    await drop();
+    expect(nextStage((await mockRepo.getVendorOrder("riteway", thu.id))!)).toBe("departed");
+  });
+
   it("Gun Creek route: drop → ferry → Spanish Town → Gun Creek → check-in", () => {
     expect(stagesFor("speedys_gun_creek")).toEqual(["packed", "dropped", "departed", "collected", "handed_over", "checked_in"]);
     expect(stagesFor("barge")).toEqual(["packed", "dropped", "departed", "checked_in"]);

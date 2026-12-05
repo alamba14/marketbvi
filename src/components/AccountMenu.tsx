@@ -8,7 +8,7 @@ import { Icon } from "./Icon";
 import { InstallAppItem } from "./InstallApp";
 import { can } from "@/domain/roles";
 import { rolesOf } from "@/state/useCan";
-import { contactSettings } from "@/domain/settings";
+import { contactLinks } from "./ContactUs";
 
 /** Account chip in the top bar: who you are, tap for sign out. */
 export function AccountMenu({ label }: { label?: string }) {
@@ -17,6 +17,7 @@ export function AccountMenu({ label }: { label?: string }) {
   const [open, setOpen] = useState(false);
   if (!session) return null;
   const admin = session.kind === "team" && can(rolesOf(session), "admin");
+  const contact = contactLinks(`${session.userName}${label ? ` (${label})` : ""} here`);
   return (
     <div className="relative">
       <button
@@ -70,13 +71,20 @@ export function AccountMenu({ label }: { label?: string }) {
                 <Icon name="list" size={18} /> Switch role
               </button>
             )}
-            {contactSettings.orderDeskPhone && session.kind !== "team" && (
+            {session.kind !== "team" && (
               <>
-                <a href={`tel:${contactSettings.orderDeskPhone}`} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
-                  <Icon name="phone" size={18} /> Call MarketBVI
-                </a>
-                <a href={`https://wa.me/${contactSettings.orderDeskPhone.replace(/\D/g, "")}`} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
-                  <Icon name="phone" size={18} /> WhatsApp MarketBVI
+                {contact.call && (
+                  <a href={contact.call} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+                    <Icon name="phone" size={18} /> Call MarketBVI
+                  </a>
+                )}
+                {contact.whatsapp && (
+                  <a href={contact.whatsapp} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+                    <Icon name="phone" size={18} /> WhatsApp MarketBVI
+                  </a>
+                )}
+                <a href={contact.email} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+                  <Icon name="phone" size={18} /> Email MarketBVI
                 </a>
               </>
             )}

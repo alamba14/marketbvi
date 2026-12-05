@@ -1,4 +1,5 @@
 "use client";
+import { holdText } from "@/domain/setup";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -214,8 +215,10 @@ export default function CartPage() {
           label={shortName}
           className="relative aspect-[1.6] overflow-hidden rounded-2xl bg-sea2"
         />
-        <div className={cx("px-2", closedDay && "opacity-40")} aria-hidden={!!closedDay}>
-          {arrivalKeys.size === 1 && active[0] ? (
+        <div className="px-2">
+          {closedDay ? (
+            <p className="mt-2.5 font-semibold">Pick a day to see when it arrives.</p>
+          ) : arrivalKeys.size === 1 && active[0] ? (
             <p className="mt-2.5">
               <b>Arrives {lowerRel(dayWord(active[0].deliveryDate, now))}</b> at{" "}
               {active[0].arrivesAt}, around {friendlyTime(active[0].eta)}.
@@ -372,10 +375,11 @@ export default function CartPage() {
       </div>
 
       {/* 3. Money, clearly split */}
-      <section className="mt-[18px] py-1">
+      {closedDay && <p className="mt-[18px] font-semibold">Charges update when you pick a day.</p>}
+      <section className={cx("mt-[18px] py-1", closedDay && "mt-1 opacity-40")} aria-hidden={!!closedDay}>
         <Row label="Goods" value={usd(totals.goods)} />
         <Row
-          label={`Service charge, ${serviceRates.join(" / ")}%${minimumDays.length ? ` (includes the ${usd(feeSettings.serviceMinimum)} minimum for ${minimumDays.map((d) => formatDay(d.deliveryDate)).join(", ")})` : ""}`}
+          label={`Service charge, ${serviceRates.join(" / ")}%${minimumDays.length && !closedDay ? ` (includes the ${usd(feeSettings.serviceMinimum)} minimum for ${minimumDays.map((d) => formatDay(d.deliveryDate)).join(", ")})` : ""}`}
           value={usd(totals.service)}
         />
         {totals.gunCreek > 0 && (
@@ -406,11 +410,12 @@ export default function CartPage() {
             : `${shortfalls.length} vendors are below their minimum`}
         </p>
       )}
+      {property?.hold && <p className="mb-2 font-semibold text-coral">{holdText(property)}</p>}
       <Button
         size="big"
         onClick={send}
         disabled={
-          sending || !!closedDay || active.length === 0 || shortfalls.length > 0
+          sending || !!closedDay || active.length === 0 || shortfalls.length > 0 || !!property?.hold
         }
       >
         {sending

@@ -28,6 +28,28 @@ describe("QR invites (founder, 4/12)", () => {
     await expect(redeemInvite(sql, inv.code, ANA)).rejects.toThrow("already been used");
   });
 
+  it("money and team roles are for one person, 2 days at most; known roles only (round 3)", async () => {
+    const sql = await db();
+    const acc = await createInvite(sql, { role: "accounts", propertyId: "saba-rock", maxUses: 50, days: 30, createdBy: ADMIN });
+    expect(acc.maxUses).toBe(1);
+    expect(Date.parse(acc.expiresAt) - Date.now()).toBeLessThanOrEqual(2 * 86_400_000 + 5_000);
+    expect((await createInvite(sql, { role: "order_desk", maxUses: 20, createdBy: ADMIN })).maxUses).toBe(1);
+    expect((await createInvite(sql, { role: "receiver", propertyId: "saba-rock", maxUses: 5, createdBy: ADMIN })).maxUses).toBe(5);
+    await expect(createInvite(sql, { role: "boss" as never, createdBy: ADMIN })).rejects.toThrow("Pick a role");
+    // the database refuses them too (migration 0013)
+    await expect(sql.query("insert into invites (code, role, expires_at) values ('X1', 'boss', now() + interval '1 day')")).rejects.toThrow();
+    await expect(sql.query("insert into invites (code, role, expires_at, max_uses) values ('X2', 'order_desk', now() + interval '1 day', 5)")).rejects.toThrow();
+  });
+
+  it("scanning again with the role already held takes no use", async () => {
+    const sql = await db();
+    const inv = await createInvite(sql, { role: "chef", propertyId: "saba-rock", maxUses: 3, createdBy: ADMIN });
+    await redeemInvite(sql, inv.code, MARCO);
+    await redeemInvite(sql, inv.code, MARCO);
+    await redeemInvite(sql, inv.code, MARCO);
+    expect((await listInvites(sql)).find((i) => i.code === inv.code)?.uses).toBe(1);
+  });
+
   it("several uses, cancelling, and never admin", async () => {
     const sql = await db();
     const inv = await createInvite(sql, { role: "vendor_staff", vendorId: "riteway", maxUses: 2, createdBy: ADMIN });
