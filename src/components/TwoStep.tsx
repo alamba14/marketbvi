@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Screen } from "@/components/ui";
 import { dataSource, supabaseBrowser } from "@/lib/supabase";
+import { securitySettings } from "@/domain/settings";
 
 type State =
   | { kind: "checking" }
@@ -26,6 +27,12 @@ async function current(): Promise<State> {
 
 /** Shows `children` only once this session has a two-step code. */
 export function TwoStepGate({ children, what, screen }: { children: React.ReactNode; what: string; screen?: boolean }) {
+  // Switched off (securitySettings, founder 4/12): no code asked anywhere. A constant, so hooks stay in order.
+  if (!securitySettings.twoStepRequired) return <>{children}</>;
+  return <Gate what={what} screen={screen}>{children}</Gate>;
+}
+
+function Gate({ children, what, screen }: { children: React.ReactNode; what: string; screen?: boolean }) {
   const view = useTwoStepView(what);
   if (view === null) return <>{children}</>;
   return screen ? <Screen>{view}</Screen> : view;

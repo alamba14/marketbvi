@@ -4,6 +4,7 @@
 import type { MarketRepo } from "@/data/repo";
 
 import type { Role } from "@/domain/types";
+import { securitySettings } from "@/domain/settings";
 import { BUYER_ANY, BUYER_MONEY, BUYER_ORDER, TEAM_ROLES as TEAM, VENDOR_ANY, VENDOR_OFFICE } from "@/domain/roles";
 export type { Role };
 
@@ -98,7 +99,8 @@ export const rules: Record<Method, Rule> = {
  * (Admin screens — People and access, Catalog import — check the same in their own routes.)
  */
 export const twoStep: ReadonlySet<Method> = new Set<Method>(["approvePaymentRun", "markRunSent", "setCard"]);
-export const hasTwoStep = (c: Ctx) => c.aal === "aal2";
+/** Passes when two-step codes are switched off (securitySettings), or the person typed their code this session. */
+export const hasTwoStep = (c: Ctx, s: { twoStepRequired: boolean } = securitySettings) => !s.twoStepRequired || c.aal === "aal2";
 
 export function allowed(c: Ctx, method: string, args: unknown[]): boolean {
   const rule = (rules as Record<string, Rule | undefined>)[method];

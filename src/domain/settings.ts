@@ -114,3 +114,12 @@ export const contactSettings = {
   orderDeskPhone: "+12843418724" as string,
   email: "alamba14@gmail.com",
 } as const;
+
+/**
+ * Two-step codes (authenticator app) for money actions and admin screens.
+ * OFF for now (founder, 4/12: move freely while testing). Switch back ON before real money moves:
+ * every check (server: src/server/permissions.ts hasTwoStep; screens: TwoStepGate) follows this one setting.
+ */
+export const securitySettings = {
+  twoStepRequired: false as boolean,
+};
