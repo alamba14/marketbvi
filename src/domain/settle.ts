@@ -42,9 +42,9 @@ export function chargeDue(day: OrderDay, now: Date): boolean {
 }
 
 /** What to charge for an order-day: service + Gun Creek + Speedy's freight + card fee, from confirmed vendors. */
-export function orderDayCharge(day: OrderDay) {
+export function orderDayCharge(day: OrderDay, others: VendorOrder[] = []) {
   const confirmed = day.vos.filter((v) => v.status !== "sent");
-  const c = chargesForVendorOrders(confirmed).find((x) => x.deliveryDate === day.deliveryDate)!.charges;
+  const c = chargesForVendorOrders(confirmed, others).find((x) => x.deliveryDate === day.deliveryDate)!.charges;
   return { service: c.serviceCharge, gunCreek: c.gunCreek, freight: c.freight, cardFee: c.cardFee, amount: c.total };
 }
 

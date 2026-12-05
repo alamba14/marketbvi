@@ -1,4 +1,5 @@
 "use client";
+import { TourLink } from "@/components/TourLink";
 import { ContactUs } from "@/components/ContactUs";
 // Vendor Today (design B): "N things to do" — pack and confirm by 8 pm, then drop off.
 import { qtyUnit } from "@/domain/words";
@@ -147,7 +148,8 @@ export default function VendorToday() {
           <Chevron />
         </Link>
       )}
-      <ContactUs className="mt-6" context={vendor ? `${vendor.name} here` : ""} />
+      <TourLink className="mt-6" />
+      <ContactUs className="mt-3" context={vendor ? `${vendor.name} here` : ""} />
     </Screen>
   );
 }

@@ -7,6 +7,8 @@
 - Founder: Supabase sign-ups ON; Twilio keys in Vercel; enter each pilot kitchen and vendor (Kitchens and vendors), boat phones, approvers; import trade price lists (Catalog import); QR-invite each person; run the rehearsal before ~10/12.
 - Payments for the pilot (until a processor is chosen): MarketBVI's own charges are recorded in the app and invoiced by hand; vendors are paid by each kitchen's bank from the pay-day file (CSV, accounts masked: the kitchen's accounts person adds them in their bank). Bank-specific file formats once each bank sends a sample.
 
+- [x] (5/12) **One Gun Creek fee per trip** (founder): one trip = one property, one day, one sailing. A kitchen's second order on the same trip pays only what its boxes add (`gunCreekShare` in money.ts: earlier orders pay first, so an order never pays more because a later one joined); another sailing is another trip with its own fee. The cart, the order and the card charge all use it; the cart says "same trip as your other order". The $10 minimum stays per order. Tested (money, confirm).
+- [x] (5/12) **"How an order moves" walkthrough** (founder, for the pilot): /tour shows one example order from the cart to pay day, step by step, with what *your* role does at each step (or only your steps). Any role can be picked, to show people at setup visits. From the account menu and the Home of kitchens, vendors and the driver. A story only (`src/domain/tour.ts`, times and fees from settings): reads and changes no data.
 - [x] (4/12) **Role retest (round 3)** on the latest version: all round-2 items confirmed fixed; new findings fixed:
   - Blocker: the driver screen crashed on load (a zustand selector built a new array each render) — fixed and smoke-tested.
   - A paused or still-setting-up kitchen is no longer hidden everywhere: it stays listed (deliveries, credits, pay day carry on); only new orders are refused, with a plain message on Home and the cart (`Property.hold`, tested).
@@ -139,8 +141,7 @@
 - Who pays a credit by where the count broke (vendor / Speedy's claim / MarketBVI) — all credits go to the vendor for now
 
 ## Open questions for the founder
-- Gun Creek $35 hand-over and the $10 minimum are charged per order: two orders for the same day pay twice. Keep per order, or combine a kitchen's orders for the same day?
-- Contact email is a personal Gmail (alamba14@gmail.com): use a MarketBVI address before the pilot?
+- MarketBVI email address (founder will create it): then replace `contactSettings.email`.
 
 ## Speedy's timetable (29/11)
 - Published passenger timetable now in `src/domain/settings.ts` (`speedysTimetable`, source: BVI Tourist Board ferry schedules, read 29/11/2026, "subject to change"). Road Town → Spanish Town Mon–Thu 7:45, 9:00, **10:40**, 1:30 pm, 4:30 pm; Friday extra 6:00 pm; **no Sunday**. Trellis Bay → Spanish Town daily 6:30, 9:00, 1:00 pm, 4:30, 6:30, 9:00 pm (+ weekend 11:30 am, Fri–Sun 11:15 pm).

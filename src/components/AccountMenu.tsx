@@ -88,6 +88,9 @@ export function AccountMenu({ label }: { label?: string }) {
                 </a>
               </>
             )}
+            <Link href="/tour" onClick={() => setOpen(false)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+              <Icon name="map" size={18} /> How an order moves
+            </Link>
             <InstallAppItem className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left font-semibold text-palm hover:bg-sea" />
             <button
               onClick={async () => {

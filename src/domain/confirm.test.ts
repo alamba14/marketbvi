@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockRepo } from "../data/mock/mockRepo";
 import { vendors } from "../data/mock/seed";
 import { applyConfirmation, confirmUrgency, changeCount, chargesForVendorOrders, confirmedGoods, describeChange, draftConfirmation, newDayOptions, validateConfirmation, weighed } from "./confirm";
+import { gunCreekFee, gunCreekShare } from "./money";
 import type { VendorOrder } from "./types";
 
 const gf = vendors.find((v) => v.id === "gourmet-foods")!;
@@ -140,5 +141,27 @@ describe("weighed lines on the buyer's order (round 3)", () => {
   it("not for swaps, shortages or the ordered weight", () => {
     expect(weighed({ ...base, qtyConfirmed: 12 })).toBeNull();
     expect(weighed({ ...base, change: { kind: "short" } } as typeof base)).toBeNull();
+  });
+});
+
+describe("Gun Creek: one fee per trip across a kitchen's orders (founder, 5/12)", () => {
+  it("a second order on the same sailing shares the trip; on another sailing it pays its own", async () => {
+    const first = vo; // MB-…: Gourmet Foods, Tuesday, 10:40 sailing
+    const { order, vendorOrders: second } = await mockRepo.placeOrder(
+      { propertyId: "leverick-bay", deliveryDate: "2026-12-01", lines: [{ productId: "st-ribeye", qty: 6 }], notes: {} },
+      "Chef Dwayne",
+    );
+    expect(second[0].shipment.route).toBe("speedys_gun_creek");
+    expect(second[0].shipment.sailing).toBe(first.shipment.sailing);
+    const b1 = first.shipment.estBoxes;
+    const b2 = second[0].shipment.estBoxes;
+    const shared = chargesForVendorOrders(second, [first])[0].charges.gunCreek;
+    expect(shared).toBe(gunCreekShare(b2, b1));
+    expect(order.estimatedCharges[0].charges.gunCreek).toBe(shared); // what the kitchen sees = what is charged
+    // the first order never pays more because a later one joined
+    expect(chargesForVendorOrders([first], second)[0].charges.gunCreek).toBe(35);
+    // moved to the 1:30 pm sailing: its own trip, its own fee
+    const moved = second.map((v) => ({ ...v, shipment: { ...v.shipment, sailing: "13:30" } }));
+    expect(chargesForVendorOrders(moved, [first])[0].charges.gunCreek).toBe(gunCreekFee(b2));
   });
 });

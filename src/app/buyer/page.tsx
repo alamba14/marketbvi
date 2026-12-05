@@ -1,4 +1,5 @@
 "use client";
+import { TourLink } from "@/components/TourLink";
 import { holdText } from "@/domain/setup";
 import { ContactUs } from "@/components/ContactUs";
 import Link from "next/link";
@@ -218,7 +219,8 @@ export default function Home() {
           <Chevron />
         </Link>
       )}
-      <ContactUs className="mt-6" context={property ? `${property.name} here` : ""} />
+      <TourLink className="mt-6" />
+      <ContactUs className="mt-3" context={property ? `${property.name} here` : ""} />
     </Screen>
   );
 }

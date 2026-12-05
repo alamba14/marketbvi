@@ -1,4 +1,5 @@
 "use client";
+import { TourLink } from "@/components/TourLink";
 import { ContactUs } from "@/components/ContactUs";
 // Contracted driver: the day's Spanish Town pickups and Gun Creek hand-overs. No prices, no money.
 import { useMemo, useState } from "react";
@@ -166,7 +167,8 @@ export default function Driver() {
             ))}
         </Card>
       )}
-      <ContactUs className="mt-6" context={`${session.userName} here, the driver`} />
+      <TourLink className="mt-6" />
+      <ContactUs className="mt-3" context={`${session.userName} here, the driver`} />
     </Screen>
   );
 }

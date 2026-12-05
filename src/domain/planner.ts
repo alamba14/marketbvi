@@ -4,7 +4,7 @@
 import { addDays, formatDay, todayISO, tortolaInstant, weekdayOf, eveningBefore } from "./dates";
 import { computeCharges, cents } from "./money";
 import { barge, plannerSettings, speedys } from "./settings";
-import type { CartLine, DayCharges, PlannedShipment, Product, Property, Vendor } from "./types";
+import type { CartLine, DayCharges, PlannedShipment, Product, Property, Vendor, VendorOrder } from "./types";
 
 type Settings = typeof plannerSettings;
 
@@ -46,6 +46,8 @@ interface PlanInput {
   lines: CartLine[];
   requestedDate: string;
   settings?: Settings;
+  /** This property's vendor orders already placed: a Gun Creek trip they're on is shared (one fee per trip). */
+  earlier?: VendorOrder[];
 }
 
 export interface Plan {
@@ -56,7 +58,7 @@ export interface Plan {
   charges: DayCharges[];
 }
 
-export function planOrder({ property, vendors, products, lines, requestedDate, settings = plannerSettings }: PlanInput): Plan {
+export function planOrder({ property, vendors, products, lines, requestedDate, settings = plannerSettings, earlier = [] }: PlanInput): Plan {
   const productById = new Map(products.map((p) => [p.id, p]));
   const byVendor = new Map<string, { goods: number; heavyLines: number }>();
   for (const line of lines) {
@@ -154,11 +156,11 @@ export function planOrder({ property, vendors, products, lines, requestedDate, s
     }
   }
 
-  return { requestedDate, useBarge, totalEstBoxes, shipments, charges: chargesByDay(shipments) };
+  return { requestedDate, useBarge, totalEstBoxes, shipments, charges: chargesByDay(shipments, earlier) };
 }
 
 /** MarketBVI charges per delivery day (one property, all vendors that arrive that day). */
-export function chargesByDay(shipments: PlannedShipment[]): DayCharges[] {
+export function chargesByDay(shipments: PlannedShipment[], earlier: VendorOrder[] = []): DayCharges[] {
   const days = [...new Set(shipments.filter((s) => !s.excluded).map((s) => s.deliveryDate))].sort();
   return days.map((deliveryDate) => {
     const sh = shipments.filter((s) => !s.excluded && s.deliveryDate === deliveryDate);
@@ -168,6 +170,12 @@ export function chargesByDay(shipments: PlannedShipment[]): DayCharges[] {
       charges: computeCharges({
         goods: sh.reduce((n, s) => n + s.goods, 0),
         gunCreekBoxes: sh.filter((s) => s.route === "speedys_gun_creek").reduce((n, s) => n + s.estBoxes, 0),
+        gunCreekTrips: [...new Set(sh.filter((s) => s.route === "speedys_gun_creek").map((s) => s.sailing ?? ""))].map((sailing) => ({
+          boxes: sh.filter((s) => s.route === "speedys_gun_creek" && (s.sailing ?? "") === sailing).reduce((n, s) => n + s.estBoxes, 0),
+          before: earlier
+            .filter((v) => v.status !== "removed" && v.shipment.route === "speedys_gun_creek" && v.shipment.deliveryDate === deliveryDate && (v.shipment.sailing ?? "") === sailing)
+            .reduce((n, v) => n + (v.boxesPacked ?? v.shipment.estBoxes), 0),
+        })),
         speedysBoxes: speedysSh.reduce((n, s) => n + s.estBoxes, 0),
         speedysHeavyBoxes: speedysSh.reduce((n, s) => n + s.estHeavyBoxes, 0),
       }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cents, computeCharges, gunCreekFee, serviceAdjustment, serviceCharge, speedysFreight } from "./money";
+import { cents, computeCharges, gunCreekFee, gunCreekShare, serviceAdjustment, serviceCharge, speedysFreight } from "./money";
 
 describe("money (developer brief §3.4 worked example)", () => {
   it("Saba Rock $2,000, 12 boxes, 1 heavy → $505.08", () => {
@@ -58,5 +58,19 @@ describe("rounding and weekly adjustments (brief §3.4)", () => {
 
   it("nothing changed → nothing to adjust", () => {
     expect(serviceAdjustment(2000, 300).total).toBe(0);
+  });
+});
+
+describe("one Gun Creek trip = one fee (founder, 5/12)", () => {
+  it("a second order on the same trip pays only what its boxes add", () => {
+    expect(gunCreekShare(2, 0)).toBe(35); // first order, 2 boxes
+    expect(gunCreekShare(1, 2)).toBe(0); // 3 boxes together: still $35
+    expect(gunCreekShare(2, 2)).toBe(8); // 4 boxes together: $43 in all
+    expect(gunCreekShare(2, 0) + gunCreekShare(2, 2)).toBe(gunCreekFee(4));
+    expect(gunCreekShare(0, 5)).toBe(0);
+  });
+  it("trips add up, one fee each", () => {
+    const c = computeCharges({ goods: 200, gunCreekBoxes: 99, gunCreekTrips: [{ boxes: 2, before: 0 }, { boxes: 1, before: 0 }], speedysBoxes: 3, speedysHeavyBoxes: 0 });
+    expect(c.gunCreek).toBe(70); // two sailings = two trips
   });
 });

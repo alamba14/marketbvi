@@ -37,9 +37,12 @@ import {
 import { feeSettings, plannerSettings } from "@/domain/settings";
 import { useCart, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
+import type { VendorOrder } from "@/domain/types";
 
 const lowerRel = (w: string) =>
   w === "Today" || w === "Tomorrow" ? w.toLowerCase() : `on ${w}`;
+
+const NONE: VendorOrder[] = [];
 
 export default function CartPage() {
   const router = useRouter();
@@ -54,6 +57,15 @@ export default function CartPage() {
     [propertyId],
   );
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
+  // This kitchen's orders already placed for the coming days: a Gun Creek trip they're on is shared (one fee).
+  const { data: earlier = NONE } = useRepo(
+    async (r) => {
+      const orders = (await r.listOrders(propertyId)).filter((o) => o.status !== "checked_in" && o.status !== "closed");
+      const full = await Promise.all(orders.map((o) => r.getOrder(propertyId, o.id)));
+      return full.flatMap((f) => f?.vendorOrders ?? []);
+    },
+    [propertyId],
+  );
   const cart = useCart((s) => s.carts[propertyId]);
   const { setQty, setDay, setNote, clear } = useCart();
   const [sending, setSending] = useState(false);
@@ -80,9 +92,16 @@ export default function CartPage() {
   const plan = useMemo(
     () =>
       property && products.length
-        ? planOrder({ property, vendors, products, lines, requestedDate: day })
+        ? planOrder({ property, vendors, products, lines, requestedDate: day, earlier })
         : null,
-    [property, vendors, products, lines, day],
+    [property, vendors, products, lines, day, earlier],
+  );
+
+  const sharesTrip = !!plan?.shipments.some(
+    (s) =>
+      !s.excluded &&
+      s.route === "speedys_gun_creek" &&
+      earlier.some((v) => v.status !== "removed" && v.shipment.route === "speedys_gun_creek" && v.shipment.deliveryDate === s.deliveryDate && v.shipment.sailing === s.sailing),
   );
 
   if (!lines.length) {
@@ -382,8 +401,8 @@ export default function CartPage() {
           label={`Service charge, ${serviceRates.join(" / ")}%${minimumDays.length && !closedDay ? ` (includes the ${usd(feeSettings.serviceMinimum)} minimum for ${minimumDays.map((d) => formatDay(d.deliveryDate)).join(", ")})` : ""}`}
           value={usd(totals.service)}
         />
-        {totals.gunCreek > 0 && (
-          <Row label="Gun Creek hand-over" value={usd(totals.gunCreek)} />
+        {(totals.gunCreek > 0 || sharesTrip) && (
+          <Row label={sharesTrip ? "Gun Creek hand-over (same trip as your other order)" : "Gun Creek hand-over"} value={usd(totals.gunCreek)} />
         )}
         {totals.freight > 0 && (
           <Row label="Speedy's freight" value={usd(totals.freight)} />

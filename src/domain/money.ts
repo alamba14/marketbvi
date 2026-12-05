@@ -18,10 +18,20 @@ export function serviceCharge(goods: number, s: FeeSettings = feeSettings): numb
   return cents(Math.max(s.serviceMinimum, serviceRateFor(goods, s) * goods));
 }
 
-/** $35 up to 3 boxes + $8 per extra box, once per property per delivery day. 0 boxes → 0. */
+/** $35 up to 3 boxes + $8 per extra box, once per Gun Creek trip (see gunCreekShare). 0 boxes → 0. */
 export function gunCreekFee(boxes: number, s: FeeSettings = feeSettings): number {
   if (boxes <= 0) return 0;
   return cents(s.gunCreekBase + s.gunCreekPerExtraBox * Math.max(0, boxes - s.gunCreekIncludedBoxes));
+}
+
+/**
+ * One Gun Creek trip (one property, one day, one sailing) = one fee on all its boxes (founder, 5/12): when a
+ * second order of the same property rides the same trip, it pays only what its boxes add. Earlier orders pay
+ * first; `boxesBefore` = boxes of the earlier orders on that trip. A different sailing is a different trip.
+ */
+export function gunCreekShare(boxes: number, boxesBefore: number, s: FeeSettings = feeSettings): number {
+  if (boxes <= 0) return 0;
+  return cents(gunCreekFee(boxesBefore + boxes, s) - gunCreekFee(boxesBefore, s));
 }
 
 /** Speedy's freight for boxes sent on Speedy's only. `heavy` is included in `boxes`. */
@@ -32,8 +42,10 @@ export function speedysFreight(boxes: number, heavy: number, s: FeeSettings = fe
 
 export interface ChargeInput {
   goods: number;
-  /** Boxes that go Speedy's → Gun Creek (Gun Creek fee applies). */
+  /** Boxes that go Speedy's → Gun Creek (Gun Creek fee applies), as one trip. */
   gunCreekBoxes: number;
+  /** Or per trip (sailing), with the boxes earlier orders already put on it: replaces gunCreekBoxes. */
+  gunCreekTrips?: { boxes: number; before: number }[];
   /** All boxes on Speedy's (freight applies), and how many of them are heavy. */
   speedysBoxes: number;
   speedysHeavyBoxes: number;
@@ -42,7 +54,9 @@ export interface ChargeInput {
 export function computeCharges(input: ChargeInput, s: FeeSettings = feeSettings): Charges {
   const goods = cents(input.goods);
   const sc = serviceCharge(goods, s);
-  const gc = gunCreekFee(input.gunCreekBoxes, s);
+  const gc = input.gunCreekTrips
+    ? cents(input.gunCreekTrips.reduce((n, t) => n + gunCreekShare(t.boxes, t.before, s), 0))
+    : gunCreekFee(input.gunCreekBoxes, s);
   const fr = speedysFreight(input.speedysBoxes, input.speedysHeavyBoxes, s);
   const subtotal = cents(sc + gc + fr);
   const cardFee = cents(subtotal * s.cardFeeRate);

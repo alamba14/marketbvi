@@ -47,7 +47,7 @@ function refreshOrder(order: Order, vendorOrders: VendorOrder[], events: OrderEv
     ...order,
     vendorOrderIds: mine.map((v) => v.id),
     status: orderStatus(live),
-    estimatedCharges: chargesForVendorOrders(mine),
+    estimatedCharges: chargesForVendorOrders(mine, vendorOrders.filter((v) => v.propertyId === order.propertyId && v.orderId !== order.id)),
     events: [...order.events, ...events],
   };
 }
@@ -82,7 +82,7 @@ function chargeDueOrderDays(db: DB, now: Date): { db: DB; n: number } {
   for (const day of orderDays(db.vendorOrders)) {
     if (db.cardCharges.some((c) => c.kind === "order" && c.orderId === day.orderId && c.deliveryDate === day.deliveryDate)) continue;
     if (!chargeDue(day, now)) continue;
-    const base = orderDayCharge(day);
+    const base = orderDayCharge(day, db.vendorOrders.filter((v) => v.propertyId === day.propertyId && v.orderId !== day.orderId));
     const ch = attemptCharge(db, { id: `CC-${day.orderId}-${day.deliveryDate}`, propertyId: day.propertyId, kind: "order", orderId: day.orderId, deliveryDate: day.deliveryDate, ...base, status: "pending", attempts: 0, lastAttemptAt: at }, at);
     db = {
       ...db,
@@ -177,7 +177,8 @@ const service: MarketService = {
       requestedDate: cart.deliveryDate,
       status: "ordered",
       vendorOrderIds: vendorOrders.map((v) => v.id),
-      estimatedCharges: plan.charges,
+      // Same as the cart showed: the Gun Creek trip is shared with this kitchen's earlier orders on the same sailing.
+      estimatedCharges: chargesForVendorOrders(vendorOrders, db.vendorOrders.filter((v) => v.propertyId === property.id)),
       events: [
         { at: now, who: placedBy, text: `Order sent to ${vendorOrders.length} vendor${vendorOrders.length === 1 ? "" : "s"}` },
         ...shipments.filter((s) => s.note).map((s) => ({ at: now, who: "MarketBVI planner", text: s.note! })),

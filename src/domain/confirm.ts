@@ -184,9 +184,34 @@ export function confirmedGoods(vo: VendorOrder): number {
   );
 }
 
+const orderNo = (orderId: string) => Number(orderId.replace(/\D/g, "")) || 0;
+
+/** Gun Creek trips of one order on a day (one per sailing), with the boxes earlier orders of the same property
+ *  already put on each trip. `others` = the property's other vendor orders (any order; only earlier ones count). */
+export function gunCreekTrips(sh: VendorOrder[], others: VendorOrder[], boxes: (v: VendorOrder) => number) {
+  const gc = sh.filter((v) => v.shipment.route === "speedys_gun_creek");
+  const sailings = [...new Set(gc.map((v) => v.shipment.sailing ?? ""))];
+  const me = orderNo(sh[0]?.orderId ?? "");
+  return sailings.map((sailing) => ({
+    boxes: gc.filter((v) => (v.shipment.sailing ?? "") === sailing).reduce((n, v) => n + boxes(v), 0),
+    before: others
+      .filter(
+        (v) =>
+          v.status !== "removed" &&
+          v.propertyId === sh[0]?.propertyId &&
+          orderNo(v.orderId) < me &&
+          v.shipment.route === "speedys_gun_creek" &&
+          v.shipment.deliveryDate === sh[0]?.shipment.deliveryDate &&
+          (v.shipment.sailing ?? "") === sailing,
+      )
+      .reduce((n, v) => n + boxes(v), 0),
+  }));
+}
+
 /** MarketBVI charges per delivery day, from packed boxes where vendors have confirmed and estimates where not.
- *  Goods are after the chef's answers; removed vendors don't count. */
-export function chargesForVendorOrders(all: VendorOrder[]): DayCharges[] {
+ *  Goods are after the chef's answers; removed vendors don't count. Gun Creek: one fee per trip, shared with the
+ *  property's earlier orders on the same sailing (`others`). */
+export function chargesForVendorOrders(all: VendorOrder[], others: VendorOrder[] = []): DayCharges[] {
   const vos = all.filter((v) => v.status !== "removed");
   const days = [...new Set(vos.map((v) => v.shipment.deliveryDate))].sort();
   return days.map((deliveryDate) => {
@@ -199,6 +224,7 @@ export function chargesForVendorOrders(all: VendorOrder[]): DayCharges[] {
       charges: computeCharges({
         goods: sh.reduce((n, v) => n + finalGoods(v), 0),
         gunCreekBoxes: sh.filter((v) => v.shipment.route === "speedys_gun_creek").reduce((n, v) => n + boxes(v), 0),
+        gunCreekTrips: gunCreekTrips(sh, others, boxes),
         speedysBoxes: speedys.reduce((n, v) => n + boxes(v), 0),
         speedysHeavyBoxes: speedys.reduce((n, v) => n + heavy(v), 0),
       }),
