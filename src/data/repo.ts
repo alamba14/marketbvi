@@ -5,7 +5,7 @@ import type { Move } from "@/domain/reroute";
 import type { ConfirmInput } from "@/domain/confirm";
 import type { CheckInInput } from "@/domain/delivery";
 import type { CardCharge, CardOnFile, Cart, Order, PaymentRun, Problem, Product, Property, Stage, Vendor, VendorOrder } from "@/domain/types";
-import { dataSource } from "@/lib/supabase";
+import { activeSource } from "@/lib/supabase";
 import { httpRepo } from "./http/httpRepo";
 import { mockRepo } from "./mock/mockRepo";
 
@@ -114,5 +114,5 @@ export interface MarketRepo {
 
 /** NEXT_PUBLIC_DATA_SOURCE=supabase → the real database through the API; otherwise the browser demo. */
 export function getRepo(): MarketRepo {
-  return dataSource === "supabase" ? httpRepo : mockRepo;
+  return activeSource() === "supabase" ? httpRepo : mockRepo;
 }

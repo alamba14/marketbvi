@@ -9,7 +9,7 @@ import { getRepo, type CheckpointEntry } from "@/data/repo";
 import type { CheckInInput } from "@/domain/delivery";
 import type { Order, Product, Vendor, VendorOrder } from "@/domain/types";
 import { isInlinePhoto, newPhotoName, PHOTO_BUCKET } from "@/lib/photos";
-import { dataSource, supabaseBrowser } from "@/lib/supabase";
+import { activeSource, supabaseBrowser } from "@/lib/supabase";
 
 /** True when a failed call means "no signal" rather than "the server said no". */
 export function isNoSignal(e: unknown): boolean {
@@ -82,7 +82,7 @@ export function dropWaiting(voId: string) {
 }
 
 export async function uploadInline(photo: string): Promise<string> {
-  if (!isInlinePhoto(photo) || dataSource === "mock") return photo;
+  if (!isInlinePhoto(photo) || activeSource() === "mock") return photo;
   const blob = await (await fetch(photo)).blob();
   const name = newPhotoName(new Date(), crypto.randomUUID());
   const { error } = await supabaseBrowser().storage.from(PHOTO_BUCKET).upload(name, blob, { contentType: "image/jpeg" });

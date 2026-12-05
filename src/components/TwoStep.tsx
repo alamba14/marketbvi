@@ -5,7 +5,7 @@
 // Demo mode: no codes, the children show straight away.
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Screen } from "@/components/ui";
-import { dataSource, supabaseBrowser } from "@/lib/supabase";
+import { activeSource, supabaseBrowser } from "@/lib/supabase";
 import { securitySettings } from "@/domain/settings";
 
 type State =
@@ -39,7 +39,7 @@ function Gate({ children, what, screen }: { children: React.ReactNode; what: str
 }
 
 function useTwoStepView(what: string): React.ReactNode | null {
-  const [state, setState] = useState<State>(dataSource === "mock" ? { kind: "ok" } : { kind: "checking" });
+  const [state, setState] = useState<State>(activeSource() === "mock" ? { kind: "ok" } : { kind: "checking" });
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +51,7 @@ function useTwoStepView(what: string): React.ReactNode | null {
       .catch(() => setError("Couldn't check your two-step code. Check the signal and reload."));
   }, []);
   useEffect(() => {
-    if (dataSource !== "mock") refresh();
+    if (activeSource() !== "mock") refresh();
   }, [refresh]);
 
   if (state.kind === "ok") return null;

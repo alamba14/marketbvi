@@ -17,7 +17,7 @@ import {
 import { finalGoods } from "@/domain/answers";
 import { TwoStepGate } from "@/components/TwoStep";
 import { DemoCardButtons } from "@/components/demo/DemoCardButtons";
-import { dataSource } from "@/lib/supabase";
+import { activeSource } from "@/lib/supabase";
 import { getRepo } from "@/data/repo";
 import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
 import { usd } from "@/domain/money";
@@ -505,7 +505,7 @@ export default function Pay() {
           Charged per order when vendors confirm. The card processor holds the
           card.
         </span>
-        {dataSource === "mock" ? (
+        {activeSource() === "mock" ? (
           <DemoCardButtons propertyId={propertyId} actor={actor} />
         ) : (
           <span className="mt-1 block text-[13.5px] text-mist">

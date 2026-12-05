@@ -33,12 +33,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "order",
     does: ORDERERS,
-    when: `Monday, before ${t(plannerSettings.orderCutoff)}`,
+    when: `The day before, before ${t(plannerSettings.orderCutoff)}`,
     title: "The kitchen orders",
     what: "Products from every Tortola vendor go in one cart. The kitchen picks only the day; MarketBVI plans the boat and the route.",
     who: "Chef, bartender, purchasing or owner",
     you: {
-      ...each(ORDERERS, `Shop, put everything in one cart, pick Tuesday and tap Send. Orders for Tuesday close at ${t(plannerSettings.orderCutoff)} on Monday.`),
+      ...each(ORDERERS, `Shop, put everything in one cart, pick the day and tap Send. Orders close at ${t(plannerSettings.orderCutoff)} the evening before.`),
       receiver: "Nothing yet. You'll see the order in Orders.",
       accounts: "Nothing yet. MarketBVI's charges show on the order before it's sent.",
       vendor_admin: "Nothing yet: the kitchen is filling its cart.",
@@ -52,7 +52,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "vendor-new",
     does: [],
-    when: `Monday, ${t(plannerSettings.orderCutoff)}`,
+    when: `The day before, ${t(plannerSettings.orderCutoff)}`,
     title: "Vendors get the order",
     what: "Each vendor sees only its own part, with a number like MB-3001-RW, and gets a text.",
     who: "MarketBVI",
@@ -66,7 +66,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "confirm",
     does: ["vendor_admin", "vendor_staff", "order_desk"],
-    when: `Monday, by ${t(plannerSettings.vendorConfirmBy)}`,
+    when: `The day before, by ${t(plannerSettings.vendorConfirmBy)}`,
     title: "Vendors confirm",
     what: "Each vendor checks every line: as ordered, fewer, a swap, a new price or another day. By-weight items get their real weight. Then the number of boxes.",
     who: "Vendor office or packing",
@@ -81,7 +81,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "answer",
     does: [...ORDERERS, "order_desk"],
-    when: `Monday, by ${t(plannerSettings.changesAnswerBy)}`,
+    when: `The day before, by ${t(plannerSettings.changesAnswerBy)}`,
     title: "The kitchen answers changes",
     what: `Every change is known the night before. The kitchen accepts or declines each one. No answer by ${t(plannerSettings.changesAnswerBy)}: available items go, swaps and price rises are declined.`,
     who: "Chef, bartender, purchasing or owner",
@@ -98,7 +98,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "drop",
     does: ["vendor_admin", "vendor_staff", "order_desk"],
-    when: `Tuesday, by ${t(speedys.normal.dropBy)}`,
+    when: `Delivery day, by ${t(speedys.normal.dropBy)}`,
     title: "Vendors drop the boxes",
     what: "Each vendor takes its boxes to Speedy's in Road Town (or the Trellis Bay barge), counts them with the clerk and takes a photo.",
     who: "Vendor office or packing",
@@ -112,7 +112,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "ferry",
     does: ["order_desk"],
-    when: `Tuesday, ${t(speedys.normal.sails)}`,
+    when: `Delivery day, ${t(speedys.normal.sails)}`,
     title: "On the ferry",
     what: "Speedy's sails. Every box is counted against Speedy's receipt; any difference goes to the order desk on its own.",
     who: "Speedy's, checked by the order desk",
@@ -126,7 +126,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "handover",
     does: ["driver"],
-    when: `Tuesday, ${t(speedys.normal.gunCreek)}`,
+    when: `Delivery day, ${t(speedys.normal.gunCreek)}`,
     title: "Hand-over at Gun Creek",
     what: `The driver collects the boxes and hands them to each property's boat at Gun Creek, counting them together. Valley kitchens collect their own at Spanish Town. One Gun Creek fee per trip: ${usd(feeSettings.gunCreekBase)} up to ${feeSettings.gunCreekIncludedBoxes} boxes.`,
     who: "Driver",
@@ -141,7 +141,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "checkin",
     does: ["receiver", ...ORDERERS],
-    when: "Tuesday, when it arrives",
+    when: "Delivery day, when it arrives",
     title: "Check in",
     what: `The kitchen checks each vendor's delivery: the box count, the cooler (above ${deliverySettings.coolerMaxF}°F is flagged) and line by line. A problem gets a photo and becomes a credit request. Works with no signal too.`,
     who: "Receiving (or anyone at the kitchen)",

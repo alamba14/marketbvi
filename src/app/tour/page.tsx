@@ -10,6 +10,7 @@ import { ROLE_LABEL } from "@/domain/roles";
 import { tourFor, type TourPeek } from "@/domain/tour";
 import type { Role, Session } from "@/domain/types";
 import { useSession } from "@/state/stores";
+import { goToStep } from "@/components/demo/tour";
 
 const DEFAULT_ROLE: Record<Session["kind"], Role> = { buyer: "chef", vendor: "vendor_admin", team: "order_desk", driver: "driver" };
 const HOME: Record<Session["kind"], string> = { buyer: "/buyer", vendor: "/vendor", team: "/team", driver: "/driver" };
@@ -37,6 +38,13 @@ function Tour() {
   const step = steps[Math.min(i, steps.length - 1)];
   const last = i >= steps.length - 1;
 
+  const [opening, setOpening] = useState(false);
+  const open = async () => {
+    if (!step) return;
+    setOpening(true);
+    await goToStep(all.findIndex((s) => s.id === step.id), role);
+  };
+
   const pickRole = (r: Role) => {
     setI(0);
     router.replace(`/tour?role=${r}`);
@@ -52,7 +60,7 @@ function Tour() {
       </div>
 
       <Title kicker={`As ${ROLE_LABEL[role]}`} size="md">
-        One order, Monday to pay day
+        One order, from the cart to pay day
       </Title>
 
       <div className="-mx-5 mb-3 flex gap-2 overflow-x-auto px-5 pb-1" role="tablist" aria-label="See it as">
@@ -123,25 +131,27 @@ function Tour() {
       )}
 
       <div className="mt-4">
-        {last ? (
-          <Link
-            href={home}
-            className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-palm text-[17px] font-semibold text-white"
-          >
-            {session ? "Back to the app" : "Done"}
-          </Link>
-        ) : (
-          <Button size="big" full onClick={() => setI((n) => n + 1)}>
-            Next: {steps[i + 1]?.title}
-          </Button>
-        )}
-        {i > 0 && (
-          <button onClick={() => setI((n) => n - 1)} className="mt-2 min-h-11 w-full text-[15px] font-semibold text-palm">
+        <Button size="big" full disabled={opening} onClick={open}>
+          {opening ? "Opening the screen…" : "See it on the real screen"}
+        </Button>
+        <div className="mt-2 flex gap-2">
+          <button disabled={i === 0} onClick={() => setI((n) => n - 1)} className="min-h-11 flex-1 text-[15px] font-semibold text-palm disabled:opacity-30">
             Back
           </button>
-        )}
+          {last ? (
+            <Link href={home} className="flex min-h-11 flex-1 items-center justify-center text-[15px] font-semibold text-palm">
+              {session ? "Back to the app" : "Done"}
+            </Link>
+          ) : (
+            <button onClick={() => setI((n) => n + 1)} className="min-h-11 flex-1 text-[15px] font-semibold text-palm">
+              Next step
+            </button>
+          )}
+        </div>
       </div>
-      <p className="mt-4 text-center text-[13px] text-mist">An example order. Nothing here changes your real orders.</p>
+      <p className="mt-4 text-center text-[13px] text-mist">
+        The real screens open with an example order. Try every button: nothing real changes, and Leave brings you back.
+      </p>
     </Screen>
   );
 }

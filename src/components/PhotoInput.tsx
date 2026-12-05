@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { Photo } from "@/components/Photo";
 import { newPhotoName, PHOTO_BUCKET } from "@/lib/photos";
-import { dataSource, supabaseBrowser } from "@/lib/supabase";
+import { activeSource, supabaseBrowser } from "@/lib/supabase";
 
 function toCanvas(img: HTMLImageElement, maxSide: number) {
   const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
@@ -32,7 +32,7 @@ async function load(file: File): Promise<HTMLImageElement> {
 
 async function store(file: File, keepOffline: boolean): Promise<string> {
   const img = await load(file);
-  if (dataSource === "mock") return toCanvas(img, 640).toDataURL("image/jpeg", 0.6);
+  if (activeSource() === "mock") return toCanvas(img, 640).toDataURL("image/jpeg", 0.6);
   // No signal (check-in only): keep a smaller copy on the phone; the outbox uploads it later.
   const onPhone = () => toCanvas(img, 960).toDataURL("image/jpeg", 0.6);
   if (keepOffline && navigator.onLine === false) return onPhone();

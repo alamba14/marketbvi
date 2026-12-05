@@ -33,8 +33,9 @@ src/app/api/                  repo/[method] (all data), me (who am I), cron/due 
 src/lib/supabase.ts           Supabase clients + dataSource ("mock" | "supabase")
 src/state/                    client state: demo session, carts (zustand), useRepo hook
 src/components/               shared UI (ui.tsx primitives, BottomTabs, ProductIcon …)
-src/components/demo/          demo-only controls (demo sign-in, demo cards) — shown only when dataSource is "mock";
-                              the only UI allowed to import src/data/mock
+src/components/demo/          demo-only controls (demo sign-in, demo cards) — shown only when dataSource is "mock" —
+                              and the walkthrough on real screens (tour.ts, TourBar: example data in this browser only,
+                              via activeSource()); the only UI allowed to import src/data/mock
 src/app/                      routes: / (demo sign-in), /buyer/*, /vendor/*, /team/* (later)
 supabase/migrations/          numbered SQL files, never edit an applied one — add a new one
 supabase/seed.sql             generated: npm run db:seed-sql (from src/data/mock/seed.ts)

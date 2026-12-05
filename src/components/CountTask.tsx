@@ -8,7 +8,7 @@ import type { VendorOrder } from "@/domain/types";
 import { BigCounter } from "./BigCounter";
 import { PhotoInput } from "./PhotoInput";
 import { isInlinePhoto } from "@/lib/photos";
-import { dataSource } from "@/lib/supabase";
+import { activeSource } from "@/lib/supabase";
 import { isNoSignal, saveCountsForLater, uploadInline } from "@/state/offlineCheckIn";
 import { Button, Card, Pill, cx } from "./ui";
 
@@ -67,7 +67,7 @@ export function CountTask({
       // A photo taken with no signal is still on the phone: upload it first; if there's still no signal,
       // keep the whole hand-over on the phone and send it when signal is back.
       let toSend = entries;
-      if (photo && isInlinePhoto(photo) && dataSource !== "mock") {
+      if (photo && isInlinePhoto(photo) && activeSource() !== "mock") {
         try {
           const name = await uploadInline(photo);
           toSend = entries.map((e) => ({ ...e, photo: name }));
@@ -87,7 +87,7 @@ export function CountTask({
       setReceiver("");
       setPhoto(undefined);
     } catch (e) {
-      if (isNoSignal(e) && dataSource !== "mock") {
+      if (isNoSignal(e) && activeSource() !== "mock") {
         saveCountsForLater({ label: heading, entries: items.map((i) => ({ vendorOrderId: i.vo.id, stage, count: counts[i.vo.id] ?? i.start, receiver: needReceiver ? receiver : undefined, photo })), who: actor.who });
         setResult("No signal: saved on this phone. It sends by itself when signal is back.");
         setCounts({});

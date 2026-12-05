@@ -4,11 +4,11 @@
 // to a scheduled function and this component is deleted.
 import { useEffect } from "react";
 import { getRepo } from "@/data/repo";
-import { dataSource } from "@/lib/supabase";
+import { activeSource } from "@/lib/supabase";
 
 export function DueJobs() {
   useEffect(() => {
-    if (dataSource === "supabase") return; // the server's scheduled job (/api/cron/due) does this
+    if (activeSource() === "supabase") return; // the server's scheduled job (/api/cron/due) does this
     const run = () => getRepo().runDueJobs(new Date());
     run();
     const t = setInterval(run, 30_000);
