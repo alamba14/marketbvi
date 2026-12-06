@@ -98,7 +98,8 @@ const deliveryToday = () => (weekdayOf(todayISO()) === 0 ? addDays(todayISO(), 1
 /** An order for `day`, placed the day before and taken up to `upTo`. */
 async function world(day: string, upTo: "placed" | "confirmed" | "answered" | "dropped" | "departed" | "handed_over" | "checked_in" | "credit") {
   const eve = addDays(day, -1);
-  const { order, vendorOrders } = await at(tortolaInstant(eve, "12:00"), () => place(day));
+  // Placed a few days ahead, so it's open whatever day it is (Monday's orders close on Saturday).
+  const { order, vendorOrders } = await at(tortolaInstant(addDays(day, -3), "12:00"), () => place(day));
   if (upTo === "placed") return { order, rw: byVendor(vendorOrders, "riteway"), fd: byVendor(vendorOrders, "french-deli") };
   let { rw, fd } = await at(tortolaInstant(eve, "15:00"), () => confirmAll(vendorOrders));
   if (upTo !== "confirmed") await at(tortolaInstant(eve, "19:30"), () => answerAll(rw));

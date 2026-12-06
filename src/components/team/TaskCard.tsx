@@ -90,7 +90,9 @@ export interface TaskCtx {
   inline?: boolean;
 }
 
-export function TaskCard({ t, first, ctx }: { t: Task; first?: boolean; ctx: TaskCtx }) {
+/** One task. In the To do list it's a one-line row (what, for whom, when) that opens on tap to show the
+ *  details and the actions; inside an order card (`ctx.inline`) it's always open. */
+export function TaskCard({ t, first, ctx, expanded = true, onToggle }: { t: Task; first?: boolean; ctx: TaskCtx; expanded?: boolean; onToggle?: () => void }) {
   const [open, setOpen] = useState(false);
   const [fix, setFix] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -357,6 +359,43 @@ export function TaskCard({ t, first, ctx }: { t: Task; first?: boolean; ctx: Tas
       break;
   }
 
+  const details = (
+    <>
+      <LimitBox kind={t.kind} late={d.st === "late"} sailing={
+          (t.kind === "ferry" || (t.kind === "drops" && t.vos[0]?.shipment.sailing !== speedys.normal.sails)) && t.vos[0]?.shipment.sailing
+            ? { sails: t.vos[0].shipment.sailing, from: t.vos[0].shipment.dropPoint === "trellis_bay_barge" ? "Trellis Bay" : "Road Town", dropBy: t.vos[0].shipment.dropBy }
+            : undefined
+        } />
+      {body}
+      {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
+      {msg && <p className={cx("mt-2 text-[14px] font-semibold", msgBad ? "text-coral" : "text-palm")}>{msg}</p>}
+      <button onClick={() => setFix(!fix)} className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-[14px] font-semibold text-coral">
+        <Icon name={fix ? "down" : "alert"} size={16} />
+        {fix ? "Hide the fix steps" : "Not working? Steps to fix it"}
+      </button>
+      {fix && <FixSteps kind={t.kind} run={run} phone={phoneOf(t.vendorId ?? t.vos[0]?.vendorId)} barge={t.vos.length > 0 && t.vos.every((v) => v.shipment.route === "barge")} />}
+    </>
+  );
+
+  // To do list: a short row; tap to open the details and actions.
+  if (onToggle && !ctx.inline)
+    return (
+      <li className={cx("my-2 overflow-hidden rounded-card bg-white", first && expanded ? "shadow-[inset_0_0_0_2px_var(--color-ink)]" : barTone[d.st])}>
+        <button onClick={onToggle} aria-expanded={expanded} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left">
+          <span className="min-w-0 flex-1">
+            {first && <span className="mb-0.5 block text-[12px] font-bold tracking-wide text-ink uppercase">Do next</span>}
+            <b className="line-clamp-2 block text-[16px] leading-[1.3]">{t.title}</b>
+            <span className="mt-1 flex min-w-0 items-center gap-2">
+              <span className={cx("shrink-0 rounded-full px-[9px] py-[2px] text-[12.5px] font-bold whitespace-nowrap", dueTone[d.st])}>{d.txt}</span>
+              <span className="truncate text-[13.5px] text-mist">{t.sub}</span>
+            </span>
+          </span>
+          <Icon name="down" size={16} className={cx("shrink-0 text-mist transition-transform", expanded && "rotate-180")} />
+        </button>
+        {expanded && <div className="border-t border-line px-4 pt-1 pb-3">{details}</div>}
+      </li>
+    );
+
   return (
     <li
       className={cx(
@@ -371,19 +410,7 @@ export function TaskCard({ t, first, ctx }: { t: Task; first?: boolean; ctx: Tas
       </div>
       <b className={cx("block leading-[1.3]", ctx.inline ? "text-[15px]" : "text-[16.5px]")}>{t.title}</b>
       {!ctx.inline && <span className="mt-0.5 block text-[14px] text-mist">{t.sub}</span>}
-      <LimitBox kind={t.kind} late={d.st === "late"} sailing={
-          (t.kind === "ferry" || (t.kind === "drops" && t.vos[0]?.shipment.sailing !== speedys.normal.sails)) && t.vos[0]?.shipment.sailing
-            ? { sails: t.vos[0].shipment.sailing, from: t.vos[0].shipment.dropPoint === "trellis_bay_barge" ? "Trellis Bay" : "Road Town", dropBy: t.vos[0].shipment.dropBy }
-            : undefined
-        } />
-      {body}
-      {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
-      {msg && <p className={cx("mt-2 text-[14px] font-semibold", msgBad ? "text-coral" : "text-palm")}>{msg}</p>}
-      <button onClick={() => setFix(!fix)} className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-[14px] font-semibold text-coral">
-        <Icon name={fix ? "down" : "alert"} size={16} />
-        {fix ? "Hide the fix steps" : "Not working? Steps to fix it"}
-      </button>
-      {fix && <FixSteps kind={t.kind} run={run} phone={phoneOf(t.vendorId ?? t.vos[0]?.vendorId)} barge={t.vos.length > 0 && t.vos.every((v) => v.shipment.route === "barge")} />}
+      {details}
     </li>
   );
 }

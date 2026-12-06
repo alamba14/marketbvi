@@ -3,11 +3,23 @@ import { checkProperty, checkVendor, fromProperty, fromVendor, type PlaceStatus,
 import type { Sql } from "./pgStore";
 import { rowToProperty, rowToVendor } from "./rows";
 
-export async function listSetup(sql: Sql): Promise<{ properties: (PropertySetup & { test: boolean })[]; vendors: (VendorSetup & { test: boolean })[] }> {
-  const [p, v] = await Promise.all([sql.query("select * from properties order by name"), sql.query("select * from vendors order by name")]);
+export type VendorSetupRow = VendorSetup & { test: boolean; products: number; office: number };
+
+export async function listSetup(sql: Sql): Promise<{ properties: (PropertySetup & { test: boolean })[]; vendors: VendorSetupRow[] }> {
+  const [p, v, counts] = await Promise.all([
+    sql.query("select * from properties order by name"),
+    sql.query("select * from vendors order by name"),
+    sql.query<{ vendor_id: string; products: number; office: number }>(
+      `select v.id as vendor_id,
+              (select count(*)::int from products p where p.vendor_id = v.id) as products,
+              (select count(*)::int from memberships m where m.vendor_id = v.id and m.role = 'vendor_admin') as office
+         from vendors v`,
+    ),
+  ]);
+  const c = new Map(counts.map((r) => [r.vendor_id, r]));
   return {
     properties: p.map((r) => ({ ...fromProperty(rowToProperty(r), r.status as PlaceStatus), test: !!r.is_test })),
-    vendors: v.map((r) => ({ ...fromVendor(rowToVendor(r)), test: !!r.is_test })),
+    vendors: v.map((r) => ({ ...fromVendor(rowToVendor(r)), test: !!r.is_test, products: c.get(String(r.id))?.products ?? 0, office: c.get(String(r.id))?.office ?? 0 })),
   };
 }
 

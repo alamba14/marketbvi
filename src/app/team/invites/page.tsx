@@ -137,6 +137,12 @@ export default function Invites() {
           Who it&rsquo;s for (optional)
           <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Chef Marco" className="mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal" />
         </label>
+        {group === "vendor" && (
+          <p className="mt-3 rounded-xl bg-sand/60 px-3 py-2 text-[14px]">
+            The QR only lets their people in. The vendor itself (days, drop point, minimum, bank, price list) is set up in{" "}
+            <Link href="/team/setup" className="font-semibold text-palm underline">Kitchens and vendors</Link>, where you can see if it&rsquo;s ready.
+          </p>
+        )}
         {ONE_PERSON_ROLES.includes(role) ? (
           <p className="mt-3 text-[14px] text-mist">
             {ROLE_LABEL[role]} sees money or every kitchen, so this invite is for 1 person and lasts 2 days. Show the QR to them only.

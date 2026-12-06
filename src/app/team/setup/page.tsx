@@ -6,7 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Pill, Screen, Title, cx } from "@/components/ui";
 import { usd } from "@/domain/money";
-import type { PlaceStatus, PropertySetup, VendorSetup } from "@/domain/setup";
+import { vendorChecklist, type PlaceStatus, type PropertySetup, type VendorSetup } from "@/domain/setup";
+import type { VendorSetupRow } from "@/data/supabase/setup";
 import type { Weekday } from "@/domain/types";
 import { dataSource } from "@/lib/supabase";
 
@@ -134,7 +135,48 @@ function PropertyForm({ start, isNew, onSaved, onCancel }: { start: PropertySetu
   );
 }
 
-function VendorForm({ start, isNew, onSaved, onCancel }: { start: VendorSetup; isNew: boolean; onSaved: () => void; onCancel: () => void }) {
+/** What's done and what's left for a vendor to take orders (consolidation, pay day, confirmations). */
+const SHORT_MISSING: Record<string, string> = {
+  "Delivery days, drop point and minimum": "days and drop point",
+  "Phone for the order desk and kitchens": "phone",
+  "Bank for pay day": "bank",
+  "Price list": "price list",
+  "Someone in the app to confirm orders": "office in the app",
+};
+
+function Checklist({ v, counts }: { v: VendorSetup; counts: { products: number; office: number } }) {
+  const c = vendorChecklist(v, counts);
+  return (
+    <div className={cx("mt-3 rounded-xl p-3", c.ready ? "bg-sea" : "bg-mango-soft")}>
+      <b className="block text-[15px]">{c.ready ? "Ready to take orders" : `${c.missing} thing${c.missing === 1 ? "" : "s"} left before orders`}</b>
+      <ul className="mt-1.5 space-y-1.5 text-[14px]">
+        {c.items.map((i) => (
+          <li key={i.label} className="flex gap-2">
+            <Icon name={i.ok ? "check" : "alert"} size={16} className={cx("mt-0.5 shrink-0", i.ok ? "text-palm" : "text-coral")} />
+            <span>
+              {i.label}
+              {!i.ok && (
+                <span className="block text-mist">
+                  {i.fix === "Import their price list" ? (
+                    <Link href="/team/catalog" className="font-semibold text-palm underline">Import their price list</Link>
+                  ) : i.fix.startsWith("Invite") ? (
+                    <>
+                      <Link href="/team/invites" className="font-semibold text-palm underline">Invite their office with a QR</Link>. Until then the order desk confirms by phone.
+                    </>
+                  ) : (
+                    i.fix
+                  )}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function VendorForm({ start, counts, isNew, onSaved, onCancel }: { start: VendorSetup; counts?: { products: number; office: number }; isNew: boolean; onSaved: () => void; onCancel: () => void }) {
   const [v, setV] = useState(start);
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof VendorSetup>(k: K, val: VendorSetup[K]) => setV((x) => ({ ...x, [k]: val }));
@@ -142,6 +184,7 @@ function VendorForm({ start, isNew, onSaved, onCancel }: { start: VendorSetup; i
   return (
     <Card className="mt-3">
       <h2 className="font-display text-[20px] font-bold">{isNew ? "New vendor" : v.name}</h2>
+      {!isNew && counts && <Checklist v={v} counts={counts} />}
       {isNew && (
         <label className={lbl}>
           Name
@@ -210,9 +253,9 @@ function VendorForm({ start, isNew, onSaved, onCancel }: { start: VendorSetup; i
 
 export default function Setup() {
   const [tab, setTab] = useState<"kitchens" | "vendors">("kitchens");
-  const [data, setData] = useState<{ properties: (PropertySetup & { test: boolean })[]; vendors: (VendorSetup & { test: boolean })[] } | null>(null);
+  const [data, setData] = useState<{ properties: (PropertySetup & { test: boolean })[]; vendors: VendorSetupRow[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ kind: "property"; p: PropertySetup; isNew: boolean } | { kind: "vendor"; v: VendorSetup; isNew: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ kind: "property"; p: PropertySetup; isNew: boolean } | { kind: "vendor"; v: VendorSetup; isNew: boolean; counts?: { products: number; office: number } } | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -245,7 +288,7 @@ export default function Setup() {
         {editing.kind === "property" ? (
           <PropertyForm start={editing.p} isNew={editing.isNew} onSaved={() => done("Saved. New orders use it straight away.")} onCancel={() => setEditing(null)} />
         ) : (
-          <VendorForm start={editing.v} isNew={editing.isNew} onSaved={() => done("Saved. New orders use it straight away. Import their products in Catalog import.")} onCancel={() => setEditing(null)} />
+          <VendorForm start={editing.v} counts={editing.counts} isNew={editing.isNew} onSaved={() => done("Saved. New orders use it straight away. Import their products in Catalog import.")} onCancel={() => setEditing(null)} />
         )}
       </Screen>
     );
@@ -303,18 +346,25 @@ export default function Setup() {
           <ul className="mt-2">
             {data.vendors.map((v) => (
               <li key={v.id}>
-                <button onClick={() => setEditing({ kind: "vendor", v, isNew: false })} className="my-2 block w-full rounded-card bg-white p-4 text-left">
+                <button onClick={() => setEditing({ kind: "vendor", v, isNew: false, counts: { products: v.products, office: v.office } })} className="my-2 block w-full rounded-card bg-white p-4 text-left">
                   <span className="flex items-start justify-between gap-2">
                     <b>
                       {v.name} <span className="font-normal text-mist">({v.short})</span>
                     </b>
-                    {v.test && <Pill tone="grey">Test</Pill>}
+                    <span className="flex gap-1.5">
+                      {v.test && <Pill tone="grey">Test</Pill>}
+                      {vendorChecklist(v, v).ready ? <Pill tone="palm">Ready</Pill> : <Pill tone="mango">{vendorChecklist(v, v).missing} to finish</Pill>}
+                    </span>
                   </span>
                   <span className="mt-1 block text-[13.5px] text-mist">
                     {v.dropPoints.map((d) => (d === "trellis_bay_barge" ? "Trellis Bay barge" : "Speedy's")).join(" + ")} ·{" "}
                     {DAYS.filter(({ d }) => v.deliveryDays.includes(d)).map((x) => x.label).join(" ")} · minimum {v.minimumOrder ? usd(v.minimumOrder) : "none"}
                   </span>
-                  <span className={cx("block text-[13.5px]", v.phone ? "text-mist" : "font-semibold text-coral")}>{v.phone ? `Phone ${v.phone}` : "No phone yet"}</span>
+                  {!vendorChecklist(v, v).ready && (
+                    <span className="block text-[13.5px] font-semibold text-coral">
+                      Missing: {vendorChecklist(v, v).items.filter((i) => !i.ok).map((i) => SHORT_MISSING[i.label.split(":")[0]] ?? i.label.toLowerCase()).join(", ")}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}

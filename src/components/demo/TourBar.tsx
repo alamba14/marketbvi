@@ -18,6 +18,7 @@ export function TourBar() {
   const [s, setS] = useState<TourState | null>(null);
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const [h, setH] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
   const path = usePathname();
@@ -36,7 +37,12 @@ export function TourBar() {
   const go = async (i: number, role = s.role) => {
     setBusy(true);
     setMenu(false);
-    await goToStep(i, role, (path) => router.push(path));
+    try {
+      await goToStep(i, role, (path) => router.push(path));
+      setErr(null);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
     setS(tourState());
     setBusy(false);
     window.scrollTo(0, 0);
@@ -77,6 +83,7 @@ export function TourBar() {
             </button>
           </div>
           <p className="mt-1 px-1 text-[14px] leading-[1.35] text-white/85">{step.line}</p>
+          {err && <p className="mt-1 px-1 text-[13.5px] font-semibold text-mango">That step couldn&rsquo;t open: {err}</p>}
           {step.yours && <p className="mt-1.5 rounded-lg bg-palm px-2.5 py-1.5 text-[14px] leading-[1.35] font-semibold">You: {step.yours}</p>}
 
           {menu && (

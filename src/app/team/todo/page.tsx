@@ -1,17 +1,29 @@
 "use client";
-// Order desk To do (design B v8–v9): every task in the order the day runs,
-// with priority filters, a Do next card, fix steps and the playbook.
+// Order desk To do (redesign 6/12): the day at a glance (one tile per stage), then one short row per task in
+// the order to do them. Tap a row for the details and actions; tap a stage to see only that stage.
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { FixSteps, LimitBox, PriChip, TaskCard } from "@/components/team/TaskCard";
-import { BLOCKS, dueInfo, PRIN, priOf, SCENARIOS, sortTasks, type Priority } from "@/components/team/tasks";
+import { BLOCKS, dueInfo, SCENARIOS, sortTasks, type Block } from "@/components/team/tasks";
 import { useTeam } from "@/components/team/useTeam";
 import { Chevron, Screen, Title, cx } from "@/components/ui";
 import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
 
+const SHORT: Record<Block, string> = {
+  confirm: "Vendors to confirm",
+  answer: "Chefs to answer",
+  drops: "Morning drops",
+  ferry: "Departures",
+  spanish: "Spanish Town",
+  gun: "Gun Creek",
+  problems: "Problems",
+  pay: "Pay day",
+};
+
 export default function TeamTodo() {
   const { tasks, now, orders, ctx } = useTeam();
-  const [pf, setPf] = useState<0 | Priority>(0);
+  const [stage, setStage] = useState<Block | null>(null);
+  const [openK, setOpenK] = useState<string | null | undefined>(undefined); // undefined = "Do next" open
   const [playbook, setPlaybook] = useState(false);
   const [pb, setPb] = useState<string | null>(null);
   const [doneOpen, setDoneOpen] = useState(false);
@@ -23,61 +35,70 @@ export default function TeamTodo() {
     .flatMap((o) => o.events.map((e) => ({ ...e, orderId: o.id })))
     .filter((e) => e.who.startsWith("MarketBVI") && todayISO(new Date(e.at)) === today)
     .sort((a, b) => b.at.localeCompare(a.at));
-  const nx = sortTasks(act, now)[0];
-  const vis = (k: (typeof tasks)[number]) => !pf || priOf(k, now) === pf;
-  const cnt = (n: Priority) => act.filter((t) => priOf(t, now) === n).length;
+  const sorted = sortTasks(tasks, now);
+  const nx = sorted[0];
   const late = act.filter((t) => dueInfo(t.due, now).st === "late").length;
   const soon = act.filter((t) => t.due && dueInfo(t.due, now).st === "now").length;
-  const pct = Math.round((done.length / Math.max(1, done.length + act.length)) * 100);
+  const isOpen = (k: string) => (openK === undefined ? k === nx?.k : openK === k);
+  const toggle = (k: string) => setOpenK(isOpen(k) ? null : k);
+
+  // The day at a glance: one tile per stage that has something on it, worst first in colour.
+  const stages = BLOCKS.map(([b, h, w]) => {
+    const ts = tasks.filter((t) => t.block === b);
+    const st = ts.some((t) => dueInfo(t.due, now).st === "late") ? "late" : ts.some((t) => t.due && dueInfo(t.due, now).st === "now") ? "now" : "later";
+    return { b, h, w, n: ts.length, st };
+  }).filter((x) => x.n > 0);
+  const shown = stage ? sorted.filter((t) => t.block === stage) : sorted;
 
   return (
     <Screen>
-      <Title kicker={formatDay(today)}>{act.length ? `${act.length} task${act.length > 1 ? "s" : ""} to do` : "All clear"}</Title>
-      <div className="mt-3 mb-0.5 h-2 overflow-hidden rounded bg-line">
-        <i className="block h-full rounded bg-palm" style={{ width: `${pct}%` }} />
-      </div>
-      <p className="text-[13.5px] text-mist">
-        {done.length} update{done.length === 1 ? "" : "s"} today
-        {late > 0 && (
-          <>
-            , <b className="text-coral">{late} late</b>
-          </>
-        )}
-        {soon > 0 && `, ${soon} due soon`}
+      <Title kicker={formatDay(today)}>{act.length ? `${act.length} to do` : "All clear"}</Title>
+      <p className="-mt-1 text-[14.5px] text-mist">
+        {late > 0 && <b className="text-coral">{late} late · </b>}
+        {soon > 0 && <b className="text-mango-ink">{soon} due soon · </b>}
+        {done.length} done today
       </p>
-      <div className="no-scrollbar mt-3.5 mb-1 flex gap-2 overflow-x-auto">
-        {([[0, "All", act.length], [1, "Urgent", cnt(1)], [2, "Today", cnt(2)], [3, "This week", cnt(3)]] as [0 | Priority, string, number][]).map(([n, l, c]) => (
-          <button key={n} onClick={() => setPf(n)} className={cx("min-h-10 shrink-0 rounded-full px-3.5 text-[14px] font-semibold", pf === n ? "bg-ink text-white" : "bg-white shadow-[inset_0_0_0_1px_var(--color-line)]")}>
-            {l}
-            <small className="ml-1 font-medium opacity-70">{c}</small>
-          </button>
-        ))}
-      </div>
 
-      {nx && vis(nx) && (
-        <ul>
-          <TaskCard t={nx} first ctx={ctx} />
-        </ul>
+      {stages.length > 0 && (
+        <div className="no-scrollbar -mx-5 mt-3.5 flex gap-2 overflow-x-auto px-5 pb-1" role="tablist" aria-label="Stages">
+          {stages.map((x) => (
+            <button
+              key={x.b}
+              role="tab"
+              aria-selected={stage === x.b}
+              onClick={() => {
+                setStage(stage === x.b ? null : x.b);
+                setOpenK(null);
+              }}
+              className={cx(
+                "min-h-[62px] w-[118px] shrink-0 rounded-2xl px-3 py-2 text-left",
+                stage === x.b ? "bg-ink text-white" : x.st === "late" ? "bg-coral-soft" : x.st === "now" ? "bg-mango-soft" : "bg-white",
+              )}
+            >
+              <b className={cx("block font-display text-[22px] leading-none", stage !== x.b && x.st === "late" && "text-coral")}>{x.n}</b>
+              <span className="mt-1 block text-[12.5px] leading-[1.2] font-semibold">{SHORT[x.b]}</span>
+            </button>
+          ))}
+        </div>
       )}
-      {BLOCKS.map(([b, h, w]) => {
-        const ts = sortTasks(tasks.filter((t) => t.block === b && t !== nx && vis(t)), now);
-        if (!ts.length) return null;
-        return (
-          <section key={b}>
-            <h3 className="mt-[26px] flex items-baseline justify-between text-[18px] font-bold tracking-[-0.01em]">
-              <span>{h}</span>
-              <small className="font-sans text-[13px] font-medium text-mist">{w}</small>
-            </h3>
-            <ul>
-              {ts.map((t) => (
-                <TaskCard key={t.k} t={t} ctx={ctx} />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+
+      {stage && (
+        <p className="mt-2 flex items-center justify-between text-[13.5px] text-mist">
+          <span>
+            {BLOCKS.find(([b]) => b === stage)?.[1]} · {BLOCKS.find(([b]) => b === stage)?.[2]}
+          </span>
+          <button onClick={() => setStage(null)} className="min-h-10 font-semibold text-palm">
+            Show all
+          </button>
+        </p>
+      )}
+
+      <ul className="mt-2">
+        {shown.map((t) => (
+          <TaskCard key={t.k} t={t} first={t === nx && !stage} ctx={ctx} expanded={isOpen(t.k)} onToggle={() => toggle(t.k)} />
+        ))}
+      </ul>
       {!tasks.length && <p className="py-6 text-mist">Nothing to do. New orders, drops and problems appear here as they happen.</p>}
-      {pf > 0 && !act.some(vis) && <p className="py-6 text-mist">Nothing {PRIN[pf as Priority].toLowerCase()} right now.</p>}
 
       <button onClick={() => setPlaybook(!playbook)} aria-expanded={playbook} className="mt-4 flex min-h-14 w-full items-center gap-2.5 border-b border-line px-0.5 py-4 text-left font-semibold">
         <span className="flex-1">When something goes wrong</span>

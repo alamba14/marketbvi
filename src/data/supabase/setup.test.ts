@@ -28,4 +28,11 @@ describe("kitchens and vendors setup on the real database", () => {
     const rw = (await listSetup(sql)).vendors.find((x) => x.id === "riteway")!;
     await expect(saveVendor(sql, { ...v, name: "Other", short: rw.short }, true)).rejects.toThrow("already uses the short code");
   });
+  it("counts each vendor's products and office people for the checklist", async () => {
+    const { sql } = await freshDb({ seed: true });
+    const { vendors } = await listSetup(sql);
+    const rw = vendors.find((v) => v.id === "riteway")!;
+    expect(rw.products).toBeGreaterThan(0);
+    expect(rw.office).toBe(0);
+  });
 });

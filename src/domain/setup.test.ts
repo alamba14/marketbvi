@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkProperty, checkVendor, idFor, type PropertySetup, type VendorSetup } from "./setup";
+import { checkProperty, checkVendor, idFor, type PropertySetup, type VendorSetup, vendorChecklist } from "./setup";
 
 const kitchen: PropertySetup = { name: " Bitter End ", kind: "hotel", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [3, 3, 1], payDayOfMonth: 5, approver: "GM Sam", backupApprover: "", bank: "FirstBank", phone: "340 1234", status: "active" };
 const vendor: VendorSetup = { name: "Island Fish Co.", short: "ifc", dropPoints: ["speedys_road_town"], deliveryDays: [1, 3, 5], minimumOrder: 150, phone: "340 5555", bankName: "CIBC", accountLast4: "1234" };
@@ -34,5 +34,16 @@ describe("setting up kitchens and vendors", () => {
     expect(() => checkProperty({ ...kitchen, deliveryPoint: "spanish_town_collect" })).toThrow("North Sound");
     expect(() => checkProperty({ ...kitchen, bank: "" })).toThrow("bank");
     expect(() => checkProperty({ ...kitchen, bargeDays: [0] })).toThrow("Sunday");
+  });
+});
+
+describe("vendor checklist: ready to take orders (6/12)", () => {
+  it("lists what's missing and is ready only when everything is there", () => {
+    const none = vendorChecklist({ ...vendor, phone: "", bankName: "" }, { products: 0, office: 0 });
+    expect(none.ready).toBe(false);
+    expect(none.missing).toBe(4); // phone, bank, price list, office
+    const all = vendorChecklist(vendor, { products: 12, office: 1 });
+    expect(all.ready).toBe(true);
+    expect(all.items.map((i) => i.label)).toContain("Price list: 12 products");
   });
 });

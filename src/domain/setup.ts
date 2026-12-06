@@ -39,6 +39,19 @@ export interface VendorSetup {
   accountLast4: string;
 }
 
+/** What a vendor needs before orders can flow through consolidation, pay day and the order desk.
+ *  The QR code only lets the vendor's people in: everything else is set up here first. */
+export function vendorChecklist(v: VendorSetup, c: { products: number; office: number }) {
+  const items = [
+    { ok: v.deliveryDays.length > 0 && v.dropPoints.length > 0, label: "Delivery days, drop point and minimum", fix: "Fill them in below" },
+    { ok: !!v.phone.trim(), label: "Phone for the order desk and kitchens", fix: "Add their phone below" },
+    { ok: !!v.bankName.trim() && /^\d{4}$/.test(v.accountLast4), label: "Bank for pay day", fix: "Add bank and last 4 below" },
+    { ok: c.products > 0, label: c.products ? `Price list: ${c.products} product${c.products === 1 ? "" : "s"}` : "Price list", fix: "Import their price list" },
+    { ok: c.office > 0, label: c.office ? `Office in the app: ${c.office} ${c.office === 1 ? "person" : "people"}` : "Someone in the app to confirm orders", fix: "Invite their office with a QR. Until then the order desk confirms by phone" },
+  ];
+  return { items, ready: items.every((i) => i.ok), missing: items.filter((i) => !i.ok).length };
+}
+
 /** "Saba Rock" → "saba-rock" (ids never change once made). */
 export const idFor = (name: string) =>
   name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
