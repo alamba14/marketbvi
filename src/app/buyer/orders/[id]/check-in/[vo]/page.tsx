@@ -37,6 +37,7 @@ import { isInlinePhoto } from "@/lib/photos";
 import {
   dropWaiting,
   isNoSignal,
+  listCheckInCopies,
   readCheckInCopy,
   saveForLater,
   sendWaiting,
@@ -105,14 +106,19 @@ export default function CheckInPage() {
   const outbox = useOutbox((s) => s.items);
   // Other deliveries on this order still to check in (their screens are kept on the phone too), so a second
   // vendor arriving at the same time can be checked in with no signal straight from here.
-  const others = (data?.vendorOrders ?? []).filter((v) => v.id !== voId && readyToCheckIn(v) && !outbox.some((i) => i.voId === v.id));
+  // Also deliveries of the kitchen's other orders on this phone (a second order on the same boat).
   const nameOf = (v: { id: string; vendorId: string }) =>
     vendors.find((x) => x.id === v.vendorId)?.name ?? readCheckInCopy(v.id)?.vendor?.name ?? "the next vendor";
+  const [kept] = useState(() => (typeof window === "undefined" ? [] : listCheckInCopies()));
+  const others = [
+    ...(data?.vendorOrders ?? []).filter((v) => v.id !== voId && readyToCheckIn(v)).map((v) => ({ voId: v.id, orderId: id, name: nameOf(v) })),
+    ...kept.filter((k) => k.orderId !== id && k.vo.propertyId === data?.order.propertyId && readyToCheckIn(k.vo)).map((k) => ({ voId: k.voId, orderId: k.orderId, name: `${k.vendorName} (${k.orderId})` })),
+  ].filter((o) => !outbox.some((i) => i.voId === o.voId));
   const nextUp = others.length > 0 && (
     <div className="mt-4">
-      {others.map((v) => (
-        <ButtonLink key={v.id} full className="mt-2" href={`/buyer/orders/${id}/check-in/${v.id}`}>
-          Check in {nameOf(v)} next
+      {others.map((o) => (
+        <ButtonLink key={o.voId} full className="mt-2" href={`/buyer/orders/${o.orderId}/check-in/${o.voId}`}>
+          Check in {o.name} next
         </ButtonLink>
       ))}
     </div>

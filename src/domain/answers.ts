@@ -41,7 +41,10 @@ export function nineThirtyChoice(line: OrderLine): AnswerChoice | null {
 
 /** The 9:30 pm deadline for a vendor order: the evening before its ORIGINAL delivery day. */
 export function answerDeadline(vo: VendorOrder, s = plannerSettings): Date {
-  return tortolaInstant(eveningBefore(vo.shipment.deliveryDate), s.changesAnswerBy);
+  const usual = tortolaInstant(eveningBefore(vo.shipment.deliveryDate), s.changesAnswerBy);
+  // Confirmed late: the kitchen still gets time to see and answer the changes before the 9:30 rule applies.
+  const late = vo.confirmedAt ? new Date(Date.parse(vo.confirmedAt) + s.lateChangesAnswerMinutes * 60_000) : null;
+  return late && late > usual ? late : usual;
 }
 
 /** Changes still waiting for the chef. */

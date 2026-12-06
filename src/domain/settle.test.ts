@@ -167,6 +167,13 @@ describe("month statement and pay run", () => {
     }
   });
 
+  it("approved after pay day: the bank file carries the approval day, never a past date (round 4)", async () => {
+    await decemberWithHeldCredit();
+    vi.setSystemTime(new Date("2027-01-08T14:00:00Z")); // Friday 08/01, after Saba Rock's pay day
+    const run = await mockRepo.approvePaymentRun("saba-rock", "2026-12", { who: "Kim" });
+    expect(run.payDate).toBe("2027-01-08");
+  });
+
   it("approve once → bank file → sent → each vendor marks received", async () => {
     await decemberWithHeldCredit();
     vi.setSystemTime(new Date("2027-01-04T14:00:00Z"));
@@ -196,3 +203,4 @@ describe("month statement and pay run", () => {
     expect(st.toPay).toBe(89);
   });
 });
+

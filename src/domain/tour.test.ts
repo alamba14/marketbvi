@@ -9,7 +9,7 @@ describe("how an order moves (tour)", () => {
   });
   it("roles do only their own jobs", () => {
     const mine = (r: Role) => tourFor(r).filter((s) => s.mine).map((s) => s.id);
-    expect(mine("chef")).toEqual(["order", "answer", "checkin"]);
+    expect(mine("chef")).toEqual(["order", "answer", "handover", "checkin"]);
     expect(mine("receiver")).toEqual(["checkin"]);
     expect(mine("driver")).toEqual(["handover"]);
     expect(mine("vendor_staff")).not.toContain("credit");
@@ -20,6 +20,7 @@ describe("how an order moves (tour)", () => {
     const text = JSON.stringify(TOUR_STEPS);
     expect(text).toContain("6 pm");
     expect(text).toContain("9:30 pm");
-    expect(text).toContain("$35.00 per trip");
+    expect(text).toContain("$35.00 up to 3 boxes");
+    expect(tourFor("driver").find((s) => s.id === "handover")!.yours).not.toContain("$"); // the driver never sees money
   });
 });

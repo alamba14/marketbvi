@@ -16,6 +16,7 @@ const SHORT: Record<Block, string> = {
   ferry: "Departures",
   spanish: "Spanish Town",
   gun: "Gun Creek",
+  checkin: "Check-ins",
   problems: "Problems",
   pay: "Pay day",
 };

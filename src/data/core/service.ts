@@ -382,7 +382,7 @@ const service: MarketService = {
       // The driver collected at Spanish Town but the desk hadn't marked the ferry as left: the ferry clearly left,
       // so record it with the drop count (it was on the boat), then the collection.
       if (e.stage === "dropped" && Date.parse(at) < earliestDrop(vo).getTime())
-        throw new Error(`Too early: drops for ${formatDay(vo.shipment.deliveryDate)} are recorded from ${friendlyTime(plannerSettings.orderCutoff)} the evening before`);
+        throw new Error(`Too early: drops for ${formatDay(vo.shipment.deliveryDate)} are recorded from the day before`);
       let base = vo;
       if (e.stage === "collected" && nextStage(vo) === "departed") {
         base = recordCheckpoint(vo, { stage: "departed", count: lastCount(vo), at, by: `${actor.who} (ferry arrived)` }).vo;
@@ -413,10 +413,10 @@ const service: MarketService = {
           id: `P-${Date.now().toString(36)}-${problems.length}`,
           kind: "count_off", orderId: vo.orderId, vendorOrderId: vo.id, propertyId: vo.propertyId, stage: e.stage,
           expected, got: e.count,
-          text: `${vendor.name} → ${property.name}: ${e.count} of ${expected} boxes at "${label}" (packed ${packedCount(vo)})`,
+          text: `${vendor.name} → ${property.name}: ${e.count} counted, ${expected} expected at "${label}" (packed ${packedCount(vo)})`,
           createdAt: at, dueBy: new Date(Date.parse(at) + deliverySettings.problemFixHours * 3600_000).toISOString(), status: "open",
         });
-        push(vo.orderId, `Box count off at ${label}: ${e.count} of ${expected}. The order desk is on it.`);
+        push(vo.orderId, `Box count off at ${label}: ${e.count} counted, ${expected} expected. The order desk is on it.`);
       }
     }
     for (const [k, vos] of departedByOrderProperty) {

@@ -9,7 +9,7 @@ import { getRepo, type CheckpointEntry } from "@/data/repo";
 import type { CheckInInput } from "@/domain/delivery";
 import type { Order, Product, Vendor, VendorOrder } from "@/domain/types";
 import { isInlinePhoto, newPhotoName, PHOTO_BUCKET } from "@/lib/photos";
-import { activeSource, supabaseBrowser } from "@/lib/supabase";
+import { activeSource, inTour, supabaseBrowser } from "@/lib/supabase";
 
 /** True when a failed call means "no signal" rather than "the server said no". */
 export function isNoSignal(e: unknown): boolean {
@@ -23,7 +23,8 @@ export interface CheckInCopy {
   products: Product[];
   savedAt: string;
 }
-const copyKey = (voId: string) => `mbvi:checkin:${voId}`;
+// The walkthrough's example deliveries keep their own copies, so they never touch a real delivery's copy.
+const copyKey = (voId: string) => (inTour() ? `mbvi:tour:checkin:${voId}` : `mbvi:checkin:${voId}`);
 
 export function keepCheckInCopy(data: CheckInCopy["data"], vendors: Vendor[], products: Product[]) {
   try {
@@ -39,6 +40,25 @@ export function keepCheckInCopy(data: CheckInCopy["data"], vendors: Vendor[], pr
   } catch {
     /* storage full or blocked: check-in still works with signal */
   }
+}
+
+/** Every delivery kept on this phone for check-in (any order of the kitchen), for "check in … next" with no signal. */
+export function listCheckInCopies(): { voId: string; orderId: string; vendorName: string; vo: CheckInCopy["data"]["vendorOrders"][number] }[] {
+  const out: { voId: string; orderId: string; vendorName: string; vo: CheckInCopy["data"]["vendorOrders"][number] }[] = [];
+  try {
+    const prefix = copyKey("");
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k?.startsWith(prefix)) continue;
+      const voId = k.slice(prefix.length);
+      const copy = JSON.parse(localStorage.getItem(k) ?? "null") as CheckInCopy | null;
+      const vo = copy?.data.vendorOrders.find((v) => v.id === voId);
+      if (copy && vo) out.push({ voId, orderId: vo.orderId, vendorName: copy.vendor?.name ?? "the next vendor", vo });
+    }
+  } catch {
+    /* storage blocked */
+  }
+  return out;
 }
 
 export function readCheckInCopy(voId: string): CheckInCopy | null {
@@ -73,6 +93,7 @@ export const useOutbox = create<{ items: Waiting[]; sending: boolean }>()(
 );
 
 export function saveForLater(w: Omit<Waiting, "savedAt">) {
+  if (inTour()) return; // example data is never queued with the real check-ins
   const savedAt = new Date().toISOString();
   useOutbox.setState((s) => ({ items: [...s.items.filter((i) => i.voId !== w.voId), { ...w, input: { ...w.input, offlineAt: savedAt }, savedAt }] }));
 }
@@ -102,6 +123,7 @@ export interface WaitingCounts {
 export const useCountsOutbox = create<{ items: WaitingCounts[] }>()(persist(() => ({ items: [] as WaitingCounts[] }), { name: "mbvi-outbox-counts" }));
 
 export function saveCountsForLater(w: Omit<WaitingCounts, "savedAt" | "id">) {
+  if (inTour()) return;
   useCountsOutbox.setState((s) => ({ items: [...s.items, { ...w, id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, savedAt: new Date().toISOString() }] }));
 }
 
@@ -122,7 +144,10 @@ async function sendCounts(): Promise<void> {
 }
 
 /** Send everything waiting. Stops at the first "no signal"; a refusal is kept with its reason. */
+/** Never while the walkthrough runs: its screens use example data, and the real check-ins waiting on this phone
+ *  must go to the live app, not into the example. */
 export async function sendWaiting(): Promise<void> {
+  if (inTour()) return;
   await sendCounts();
   const { items, sending } = useOutbox.getState();
   if (sending || !items.some((i) => !i.failed)) return;

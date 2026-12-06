@@ -7,7 +7,7 @@
 // Pure rules — no I/O.
 import { answerDeadline, finalGoods } from "./answers";
 import { chargesForVendorOrders } from "./confirm";
-import { addDays, formatDay, weekdayOf } from "./dates";
+import { addDays, formatDay, todayISO, weekdayOf } from "./dates";
 import { cents, serviceAdjustment } from "./money";
 import type { CardCharge, PaymentLine, PaymentRun, Property, Vendor, VendorOrder } from "./types";
 
@@ -213,7 +213,8 @@ export function buildPaymentRun(property: Property, month: string, vendors: Vend
     id: `PR-${property.id}-${month}`,
     propertyId: property.id,
     month,
-    payDate: payDateFor(property, month),
+    // Approved after pay day: the bank file carries today's date, never a date the bank would refuse as past.
+    payDate: [payDateFor(property, month), todayISO(new Date(at))].sort().pop()!,
     approvedAt: at,
     approvedBy: by,
     lines,

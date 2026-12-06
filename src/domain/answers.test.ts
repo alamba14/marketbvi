@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockRepo } from "../data/mock/mockRepo";
 import { properties, products, vendors } from "../data/mock/seed";
-import { answerLine, applyNineThirtyRule, choicesFor, elsewhereOptions, finalGoods, nineThirtyDue, orderPendingCount, pendingCount } from "./answers";
+import { answerDeadline, answerLine, applyNineThirtyRule, choicesFor, elsewhereOptions, finalGoods, nineThirtyDue, orderPendingCount, pendingCount } from "./answers";
 import { draftConfirmation } from "./confirm";
 import type { VendorOrder } from "./types";
 
@@ -151,5 +151,14 @@ describe("repo: chef answers", () => {
     const next = await mockRepo.confirmVendorOrder("gourmet-foods", gf.id, input, { who: "GF" });
     expect(next.lines[1].answer).toBeNull();
     expect(pendingCount(next)).toBe(2);
+  });
+});
+
+describe("late confirmation still gets an answer window (round 4)", () => {
+  it("9:30 pm the evening before, or an hour after a late confirmation", () => {
+    const vo = { shipment: { deliveryDate: "2026-12-08" }, confirmedAt: "2026-12-07T20:00:00Z" } as unknown as VendorOrder; // 4 pm: on time
+    expect(answerDeadline(vo).toISOString()).toBe("2026-12-08T01:30:00.000Z"); // Mon 9:30 pm Tortola
+    const late = { ...vo, confirmedAt: "2026-12-08T02:15:00Z" } as VendorOrder; // 10:15 pm
+    expect(answerDeadline(late).toISOString()).toBe("2026-12-08T03:15:00.000Z"); // 11:15 pm
   });
 });

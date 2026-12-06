@@ -37,7 +37,7 @@ export const TOUR_STEPS: TourStep[] = [
     title: "Vendor confirms",
     line: `Check each line, weigh, count boxes, confirm by ${t(plannerSettings.vendorConfirmBy)}.`,
     you: {
-      vendor_admin: "Change what you must, count boxes, tap Confirm.",
+      vendor_admin: "Change what you must, count the boxes, then tap Confirm.",
       vendor_staff: "Pack, weigh, count boxes, tap Confirm. Prices are for your office.",
       order_desk: `Not confirmed by ${t(plannerSettings.orderDeskCallAt)}: call the vendor.`,
     },
@@ -66,8 +66,11 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "handover",
     title: "Hand-over at Gun Creek",
-    line: `Driver hands the boxes to the property's boat around ${t(speedys.normal.gunCreek)}. ${usd(feeSettings.gunCreekBase)} per trip, up to ${feeSettings.gunCreekIncludedBoxes} boxes.`,
-    you: { driver: `Count with the boat, tap Handed over. No boat after ${deliverySettings.gunCreekWaitMinutes} min: call it.` },
+    line: `The driver collects at Spanish Town and hands the boxes to the property's boat around ${t(speedys.normal.gunCreek)}.`,
+    you: {
+      driver: `Count with the boat, tap Hand over. No boat after ${deliverySettings.gunCreekWaitMinutes} min: tap No boat yet.`,
+      ...each(ORDERERS, `One Gun Creek fee per trip: ${usd(feeSettings.gunCreekBase)} up to ${feeSettings.gunCreekIncludedBoxes} boxes.`),
+    },
   },
   {
     id: "checkin",

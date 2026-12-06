@@ -125,7 +125,7 @@ async function world(day: string, upTo: "placed" | "confirmed" | "answered" | "d
   return { order, rw, fd };
 }
 
-const sessions = {
+const SESSIONS = {
   chef: { kind: "buyer", propertyId: P, userName: "Chef Marco", roles: ["chef"] },
   receiver: { kind: "buyer", propertyId: P, userName: "Receiving, Ravi", roles: ["receiver"] },
   accounts: { kind: "buyer", propertyId: P, userName: "Accounts, Kim", roles: ["accounts"] },
@@ -134,8 +134,10 @@ const sessions = {
   driver: { kind: "driver", userName: "Driver, Leroy", roles: ["driver"] },
 } satisfies Record<string, Session>;
 
-/** Build step `i`'s example world; returns whose screen to show and where. */
-async function prepare(i: number): Promise<{ session: Session; path: string }> {
+/** Build step `i`'s example world; returns whose screen to show and where. Packing staff see their own
+ *  (no prices, no payments) vendor screens. */
+async function prepare(i: number, role: Role): Promise<{ session: Session; path: string }> {
+  const sessions = { ...SESSIONS, vendor: { ...SESSIONS.vendor, roles: [role === "vendor_staff" ? "vendor_staff" : "vendor_admin"] as Role[] } };
   const id = TOUR_STEPS[i].id;
   await mockRepo.resetDemo();
   const next = deliveryDayOptions(new Date())[0];
@@ -198,7 +200,7 @@ export async function goToStep(i: number, role: Role | undefined, open: (path: s
     ? { ...was, step: i, role: role ?? was.role }
     : { role: role ?? "chef", step: i, real: useSession.getState().session, carts: useCart.getState().carts };
   localStorage.setItem(TOUR_KEY, JSON.stringify(state)); // from here this browser uses example data
-  const { session, path } = await prepare(i);
+  const { session, path } = await prepare(i, state.role);
   useSession.getState().signIn(session);
   open(path);
 }

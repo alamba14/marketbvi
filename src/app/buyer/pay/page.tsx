@@ -108,6 +108,12 @@ export default function Pay() {
       )
     : [];
   const toPay = statements.reduce((n, s) => n + s.toPay, 0);
+  // Vendors owed money with no bank details: the bank can't pay them, so approval waits for MarketBVI to add them.
+  const noBank = statements
+    .filter((s) => s.toPay > 0)
+    .map((s) => vendors.find((v) => v.id === s.vendorId))
+    .filter((v) => v && (!v.bankName || !v.accountMasked))
+    .map((v) => v!.name);
   const status = month ? runStatus(property, month, run, today) : "open";
   const waiting = statements.reduce((n, s) => n + s.waiting.length, 0);
 
@@ -374,9 +380,14 @@ export default function Pay() {
               <TwoStepGate what={run ? "send the payment" : "approve payments"}>
                 {!run ? (
                   <>
+                    {noBank.length > 0 && (
+                      <p className="mb-2 rounded-xl bg-coral-soft px-3 py-2 text-[14px] font-semibold text-coral">
+                        {noBank.join(", ")} {noBank.length === 1 ? "has" : "have"} no bank details yet. MarketBVI is adding them; you can approve once they&rsquo;re in.
+                      </p>
+                    )}
                     <Button
                       size="big"
-                      disabled={toPay <= 0}
+                      disabled={toPay <= 0 || noBank.length > 0}
                       onClick={() =>
                         act(() =>
                           getRepo().approvePaymentRun(propertyId, month, actor),
@@ -387,7 +398,7 @@ export default function Pay() {
                       {nVend === 1 ? "" : "s"}
                     </Button>
                     <p className="text-center text-[13.5px] text-mist">
-                      Approve by noon {formatDay(pay)}. Your bank
+                      {today > pay ? `Pay day was ${formatDay(pay)}: approve now.` : `Approve by noon ${formatDay(pay)}.`} Your bank
                       {property.bank ? ` (${property.bank})` : ""} sends each vendor its amount.
                       {property.approver && ` Approver ${property.approver}`}
                       {property.approver && property.backupApprover && `, backup ${property.backupApprover}`}

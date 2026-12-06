@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { sendWaiting, useCountsOutbox, useOutbox } from "@/state/offlineCheckIn";
 import { useHydrated } from "@/state/stores";
+import { inTour } from "@/lib/supabase";
 
 export function OutboxSync() {
   const hydrated = useHydrated();
@@ -28,7 +29,7 @@ export function OutboxBanner() {
   const hydrated = useHydrated();
   const { items, sending } = useOutbox();
   const counts = useCountsOutbox((s) => s.items);
-  if (!hydrated || (!items.length && !counts.length)) return null;
+  if (!hydrated || inTour() || (!items.length && !counts.length)) return null; // real check-ins: not on example screens
   const failed = items.filter((i) => i.failed);
   const waiting = items.filter((i) => !i.failed);
   return (

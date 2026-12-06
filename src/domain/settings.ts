@@ -22,6 +22,8 @@ export const plannerSettings = {
   vendorConfirmBy: "20:00",
   orderDeskCallAt: "20:15", // unconfirmed vendors become "Late — call now"
   changesAnswerBy: "21:30",
+  /** A vendor that confirms late (after the answer deadline) still gives the kitchen this long to answer its changes. */
+  lateChangesAnswerMinutes: 60,
   chefCallAt: "21:00", // chefs with unanswered changes get a call
   lookaheadDays: 7,
 } as const;

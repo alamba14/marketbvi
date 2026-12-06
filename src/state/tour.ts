@@ -30,6 +30,13 @@ export function exitTour() {
     else useSession.getState().signOut();
   }
   localStorage.removeItem(TOUR_KEY);
+  // Throw away the example data and its check-in copies.
+  try {
+    localStorage.removeItem("mbvi-tour-v1");
+    for (const k of Object.keys(localStorage)) if (k.startsWith("mbvi:tour:")) localStorage.removeItem(k);
+  } catch {
+    /* storage blocked */
+  }
   // Back to their own Home, reloaded so every screen reads the live data again.
   const home = s?.real ? { buyer: "/buyer", vendor: "/vendor", team: "/team", driver: "/driver" }[s.real.kind] : "/";
   window.location.assign(home);

@@ -340,13 +340,30 @@ export function TaskCard({ t, first, ctx, expanded = true, onToggle }: { t: Task
       break;
     case "card":
       actions = (
-        <button className={main} onClick={() => act(() => repo.retryCharge(t.charge!.id, ctx.actor), "Charge retried")}>
+        <button
+          className={main}
+          onClick={async () => {
+            setMsg(null);
+            try {
+              const c = await repo.retryCharge(t.charge!.id, ctx.actor);
+              setMsgBad(c.status !== "charged");
+              setMsg(c.status === "charged" ? "Charge went through ✓" : "Still declined: call the kitchen about their card");
+            } catch (e) {
+              setMsgBad(true);
+              setMsg(e instanceof Error ? e.message : "Something went wrong");
+            }
+          }}
+        >
           Retry the charge
         </button>
       );
       break;
     case "pay":
-      actions = (
+      actions = t.noBank ? (
+        <Link className={main} href="/team/setup">
+          Add {t.noBank.name}&rsquo;s bank
+        </Link>
+      ) : (
         <>
           <button className={main} onClick={() => run("remindPay")}>
             Remind approver

@@ -11,7 +11,7 @@ import { payDateFor, runStatus, statementsFor } from "@/domain/settle";
 import type { CardCharge, Order, PaymentRun, Problem, Property, Vendor, VendorOrder } from "@/domain/types";
 
 export type Kind = "confirm" | "answer" | "drops" | "ferry" | "barge" | "collect" | "handover" | "count" | "noboat" | "checkin" | "credit" | "decide" | "card" | "pay";
-export type Block = "confirm" | "answer" | "drops" | "ferry" | "spanish" | "gun" | "problems" | "pay";
+export type Block = "confirm" | "answer" | "drops" | "ferry" | "spanish" | "gun" | "checkin" | "problems" | "pay";
 export type Priority = 1 | 2 | 3;
 
 export interface Task {
@@ -30,6 +30,8 @@ export interface Task {
   credit?: { vo: VendorOrder; id: string; amount: number };
   charge?: CardCharge;
   pay?: { property: Property; month: string; total: number };
+  /** A vendor kitchens owe money to, with no bank details: pay day can't be approved until it's added. */
+  noBank?: Vendor;
 }
 
 export const PRI: Record<Kind, Priority> = {
@@ -46,6 +48,7 @@ export const BLOCKS: [Block, string, string][] = [
   ["ferry", "Departures", `${speedys.normal.sails} ferry, barges`],
   ["spanish", "Spanish Town pickup", `about ${speedys.normal.spanishTown}`],
   ["gun", "Gun Creek hand-overs", `${speedys.normal.gunCreek}, wait ${deliverySettings.gunCreekWaitMinutes} min`],
+  ["checkin", "Kitchens to check in", "after the hand-over"],
   ["problems", "Problems to fix", `within ${deliverySettings.problemFixHours} h`],
   ["pay", "Pay day", "approve by noon"],
 ];
@@ -164,7 +167,7 @@ export function buildTasks(d: TeamData): Task[] {
   for (const [oid, xs] of group(live.filter(readyToCheckIn), (v) => v.orderId)) {
     const at = arrivedAt(xs[0]);
     T.push({
-      k: `ci-${oid}`, kind: "checkin", block: "problems", vos: xs, orderIds: [oid], propertyId: xs[0].propertyId,
+      k: `ci-${oid}`, kind: "checkin", block: "checkin", vos: xs, orderIds: [oid], propertyId: xs[0].propertyId,
       due: at ? new Date(at.getTime() + deliverySettings.checkInReminderHours * 3600_000) : null,
       title: `${pName(xs[0].propertyId)} hasn't checked in`,
       sub: `${oid} arrived. Remind after ${deliverySettings.checkInReminderHours} hours; accepted by itself after ${deliverySettings.autoAcceptHours} h`,
@@ -210,6 +213,23 @@ export function buildTasks(d: TeamData): Task[] {
       due: tortolaInstant(payDateFor(property, month), "12:00"),
       title: `${pName(pid)}: approve ${usd(total)}`,
       sub: `Approver ${property.approver}, backup ${property.backupApprover}`,
+    });
+  }
+  // 9. Vendors owed money with no bank details: pay day can't pay them, so add the bank before it.
+  for (const v of d.vendors.filter((x) => !x.bankName || !x.accountMasked)) {
+    const owed = d.vos.filter((x) => x.vendorId === v.id && x.status !== "removed" && !d.runs.some((r) => r.propertyId === x.propertyId && r.month === x.shipment.deliveryDate.slice(0, 7)));
+    if (!owed.length) continue;
+    const kitchens = [...new Set(owed.map((x) => pName(x.propertyId)))];
+    const firstPay = owed
+      .map((x) => d.props.find((p) => p.id === x.propertyId))
+      .filter((p): p is Property => !!p)
+      .map((p) => payDateFor(p, owed.find((x) => x.propertyId === p.id)!.shipment.deliveryDate.slice(0, 7)))
+      .sort()[0];
+    T.push({
+      k: `nobank-${v.id}`, kind: "pay", block: "pay", vos: [], orderIds: [...new Set(owed.map((x) => x.orderId))], vendorId: v.id, noBank: v,
+      due: firstPay ? tortolaInstant(addDays(firstPay, -2), "12:00") : null,
+      title: `${v.name} has no bank details`,
+      sub: `${kitchens.join(", ")} can't approve pay day until they're added`,
     });
   }
   return T;
