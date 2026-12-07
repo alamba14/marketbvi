@@ -47,7 +47,7 @@ const byName: [string, string][] = [
 ];
 
 const byCategory: Record<Category, string> = {
-  produce: "lettuce", meat: "steak", seafood: "fish", dairy: "cheese", dry: "grain", bakery: "bread", beverage: "water", wine_spirits: "wine", frozen: "ice",
+  produce: "lettuce", meat: "steak", seafood: "fish", dairy: "cheese", dry: "grain", bakery: "bread", beverage: "water", wine_spirits: "wine", frozen: "ice", supplies: "box",
 };
 
 function keyFor(name: string | undefined, category: Category): string {

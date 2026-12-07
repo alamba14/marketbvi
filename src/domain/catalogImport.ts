@@ -69,6 +69,7 @@ export function categoryFor(r: CatalogRow): Category {
 }
 
 function fromCategory(c: string): Category | null {
+  if (has(c, "equipment", "disposable", "supplies", "uniform", "consumable", "hardware", "dinnerware", "cleaning", "packaging")) return "supplies";
   if (has(c, "frozen")) return "frozen";
   if (has(c, "wine", "spirit", "liquor", "rum", "vodka", "gin", "whisk", "tequila", "champagne", "sparkling", "vermouth", "sake", "liqueur", "prosecco", "port", "sherry", "brandy", "cognac")) return "wine_spirits";
   if (has(c, "beer", "water", "soda", "juice", "beverage", "drink", "mixer", "seltzer", "cider")) return "beverage";

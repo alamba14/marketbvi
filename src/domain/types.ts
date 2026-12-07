@@ -17,7 +17,8 @@ export type DropPoint = "speedys_road_town" | "trellis_bay_barge";
 /** How a property receives Speedy's boxes. */
 export type DeliveryPoint = "gun_creek" | "spanish_town_collect";
 
-export type Category = "produce" | "meat" | "seafood" | "dairy" | "dry" | "bakery" | "beverage" | "wine_spirits" | "frozen";
+/** "supplies" (7/12, founder): kitchen equipment, disposables, cleaning, uniforms, in-room supplies. */
+export type Category = "produce" | "meat" | "seafood" | "dairy" | "dry" | "bakery" | "beverage" | "wine_spirits" | "frozen" | "supplies";
 
 export interface Property {
   id: string;

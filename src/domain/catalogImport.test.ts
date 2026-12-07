@@ -58,3 +58,10 @@ describe("vendor catalog import", () => {
     expect(plan.vendors.map((v) => v.id)).toEqual(["mangia"]);
   });
 });
+
+describe("supplies category (7/12)", () => {
+  it("kitchen equipment, disposables and supplies go to Supplies", () => {
+    for (const category of ["supplies", "Kitchen Equipment", "Disposables", "Restaurant Supplies"])
+      expect(categoryFor({ vendor: "Gourmet Foods", product: "Airpot Jug 2.5L", category })).toBe("supplies");
+  });
+});

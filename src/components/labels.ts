@@ -10,4 +10,5 @@ export const categoryLabel: Record<Category, string> = {
   beverage: "Beverages",
   wine_spirits: "Wine & spirits",
   frozen: "Frozen",
+  supplies: "Supplies",
 };
