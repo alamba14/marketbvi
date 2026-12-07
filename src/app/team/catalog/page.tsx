@@ -32,11 +32,16 @@ export default function CatalogImport() {
     if (!text) return;
     setBusy(true);
     setError(null);
-    const res = await fetch("/api/catalog/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ csv: text, apply }) });
-    const body = await res.json();
-    setBusy(false);
-    if (!res.ok) return setError(body.error);
-    setSum(body);
+    try {
+      const res = await fetch("/api/catalog/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ csv: text, apply }) });
+      const body = await res.json().catch(() => ({ error: `The server didn't answer properly (${res.status}). Try again in a minute.` }));
+      if (!res.ok) return setError(body.error ?? "Import failed. Try again in a minute.");
+      setSum(body);
+    } catch {
+      setError("No connection to the server. Check the signal and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (dataSource !== "supabase")
@@ -80,7 +85,16 @@ export default function CatalogImport() {
         </label>
       </Card>
 
-      {error && <p className="my-3 rounded-xl bg-coral-soft px-3 py-2.5 text-[14px] font-semibold text-coral">{error}</p>}
+      {error && (
+        <p className="my-3 rounded-xl bg-coral-soft px-3 py-2.5 text-[14px] font-semibold text-coral">
+          {error}{" "}
+          {csv && !busy && (
+            <button onClick={() => send(false)} className="underline">
+              Try again
+            </button>
+          )}
+        </p>
+      )}
       {busy && <p className="my-3 text-mist">Reading the file…</p>}
 
       {sum && (

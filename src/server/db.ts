@@ -8,14 +8,30 @@ type PgTx = postgres.TransactionSql;
 
 let client: Pg | null = null;
 
+/** The session pooler allows a limited number of connections (15). When they're all briefly in use, wait and
+ *  try again instead of failing the request (7/12: a catalog import failed this way). Only before any work
+ *  was done: a full pool refuses the connection itself. */
+const poolFull = (e: unknown) => /max clients reached|EMAXCONNSESSION/i.test(String((e as Error)?.message ?? e));
+async function withRoom<T>(f: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await f();
+    } catch (e) {
+      if (!poolFull(e) || i >= 5) throw e;
+      await new Promise((r) => setTimeout(r, 250 * 2 ** i)); // 0.25, 0.5, 1, 2, 4 s
+    }
+  }
+}
+
 function adapter(db: Pg | PgTx, inTx: boolean): Sql {
   return {
     async query(text, params) {
-      return (await db.unsafe(text, (params ?? []) as never[])) as never[];
+      if (inTx) return (await db.unsafe(text, (params ?? []) as never[])) as never[];
+      return withRoom(async () => (await db.unsafe(text, (params ?? []) as never[])) as never[]);
     },
     async transaction(fn) {
       if (inTx) return fn(adapter(db, true));
-      return (db as Pg).begin((tx) => fn(adapter(tx, true))) as never;
+      return withRoom(() => (db as Pg).begin((tx) => fn(adapter(tx, true))) as never);
     },
   };
 }
@@ -34,6 +50,8 @@ export function serverSql(): Sql {
   // pooler (port 6543) never answers the Flush, so every query with a text parameter hung until the
   // function timed out. The *session* pooler (port 5432, same host and login) speaks the full protocol.
   // Small pool, short idle time: each serverless instance gives its connection back quickly.
-  client ??= postgres(sessionPooler(url), { prepare: false, max: 2, idle_timeout: 5, max_lifetime: 60, connect_timeout: 10 });
+  // Two connections per instance at most, given back after 2 s idle, so the pooler's 15 session slots are
+  // shared across instances; a full pool is waited out (withRoom) instead of failing the request.
+  client ??= postgres(sessionPooler(url), { prepare: false, max: 2, idle_timeout: 2, max_lifetime: 60, connect_timeout: 10 });
   return adapter(client, false);
 }
