@@ -130,7 +130,14 @@ export default function TeamPay() {
                   <span className="font-semibold tabular-nums">{usd(c.amount)}</span>
                 </div>
                 <p className="mt-1 text-sm text-mist">Order still goes out. Approver and backup are told. New orders pause after {paySettings.pauseOrdersAfterFailedDays} days.</p>
-                <button onClick={() => act(() => getRepo().retryCharge(c.id, actor), "Retried")} className="mt-2 min-h-10 rounded-xl bg-coral px-3 text-sm font-semibold text-white">
+                <button
+                  onClick={() =>
+                    act(async () => {
+                      const r = await getRepo().retryCharge(c.id, actor);
+                      setMsg(r.status === "charged" ? "Charge went through ✓" : "Still declined: call the kitchen about their card");
+                    })
+                  }
+                  className="mt-2 min-h-10 rounded-xl bg-coral px-3 text-sm font-semibold text-white">
                   Retry now
                 </button>
               </Card>
