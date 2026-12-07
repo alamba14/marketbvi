@@ -23,25 +23,46 @@ async function withRoom<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-function adapter(db: Pg | PgTx, inTx: boolean): Sql {
+function txAdapter(tx: PgTx): Sql {
   return {
     async query(text, params) {
-      if (inTx) return (await db.unsafe(text, (params ?? []) as never[])) as never[];
-      return withRoom(async () => (await db.unsafe(text, (params ?? []) as never[])) as never[]);
+      return (await tx.unsafe(text, (params ?? []) as never[])) as never[];
     },
     async transaction(fn) {
-      if (inTx) return fn(adapter(db, true));
-      return withRoom(() => (db as Pg).begin((tx) => fn(adapter(tx, true))) as never);
+      return fn(txAdapter(tx));
     },
   };
 }
+
+/** Serverless instances get frozen between requests, and a frozen instance never closes its idle connections:
+ *  the pooler's 15 session slots then stay taken (7/12: the whole pool idle, imports failing). So the connection
+ *  is closed as soon as no work is running on this instance — before the response goes out, never left open. */
+let inflight = 0;
+async function run<T>(f: (db: Pg) => Promise<T>): Promise<T> {
+  inflight++;
+  try {
+    return await withRoom(() => f(connect()));
+  } finally {
+    inflight--;
+    if (inflight === 0 && client) {
+      const c = client;
+      client = null;
+      await c.end({ timeout: 2 }).catch(() => undefined);
+    }
+  }
+}
+
+const top: Sql = {
+  query: (text, params) => run(async (db) => (await db.unsafe(text, (params ?? []) as never[])) as never[]),
+  transaction: (fn) => run((db) => db.begin((tx) => fn(txAdapter(tx))) as never),
+};
 
 /** Same Supabase pooler, session mode (port 5432) instead of transaction mode (6543). */
 export function sessionPooler(url: string): string {
   return url.replace(/(pooler\.supabase\.com):6543(\/|$)/, "$1:5432$2");
 }
 
-export function serverSql(): Sql {
+function connect(): Pg {
   // DATABASE_URL (set by hand) or POSTGRES_URL (set by the Supabase ↔ Vercel integration; transaction pooler).
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (!url) throw new Error("DATABASE_URL is not set (see .env.example)");
@@ -49,9 +70,10 @@ export function serverSql(): Sql {
   // That needs the full Postgres protocol (Parse → Describe → Flush, then Bind): Supabase's *transaction*
   // pooler (port 6543) never answers the Flush, so every query with a text parameter hung until the
   // function timed out. The *session* pooler (port 5432, same host and login) speaks the full protocol.
-  // Small pool, short idle time: each serverless instance gives its connection back quickly.
-  // Two connections per instance at most, given back after 2 s idle, so the pooler's 15 session slots are
-  // shared across instances; a full pool is waited out (withRoom) instead of failing the request.
   client ??= postgres(sessionPooler(url), { prepare: false, max: 2, idle_timeout: 2, max_lifetime: 60, connect_timeout: 10 });
-  return adapter(client, false);
+  return client;
+}
+
+export function serverSql(): Sql {
+  return top;
 }
