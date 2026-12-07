@@ -142,6 +142,11 @@ export default function Shop() {
           <span className="tabular">{usd(goods)}</span>
         </Link>
       )}
+      {products.some((p) => p.photo) && (
+        <p className="mt-6 pb-2 text-center text-[12px] text-mist">
+          Some product photos from <a href="https://world.openfoodfacts.org" className="underline">Open Food Facts</a>, CC BY-SA.
+        </p>
+      )}
     </Screen>
   );
 }
