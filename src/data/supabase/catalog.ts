@@ -8,7 +8,7 @@ export async function loadCatalog(sql: Sql): Promise<Catalog> {
   const [p, v, pr] = await Promise.all([
     sql.query("select * from properties order by name"),
     sql.query("select * from vendors order by name"),
-    sql.query("select * from products order by vendor_id, name"),
+    sql.query("select p.*, i.fetched_at as photo_at from products p left join product_images i on i.product_id = p.id order by p.vendor_id, p.name"),
   ]);
   return { properties: p.map(rowToProperty), vendors: v.map(rowToVendor), products: pr.map(rowToProduct) };
 }

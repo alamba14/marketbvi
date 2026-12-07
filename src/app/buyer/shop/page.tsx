@@ -100,7 +100,7 @@ export default function Shop() {
                 const out = p.availability === "out";
                 return (
                   <li key={p.id} className={cx("flex items-center gap-3 border-b border-line py-3.5", out && "opacity-50")}>
-                    <ProductIcon category={p.category} name={p.name} size={42} />
+                    <ProductIcon category={p.category} name={p.name} size={42} product={p} />
                     <div className="min-w-0 flex-1">
                       <p className="leading-snug font-semibold">{p.name}</p>
                       <p className="text-[13.5px] text-mist">

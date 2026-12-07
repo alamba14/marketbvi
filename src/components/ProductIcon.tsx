@@ -1,6 +1,9 @@
+"use client";
 import type { Category } from "@/domain/types";
 
 // Drawn product pictures from design B: [background, ink, svg body].
+import { useState } from "react";
+
 const PIC: Record<string, [string, string, string]> = {
   fish: ["#DCEBF2", "#2E6F8E", '<path d="M2.5 12c3-4.5 9-5.5 13-2.5l4.5-3.5v12l-4.5-3.5c-4 3-10 2-13-2.5z"/><circle cx="8" cy="11" r="1" fill="#fff"/>'],
   shrimp: ["#FBE3DA", "#C4512F", '<path d="M7 5.5a7.5 7.5 0 1 0 12.5 6h-4a3.6 3.6 0 1 1-5.4-3.1z"/><path d="M7 5.5 4 3.5M8.5 5 7 2.5" stroke="#C4512F" stroke-width="1.4" fill="none" stroke-linecap="round"/>'],
@@ -56,11 +59,28 @@ function keyFor(name: string | undefined, category: Category): string {
   return byCategory[category] ?? "box";
 }
 
-export function ProductIcon({ category, name, size = 44 }: { category: Category; name?: string; size?: number }) {
+/** The product's photo when it has one (small, lazy-loaded, cached for a year), with its icon underneath
+ *  while it loads, with no signal, or if the photo can't be shown. */
+export function ProductIcon({ category, name, size = 44, product }: { category: Category; name?: string; size?: number; product?: { id: string; photo?: string } }) {
   const [bg, fg, body] = PIC[keyFor(name, category)] ?? PIC.box;
+  const [failed, setFailed] = useState(false);
+  const src = product?.photo && !failed ? `/api/img/${encodeURIComponent(product.id)}?v=${product.photo}` : null;
   return (
-    <span className="grid shrink-0 place-items-center rounded-[13px]" style={{ width: size, height: size, background: bg }} aria-hidden>
+    <span className="relative grid shrink-0 place-items-center overflow-hidden rounded-[13px]" style={{ width: size, height: size, background: bg }} aria-hidden>
       <svg viewBox="0 0 24 24" width={size * 0.6} height={size * 0.6} fill={fg} dangerouslySetInnerHTML={{ __html: body }} />
+      {src && (
+        // eslint-disable-next-line @next/next/no-img-element -- tiny pre-sized thumbnails, cached by our own route
+        <img
+          src={src}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="absolute inset-0 h-full w-full bg-white object-contain p-0.5"
+        />
+      )}
     </span>
   );
 }

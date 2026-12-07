@@ -175,4 +175,6 @@ export const rowToVendor = (r: Row): Vendor => ({
 export const rowToProduct = (r: Row): Product => ({
   id: String(r.id), vendorId: String(r.vendor_id), name: String(r.name), sku: String(r.sku), category: r.category as Product["category"], pack: String(r.pack), unit: String(r.unit),
   price: num(r.price)!, catchWeight: !!r.catch_weight, heavy: !!r.heavy, availability: r.availability as Product["availability"],
+  ...(r.barcode ? { barcode: String(r.barcode) } : {}),
+  ...(r.photo === "found" && r.photo_at ? { photo: String(new Date(r.photo_at as string).getTime()) } : {}),
 });

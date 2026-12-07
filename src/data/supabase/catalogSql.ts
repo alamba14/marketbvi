@@ -56,13 +56,16 @@ export async function applyImport(sql: import("./pgStore").Sql, plan: ImportPlan
       const params: unknown[] = [];
       const values = part.map((p) => {
         const b = params.length;
-        params.push(p.id, p.vendorId, p.name, p.sku, p.category, p.pack, p.unit, p.price, p.catchWeight, p.heavy, p.availability);
-        return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}::numeric, $${b + 9}::boolean, $${b + 10}::boolean, $${b + 11})`;
+        params.push(p.id, p.vendorId, p.name, p.sku, p.category, p.pack, p.unit, p.price, p.catchWeight, p.heavy, p.availability, p.barcode ?? null);
+        return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}::numeric, $${b + 9}::boolean, $${b + 10}::boolean, $${b + 11}, $${b + 12})`;
       });
+      // A new or changed barcode means the photo is looked for again.
       await tx.query(
-        `insert into products (id, vendor_id, name, sku, category, pack, unit, price, catch_weight, heavy, availability) values ${values.join(", ")}
+        `insert into products (id, vendor_id, name, sku, category, pack, unit, price, catch_weight, heavy, availability, barcode) values ${values.join(", ")}
          on conflict (vendor_id, sku) do update set name = excluded.name, category = excluded.category, pack = excluded.pack, unit = excluded.unit,
-           price = excluded.price, catch_weight = excluded.catch_weight, heavy = excluded.heavy, updated_at = now()`,
+           price = excluded.price, catch_weight = excluded.catch_weight, heavy = excluded.heavy, updated_at = now(),
+           photo = case when excluded.barcode is not null and excluded.barcode is distinct from products.barcode and products.photo = 'none' then null else products.photo end,
+           barcode = coalesce(excluded.barcode, products.barcode)`,
         params,
       );
     }

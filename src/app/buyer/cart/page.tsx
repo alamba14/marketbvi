@@ -356,6 +356,7 @@ export default function CartPage() {
                             category={pr.category}
                             name={pr.name}
                             size={42}
+                            product={pr}
                           />
                           <div className="min-w-0 flex-1">
                             <p className="leading-snug font-semibold">

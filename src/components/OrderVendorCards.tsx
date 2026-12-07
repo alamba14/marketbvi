@@ -285,6 +285,7 @@ function LineView({
             products.find((p) => p.id === line.productId)?.category ?? "dry"
           }
           name={line.name}
+          product={products.find((p) => p.id === line.productId)}
           size={38}
         />
         <span

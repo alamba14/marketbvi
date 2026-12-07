@@ -69,7 +69,7 @@ export default function VendorToday() {
                     const p = products.find((x) => x.id === l.productId);
                     return (
                       <li key={l.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
-                        <ProductIcon category={p?.category ?? "dry"} name={l.name} size={38} />
+                        <ProductIcon category={p?.category ?? "dry"} name={l.name} size={38} product={p} />
                         <span className="min-w-0 flex-1">
                           <b className="block leading-snug font-semibold">{l.name}</b>
                           <span className="text-[13.5px] text-mist">

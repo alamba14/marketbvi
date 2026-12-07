@@ -352,6 +352,7 @@ function LineRow({
             category={product.category}
             name={product.name}
             size={42}
+            product={product}
           />
         )}
         <div className="min-w-0 flex-1">

@@ -20,6 +20,8 @@ export interface CatalogRow {
   source?: string;
   captured?: string;
   notes?: string;
+  /** Retail barcode (EAN/UPC), used to find the product's photo. */
+  barcode?: string;
 }
 
 /** Vendors we know (contacts from the vendor catalog work). Drop points, days and minimums for the
@@ -149,9 +151,11 @@ export function mapRow(r: CatalogRow): MapResult {
   const id = `${v.short.toLowerCase()}-${slug(sku)}`;
   const heavy = unit === "case" && (category === "beverage" || category === "wine_spirits") || /\b([2-9]\d|\d{3})\s*lb\b/i.test(size) || /\b(1\d|[2-9]\d)\s*kg\b/i.test(size);
   const note = (r.notes ?? "").trim();
+  const code = (r.barcode ?? "").replace(/\D/g, "");
+  const barcode = /^\d{8}$|^\d{12,14}$/.test(code) ? code : undefined;
   return {
     ok: true,
-    product: { id, vendorId: v.id, name, sku, category, pack, unit, price, catchWeight: byWeight && unit !== "case", heavy, availability: "in" },
+    product: { id, vendorId: v.id, name, sku, category, pack, unit, price, catchWeight: byWeight && unit !== "case", heavy, availability: "in", ...(barcode ? { barcode } : {}) },
     flag: note || undefined,
   };
 }

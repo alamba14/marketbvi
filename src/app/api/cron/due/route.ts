@@ -7,6 +7,9 @@ import { loadCatalog } from "@/data/supabase/catalog";
 import { pgStore } from "@/data/supabase/pgStore";
 import { runAlerts, twilioSender } from "@/server/alerts";
 import { serverSql } from "@/server/db";
+import { findPhotos } from "@/server/photos";
+
+export const maxDuration = 60;
 
 export const dynamic = "force-dynamic";
 
@@ -23,5 +26,12 @@ export async function GET(req: Request) {
   } catch (e) {
     alerts = { error: e instanceof Error ? e.message : "alerts failed" };
   }
-  return NextResponse.json({ ok: true, changed, alerts });
+  // Product photos, a few each run (never breaks the jobs).
+  let photos: unknown = null;
+  try {
+    photos = await findPhotos(sql);
+  } catch (e) {
+    photos = { error: e instanceof Error ? e.message : "photos failed" };
+  }
+  return NextResponse.json({ ok: true, changed, alerts, photos });
 }

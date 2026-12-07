@@ -71,6 +71,10 @@ export interface Product {
   catchWeight: boolean;
   heavy: boolean;
   availability: "in" | "low" | "out";
+  /** Retail barcode (EAN/UPC), when the vendor's list has one. */
+  barcode?: string;
+  /** Version of the product's photo (served at /api/img/<id>?v=…); absent = show the icon. */
+  photo?: string;
 }
 
 export interface CartLine {
