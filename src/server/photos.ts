@@ -47,7 +47,7 @@ async function findOne(sql: Sql, p: { id: string; barcode: string }): Promise<"f
 }
 
 /** Look for up to `limit` products' photos, a few at a time, within `budgetMs`. */
-export async function findPhotos(sql: Sql, limit = 40, budgetMs = 35_000) {
+export async function findPhotos(sql: Sql, limit = 50, budgetMs = 45_000) {
   const start = Date.now();
   const todo = await sql.query<{ id: string; barcode: string }>(
     "select id, barcode from products where barcode is not null and photo is null order by vendor_id, id limit $1",
@@ -55,8 +55,8 @@ export async function findPhotos(sql: Sql, limit = 40, budgetMs = 35_000) {
   );
   let found = 0;
   let none = 0;
-  for (let i = 0; i < todo.length && Date.now() - start < budgetMs; i += 4) {
-    const results = await Promise.all(todo.slice(i, i + 4).map((p) => findOne(sql, p).then((r) => [p.id, r] as const)));
+  for (let i = 0; i < todo.length && Date.now() - start < budgetMs; i += 5) {
+    const results = await Promise.all(todo.slice(i, i + 5).map((p) => findOne(sql, p).then((r) => [p.id, r] as const)));
     for (const [id, r] of results) {
       if (!r) continue;
       await sql.query("update products set photo = $2 where id = $1", [id, r]);
