@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestMatch, matchScore, sameSize, searchTerms, worthSearching, type OffHit } from "./photoMatch";
+import { bestMatch, matchScore, sameSize, searchTerms, toHits, worthSearching, type OffHit } from "./photoMatch";
 
 const img = "https://images.openfoodfacts.org/images/products/1/front_en.200.jpg";
 const hit = (h: Partial<OffHit>): OffHit => ({ code: "1", image_front_small_url: img, ...h });
@@ -29,6 +29,12 @@ describe("photos by name", () => {
     const weak = hit({ code: "2", brands: "Heineken", product_name: "Heineken 0.0 Alcohol Free Lager Radler Lemon", quantity: "330 ml" });
     expect(bestMatch(ours, [weak, good])?.hit.code).toBe("8712000900045");
     expect(bestMatch({ name: "Heineken Lager Beer" }, [hit({ brands: "Amstel", product_name: "Lager", quantity: "330 ml" })])).toBeNull();
+  });
+
+  it("reads both searches' answers, with brands as a list or text", () => {
+    expect(toHits({ hits: [{ code: "1", product_name: "Gin", brands: ["Tanqueray", "Diageo"], quantity: "70 cl" }] })[0]).toEqual({ code: "1", product_name: "Gin", brands: "Tanqueray, Diageo", quantity: "70 cl", image_front_small_url: undefined });
+    expect(toHits({ products: [{ code: "2", brands: "Absolut" }, { product_name: "no code" }] }).map((h) => h.code)).toEqual(["2"]);
+    expect(matchScore({ name: "Tanqueray London Dry Gin", pack: "750 ml" }, { code: "1", brands: "Tanqueray", product_name: "London Dry Gin", quantity: "70 cl" })).toBeGreaterThan(0.9); // photo looked up by code later
   });
 
   it("searches by name without vintages and sizes, and skips what won't match", () => {

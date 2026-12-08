@@ -58,7 +58,8 @@ export function sameSize(a: string | undefined, b: string | undefined): boolean 
 
 /** How well an Open Food Facts product matches ours: 0–1, or 0 when brand or size clearly disagree. */
 export function matchScore(ours: { name: string; pack?: string }, hit: OffHit): number {
-  if (!hit.image_front_small_url || !/^https:\/\/images\.openfoodfacts\.org\//.test(hit.image_front_small_url)) return 0;
+  // A photo address, when the search gives one, must be Open Food Facts' own (otherwise it's looked up by code).
+  if (hit.image_front_small_url && !/^https:\/\/images\.openfoodfacts\.org\//.test(hit.image_front_small_url)) return 0;
   const mine = new Set(words(ours.name));
   if (!mine.size) return 0;
   const brandWords = words((hit.brands ?? "").split(",")[0] ?? "");
@@ -91,6 +92,25 @@ export function bestMatch(ours: { name: string; pack?: string }, hits: OffHit[])
 /** What to type into the search: our name without sizes, vintages and pack words. */
 export function searchTerms(name: string): string {
   return words(name.replace(/\b(19|20)\d{2}\b/g, " ")).slice(0, 6).join(" ");
+}
+
+/** Open Food Facts' search service (faster, meant for apps); the older search below is the fallback. */
+export const offSearchServiceUrl = (terms: string) =>
+  `https://search.openfoodfacts.org/search?q=${encodeURIComponent(terms)}&page_size=10&fields=code,product_name,brands,quantity`;
+
+/** Hits from either search, in one shape (the search service may give brands as a list). */
+export function toHits(body: unknown): OffHit[] {
+  const b = body as { hits?: unknown[]; products?: unknown[] } | null;
+  const raw = (b?.hits ?? b?.products ?? []) as Record<string, unknown>[];
+  return raw
+    .filter((h) => typeof h.code === "string" && h.code)
+    .map((h) => ({
+      code: String(h.code),
+      product_name: typeof h.product_name === "string" ? h.product_name : undefined,
+      brands: Array.isArray(h.brands) ? h.brands.join(", ") : typeof h.brands === "string" ? h.brands : undefined,
+      quantity: typeof h.quantity === "string" ? h.quantity : undefined,
+      image_front_small_url: typeof h.image_front_small_url === "string" ? h.image_front_small_url : undefined,
+    }));
 }
 
 export const offSearchUrl = (terms: string) =>

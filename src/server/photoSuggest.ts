@@ -1,7 +1,7 @@
 // Photos by name (founder, 8/12): searches Open Food Facts by name for products with no photo, keeps the best
 // match as a suggestion (photo_suggestions), and — only after an admin says "right photo" — saves the small photo.
 // Open Food Facts allows about 10 searches a minute, so the 5-minute job asks a handful each run.
-import { bestMatch, offSearchUrl, searchTerms, worthSearching, type OffHit } from "@/domain/photoMatch";
+import { bestMatch, offSearchServiceUrl, offSearchUrl, searchTerms, toHits, worthSearching, type OffHit } from "@/domain/photoMatch";
 import type { Sql } from "@/data/supabase/pgStore";
 import { getImage, getJson } from "./photos";
 
@@ -37,22 +37,38 @@ export async function suggestPhotos(sql: Sql, budgetMs = 40_000, gapMs = GAP_MS)
   let searched = 0;
   let suggested = 0;
   let failed = 0;
+  let lastError = "";
   for (const p of todo.slice(0, PER_RUN)) {
     if (searched + failed > 0) await wait(gapMs);
     const left = budgetMs - (Date.now() - start);
     if (left < 6_000) break;
     let hits: OffHit[];
+    const terms = searchTerms(p.name);
+    const ms = Math.min(12_000, left - 1_000);
     try {
-      const a = (await getJson(offSearchUrl(searchTerms(p.name)), Math.min(15_000, left - 1_000))) as { products?: OffHit[] } | null;
-      hits = a?.products ?? [];
-    } catch {
-      failed++; // slow or busy: this product is tried again next run
-      if (failed >= 2) break;
-      continue;
+      hits = toHits(await getJson(offSearchServiceUrl(terms), ms));
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : String(e);
+      try {
+        hits = toHits(await getJson(offSearchUrl(terms), ms));
+      } catch (e2) {
+        lastError += ` / ${e2 instanceof Error ? e2.message : String(e2)}`;
+        failed++; // slow or busy: this product is tried again next run
+        if (failed >= 2) break;
+        continue;
+      }
     }
     searched++;
     const best = bestMatch({ name: p.name, pack: p.pack }, hits);
-    if (best) {
+    if (best && !best.hit.image_front_small_url) {
+      // the search gives no photo address: ask the product page for it (by code, like the barcode lookups)
+      const prod = (await getJson(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(best.hit.code)}?fields=image_front_small_url`).catch(() => null)) as
+        | { product?: { image_front_small_url?: string } }
+        | null;
+      const url = prod?.product?.image_front_small_url;
+      best.hit.image_front_small_url = url && /^https:\/\/images\.openfoodfacts\.org\//.test(url) ? url : undefined;
+    }
+    if (best?.hit.image_front_small_url) {
       suggested++;
       await sql.query(
         `insert into photo_suggestions (product_id, status, code, off_name, off_brand, off_quantity, image_url, score)
@@ -63,7 +79,7 @@ export async function suggestPhotos(sql: Sql, budgetMs = 40_000, gapMs = GAP_MS)
       await sql.query("insert into photo_suggestions (product_id, status) values ($1, 'nomatch') on conflict (product_id) do nothing", [p.id]);
     }
   }
-  console.info(`photos by name: searched ${searched}, suggested ${suggested}, failed ${failed}, ${Date.now() - start} ms`);
+  console.info(`photos by name: searched ${searched}, suggested ${suggested}, failed ${failed}, ${Date.now() - start} ms${lastError ? ` (${lastError})` : ""}`);
   return { searched, suggested, failed };
 }
 

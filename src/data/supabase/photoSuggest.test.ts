@@ -29,9 +29,9 @@ describe("photos by name (8/12)", () => {
     const asked: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {
       asked.push(url);
-      if (url.includes("search_terms=tanqueray"))
+      if (url.includes("q=tanqueray"))
         return new Response(JSON.stringify({ products: [{ code: "5000291020706", brands: "Tanqueray", product_name: "London Dry Gin", quantity: "1.75 L", image_front_small_url: IMG }] }));
-      if (url.includes("search_terms=absolut"))
+      if (url.includes("q=absolut"))
         return new Response(JSON.stringify({ products: [{ code: "9", brands: "Absolut", product_name: "Vodka Citron", quantity: "1 L", image_front_small_url: IMG }] }));
       if (url === IMG) return new Response(JPEG, { headers: { "content-type": "image/jpeg" } });
       return new Response(JSON.stringify({ products: [] }));
@@ -45,7 +45,7 @@ describe("photos by name (8/12)", () => {
     // Same size this time → suggested, and nothing shows until answered.
     await sql.query("delete from photo_suggestions");
     vi.stubGlobal("fetch", async (url: string) => {
-      if (url.includes("search_terms=tanqueray"))
+      if (url.includes("q=tanqueray"))
         return new Response(JSON.stringify({ products: [{ code: "5000291020706", brands: "Tanqueray", product_name: "London Dry Gin", quantity: "750 ml", image_front_small_url: IMG }] }));
       if (url === IMG) return new Response(JPEG, { headers: { "content-type": "image/jpeg" } });
       return new Response(JSON.stringify({ products: [] }));
