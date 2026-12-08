@@ -177,4 +177,5 @@ export const rowToProduct = (r: Row): Product => ({
   price: num(r.price)!, catchWeight: !!r.catch_weight, heavy: !!r.heavy, availability: r.availability as Product["availability"],
   ...(r.barcode ? { barcode: String(r.barcode) } : {}),
   ...(r.photo === "found" && r.photo_at ? { photo: String(new Date(r.photo_at as string).getTime()) } : {}),
+  ...(r.removed_at ? { removed: true } : {}),
 });

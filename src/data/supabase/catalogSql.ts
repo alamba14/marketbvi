@@ -63,7 +63,7 @@ export async function applyImport(sql: import("./pgStore").Sql, plan: ImportPlan
       await tx.query(
         `insert into products (id, vendor_id, name, sku, category, pack, unit, price, catch_weight, heavy, availability, barcode) values ${values.join(", ")}
          on conflict (vendor_id, sku) do update set name = excluded.name, category = excluded.category, pack = excluded.pack, unit = excluded.unit,
-           price = excluded.price, catch_weight = excluded.catch_weight, heavy = excluded.heavy, updated_at = now(),
+           price = excluded.price, catch_weight = excluded.catch_weight, heavy = excluded.heavy, updated_at = now(), removed_at = null,
            photo = case when excluded.barcode is not null and excluded.barcode is distinct from products.barcode and products.photo = 'none' then null else products.photo end,
            barcode = coalesce(excluded.barcode, products.barcode)`,
         params,

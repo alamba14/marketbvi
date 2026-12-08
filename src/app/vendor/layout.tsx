@@ -50,6 +50,7 @@ export default function VendorLayout({
             badge: queue.filter((v) => v.status === "sent").length,
           },
           { href: "/vendor/on-the-way", label: "On the way", icon: "map" },
+          { href: "/vendor/products", label: "Products", icon: "list" },
           ...(office
             ? [
                 {

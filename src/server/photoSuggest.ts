@@ -13,7 +13,7 @@ async function nextToSearch(sql: Sql, limit: number) {
   const rows = await sql.query<{ id: string; name: string; pack: string; vendor_id: string; category: string }>(
     `select p.id, p.name, p.pack, p.vendor_id, p.category from products p
       where (p.photo = 'none' or (p.photo is null and coalesce(p.barcode, '') = ''))
-        and p.vendor_id <> 'k-marks' and p.category in ('beverage', 'wine_spirits', 'dry', 'dairy', 'frozen', 'bakery')
+        and p.removed_at is null and p.vendor_id <> 'k-marks' and p.category in ('beverage', 'wine_spirits', 'dry', 'dairy', 'frozen', 'bakery')
         and p.name !~ '(19|20)[0-9]{2}'
         and not exists (select 1 from photo_suggestions s where s.product_id = p.id)
       order by case p.category when 'beverage' then 0 when 'wine_spirits' then 1 else 2 end, p.vendor_id, p.name

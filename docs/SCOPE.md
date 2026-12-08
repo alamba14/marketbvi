@@ -22,7 +22,7 @@ Money rules for v1 (all settings, not code): service charge 15% (12% on orders o
 
 **Added by the founder (3/12/2026):** text alerts (SMS, WhatsApp later) for the deadlines in flows 1–5 — new order, 7 pm confirm reminder, changes to answer and the 9 pm reminder, boxes on the way / at Gun Creek, check-in reminder, credit requests, problems for the order desk, pay day. Alerts only; ordering by WhatsApp still waits for v2.
 
-**Added by the founder (8/12/2026):** **My list** in Shop — each kitchen's usual products from its own past orders, with a one-tap usual amount. Saved lists, Order again, favourites and standing orders still wait for v2.
+**Added by the founder (8/12/2026):** **My list** in Shop — each kitchen's usual products from its own past orders, with a one-tap usual amount. Saved lists, Order again, favourites and standing orders still wait for v2. **Vendors keep their own products** (stock, prices, add, remove, upload a whole list).
 
 ## Waits for v2 (do not build)
 - AI voice/text order assistant (E13)

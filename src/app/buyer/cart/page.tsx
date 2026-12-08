@@ -88,7 +88,17 @@ export default function CartPage() {
     if (cart && !cart.deliveryDate) setDay(propertyId, days[0]);
   }, [cart, days, propertyId, setDay]);
 
-  const lines = useMemo(() => cart?.lines ?? [], [cart?.lines]);
+  // A product the vendor removed since it went in the cart: taken out, and said so once.
+  const known = useMemo(() => new Set(products.map((p) => p.id)), [products]);
+  const lines = useMemo(() => (cart?.lines ?? []).filter((l) => !products.length || known.has(l.productId)), [cart?.lines, known, products.length]);
+  const [goneCount, setGoneCount] = useState(0);
+  useEffect(() => {
+    if (!products.length || !cart) return;
+    const gone = cart.lines.filter((l) => !known.has(l.productId));
+    if (!gone.length) return;
+    gone.forEach((l) => setQty(propertyId, l.productId, 0));
+    setGoneCount((n) => n + gone.length);
+  }, [cart, known, products.length, propertyId, setQty]);
   const plan = useMemo(
     () =>
       property && products.length
@@ -181,6 +191,11 @@ export default function CartPage() {
         <Icon name="back" size={20} /> Shop
       </Link>
       <Title>Your order</Title>
+      {goneCount > 0 && (
+        <p className="mb-2 rounded-2xl bg-sand px-3.5 py-2.5 text-[14px]">
+          {goneCount === 1 ? "1 product is" : `${goneCount} products are`} no longer sold by the vendor, so we took {goneCount === 1 ? "it" : "them"} out of your order.
+        </p>
+      )}
 
       {/* 1. The only choice the buyer makes: the day */}
       <SectionLabel>When do you need it?</SectionLabel>

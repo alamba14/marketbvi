@@ -75,6 +75,8 @@ export interface Product {
   barcode?: string;
   /** Version of the product's photo (served at /api/img/<id>?v=…); absent = show the icon. */
   photo?: string;
+  /** Removed by the vendor: hidden from kitchens, kept for past orders (live app only). */
+  removed?: boolean;
 }
 
 export interface CartLine {

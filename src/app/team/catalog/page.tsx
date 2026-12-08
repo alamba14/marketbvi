@@ -2,7 +2,9 @@
 // Catalog import (MarketBVI admins): upload the vendor products CSV, check the preview, import.
 // Same rules as `npm run catalog:import` (src/domain/catalogImport.ts).
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { usd } from "@/domain/money";
+import { formatTimestamp } from "@/domain/dates";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Pill, Screen, SectionLabel, Title } from "@/components/ui";
 import { dataSource } from "@/lib/supabase";
@@ -27,6 +29,12 @@ export default function CatalogImport() {
   const [sum, setSum] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Vendors change their own prices now (8/12): rises over 20% in the last week, to double-check.
+  const [rises, setRises] = useState<{ productId: string; vendor: string; name: string; pack: string; before: number; after: number; by: string; at: string }[]>([]);
+  useEffect(() => {
+    if (dataSource !== "supabase") return;
+    fetch("/api/catalog/rises").then((r) => (r.ok ? r.json() : { rises: [] })).then((b) => setRises(b.rises ?? [])).catch(() => {});
+  }, []);
 
   async function send(apply: boolean, text = csv) {
     if (!text) return;
@@ -60,6 +68,20 @@ export default function CatalogImport() {
         <Icon name="back" size={20} /> Orders
       </Link>
       <Title sub={`${products.length} products from ${new Set(products.map((p) => p.vendorId)).size} vendors live now.`}>Catalog</Title>
+      {rises.length > 0 && (
+        <Card className="mb-3 bg-sand">
+          <p className="font-semibold">Prices up more than 20% this week</p>
+          <p className="text-[13.5px] text-mist">Vendors changed these themselves. Call them if one looks like a typo.</p>
+          <ul className="mt-2 space-y-1.5 text-[14.5px]">
+            {rises.map((r) => (
+              <li key={`${r.productId}${r.at}`}>
+                <b>{r.vendor}</b>: {r.name} ({r.pack}) {usd(r.before)} → <b className="text-coral">{usd(r.after)}</b>
+                <span className="block text-[13px] text-mist">{r.by}, {formatTimestamp(r.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card>
         <p className="font-semibold">Import a vendor price list</p>

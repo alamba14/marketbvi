@@ -107,7 +107,7 @@ const service: MarketService = {
     return vendors;
   },
   async listProducts(propertyId) {
-    return productsFor(properties.find((p) => p.id === propertyId), vendors, products);
+    return productsFor(properties.find((p) => p.id === propertyId), vendors, products).filter((p) => !p.removed);
   },
 
   async placeOrder(cart, placedBy) {
@@ -118,6 +118,8 @@ const service: MarketService = {
     if (new Date() >= orderCutoff(cart.deliveryDate)) throw new Error(`Orders for ${formatDay(cart.deliveryDate)} have closed — pick another day`);
     const lines = cart.lines.filter((l) => l.qty > 0);
     if (lines.length === 0) throw new Error("Your order is empty");
+    const gone = lines.map((l) => products.find((p) => p.id === l.productId)).find((p) => !p || p.removed);
+    if (gone !== undefined) throw new Error(`${gone?.name ?? "A product"} is no longer sold. Remove it from your order and send again.`);
     for (const l of lines) {
       const v = vendors.find((x) => x.id === products.find((p) => p.id === l.productId)?.vendorId);
       const mismatch = v && worldMismatch(property, v);
