@@ -68,6 +68,11 @@ export function matchScore(ours: { name: string; pack?: string }, hit: OffHit): 
   if (!theirName.length) return 0;
   // the brand must be in our name
   if (brandWords.length && !brandWords.some((w) => mine.has(w))) return 0;
+  // A variant word on theirs that ours doesn't have (Guinness 0.0 for Guinness, Diet Coke for Coke): another product.
+  const VARIANT = /\b(0[.,]0|zero|alcohol[- ]free|non[- ]alcoholic|sans alcool|diet|light|lite|decaf|sugar[- ]free|low[- ]fat)\b/i;
+  const theirRaw = hit.product_name ?? "";
+  const v = theirRaw.match(VARIANT);
+  if (v && !new RegExp(`\\b${v[1].replace(/[.,]/, "[.,]")}\\b`, "i").test(ours.name)) return 0;
   const size = sameSize(ours.pack ?? ours.name, hit.quantity);
   if (size === false) return 0;
   const coverage = [...mine].filter((w) => theirs.has(w)).length / mine.size;

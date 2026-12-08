@@ -38,6 +38,7 @@ export async function suggestPhotos(sql: Sql, budgetMs = 40_000, gapMs = GAP_MS)
   let suggested = 0;
   let failed = 0;
   let lastError = "";
+  const seen: string[] = [];
   for (const p of todo.slice(0, PER_RUN)) {
     if (searched + failed > 0) await wait(gapMs);
     const left = budgetMs - (Date.now() - start);
@@ -47,6 +48,7 @@ export async function suggestPhotos(sql: Sql, budgetMs = 40_000, gapMs = GAP_MS)
     const ms = Math.min(12_000, left - 1_000);
     try {
       hits = toHits(await getJson(offSearchServiceUrl(terms), ms));
+      if (!hits.length) hits = toHits(await getJson(offSearchUrl(terms), ms)); // nothing at all: try the older search once
     } catch (e) {
       lastError = e instanceof Error ? e.message : String(e);
       try {
@@ -59,6 +61,7 @@ export async function suggestPhotos(sql: Sql, budgetMs = 40_000, gapMs = GAP_MS)
       }
     }
     searched++;
+    seen.push(`${p.name}: ${hits.length}`);
     const best = bestMatch({ name: p.name, pack: p.pack }, hits);
     if (best && !best.hit.image_front_small_url) {
       // the search gives no photo address: ask the product page for it (by code, like the barcode lookups)
@@ -79,7 +82,7 @@ export async function suggestPhotos(sql: Sql, budgetMs = 40_000, gapMs = GAP_MS)
       await sql.query("insert into photo_suggestions (product_id, status) values ($1, 'nomatch') on conflict (product_id) do nothing", [p.id]);
     }
   }
-  console.info(`photos by name: searched ${searched}, suggested ${suggested}, failed ${failed}, ${Date.now() - start} ms${lastError ? ` (${lastError})` : ""}`);
+  console.info(`photos by name: searched ${searched}, suggested ${suggested}, failed ${failed}, ${Date.now() - start} ms${lastError ? ` (${lastError})` : ""} — hits: ${seen.join("; ")}`);
   return { searched, suggested, failed };
 }
 

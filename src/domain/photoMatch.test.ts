@@ -19,6 +19,8 @@ describe("photos by name", () => {
     expect(matchScore(ours, hit({ brands: "Tanqueray", product_name: "London Dry Gin", quantity: "75 cl" }))).toBeGreaterThan(0.9);
     expect(matchScore(ours, hit({ brands: "Gordon's", product_name: "London Dry Gin", quantity: "75 cl" }))).toBe(0); // another brand
     expect(matchScore(ours, hit({ brands: "Tanqueray", product_name: "London Dry Gin", quantity: "1 L" }))).toBe(0); // another size
+    expect(matchScore({ name: "Guinness Draught Bottles", pack: "Case of 24 × 330 ml" }, hit({ brands: "Guinness", product_name: "GUINNESS 0.0- DRAUGHT" }))).toBe(0); // alcohol-free version
+    expect(matchScore({ name: "Fever Tree Lite Tonic", pack: "Case of 24 × 200 ml" }, hit({ brands: "Fever-Tree", product_name: "Light Tonic Water", quantity: "200 ml" }))).toBe(0); // "lite" ≠ "light" wording: refused, safe side
     expect(matchScore({ name: "Absolut Vodka", pack: "750 ml" }, hit({ brands: "Absolut", product_name: "Vodka Citron", quantity: "70 cl" }))).toBe(0); // a flavour
     expect(matchScore(ours, hit({ brands: "Tanqueray", product_name: "London Dry Gin", quantity: "75 cl", image_front_small_url: "https://example.com/x.jpg" }))).toBe(0);
   });
