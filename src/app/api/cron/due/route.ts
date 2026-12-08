@@ -8,12 +8,14 @@ import { pgStore } from "@/data/supabase/pgStore";
 import { runAlerts, twilioSender } from "@/server/alerts";
 import { serverSql } from "@/server/db";
 import { findPhotos } from "@/server/photos";
+import { suggestPhotos } from "@/server/photoSuggest";
 
 export const maxDuration = 60;
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+  const started = Date.now();
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   const sql = serverSql();
@@ -29,9 +31,17 @@ export async function GET(req: Request) {
   // Product photos, a few each run (never breaks the jobs).
   let photos: unknown = null;
   try {
-    photos = await findPhotos(sql);
+    photos = await findPhotos(sql, 60, 30_000);
   } catch (e) {
     photos = { error: e instanceof Error ? e.message : "photos failed" };
   }
-  return NextResponse.json({ ok: true, changed, alerts, photos });
+  // Photos by name: a few searches with the time left (Open Food Facts: ~10 searches a minute).
+  let byName: unknown = null;
+  try {
+    const left = 52_000 - (Date.now() - started);
+    if (left > 15_000) byName = await suggestPhotos(sql, left);
+  } catch (e) {
+    byName = { error: e instanceof Error ? e.message : "photos by name failed" };
+  }
+  return NextResponse.json({ ok: true, changed, alerts, photos, byName });
 }

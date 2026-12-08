@@ -53,6 +53,11 @@ export function AccountMenu({ label }: { label?: string }) {
               </Link>
             )}
             {admin && (
+              <Link href="/team/photos" onClick={() => setOpen(false)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
+                <Icon name="shop" size={18} /> Product photos
+              </Link>
+            )}
+            {admin && (
               <Link href="/team/alerts" onClick={() => setOpen(false)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
                 <Icon name="phone" size={18} /> Texts sent
               </Link>

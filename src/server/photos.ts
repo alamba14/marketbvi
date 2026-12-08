@@ -8,14 +8,14 @@ import type { Sql } from "@/data/supabase/pgStore";
 const UA = `MarketBVI/1.0 (${contactSettings.email})`; // Open Food Facts asks apps to name themselves
 const MAX_BYTES = 200_000;
 
-async function getJson(url: string, ms = 8000): Promise<unknown> {
+export async function getJson(url: string, ms = 8000): Promise<unknown> {
   const res = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(ms) });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Open Food Facts ${res.status}`);
   return res.json();
 }
 
-async function getImage(url: string): Promise<{ mime: string; bytes: Buffer } | null> {
+export async function getImage(url: string): Promise<{ mime: string; bytes: Buffer } | null> {
   const res = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) });
   if (!res.ok) return null;
   const mime = (res.headers.get("content-type") ?? "").split(";")[0].trim();
