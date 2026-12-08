@@ -22,11 +22,13 @@ Money rules for v1 (all settings, not code): service charge 15% (12% on orders o
 
 **Added by the founder (3/12/2026):** text alerts (SMS, WhatsApp later) for the deadlines in flows 1–5 — new order, 7 pm confirm reminder, changes to answer and the 9 pm reminder, boxes on the way / at Gun Creek, check-in reminder, credit requests, problems for the order desk, pay day. Alerts only; ordering by WhatsApp still waits for v2.
 
+**Added by the founder (8/12/2026):** **My list** in Shop — each kitchen's usual products from its own past orders, with a one-tap usual amount. Saved lists, Order again, favourites and standing orders still wait for v2.
+
 ## Waits for v2 (do not build)
 - AI voice/text order assistant (E13)
 - Charter yachts and villas (MarketBVI as seller, card checkout)
 - Several departments ordering and merging (E3-9), vendor multi-store (E2-8)
-- Pars / Fill to par, repeat & standing orders, approvals and budgets
+- Pars / Fill to par, saved lists, Order again, standing orders, approvals and budgets
 - Add-ons, extra-user billing, reporting, QuickBooks/Xero exports
 - Today's catch (fishermen posting), WhatsApp ordering
 - Native iOS/Android store apps (v1 is a mobile web app / PWA), offline queue beyond check-in

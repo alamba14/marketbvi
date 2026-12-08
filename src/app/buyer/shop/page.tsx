@@ -10,6 +10,8 @@ import type { Product, Vendor } from "@/domain/types";
 import { useCart, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 import { searchMatches } from "@/domain/search";
+import { formatDay, todayISO } from "@/domain/dates";
+import { usualText, usuals, type Usual } from "@/domain/usuals";
 
 /** Search forgives typos and plurals and knows kitchen words (src/domain/search.ts). */
 function matches(p: Product, vendor: Vendor | undefined, q: string) {
@@ -21,6 +23,15 @@ export default function Shop() {
   const propertyId = session.propertyId!;
   const { data: products = [] } = useRepo((r) => r.listProducts(propertyId), [propertyId]);
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
+  // My list: built from this kitchen's last 20 orders (src/domain/usuals.ts).
+  const { data: pastVos = [] } = useRepo(
+    async (r) => {
+      const orders = (await r.listOrders(propertyId)).sort((a, b) => b.requestedDate.localeCompare(a.requestedDate)).slice(0, 20);
+      const full = await Promise.all(orders.map((o) => r.getOrder(propertyId, o.id)));
+      return full.flatMap((f) => f?.vendorOrders ?? []);
+    },
+    [propertyId],
+  );
   const cart = useCart((s) => s.carts[propertyId]);
   const setQty = useCart((s) => s.setQty);
 
@@ -32,12 +43,20 @@ export default function Shop() {
   const PER_GROUP = 30;
 
   const vendorById = useMemo(() => new Map(vendors.map((v) => [v.id, v])), [vendors]);
+  const mine = useMemo(() => usuals(pastVos, products), [pastVos, products]);
+  const usualOf = useMemo(() => new Map<string, Usual>(mine.map((u) => [u.productId, u])), [mine]);
+  const [tab, setTab] = useState<"mine" | "all" | null>(null);
+  const showMine = mine.length > 0 && (tab ?? "mine") === "mine";
   const qtyOf = (id: string) => cart?.lines.find((l) => l.productId === id)?.qty ?? 0;
 
-  const visible = products.filter((p) => (vendorFilter === "all" || p.vendorId === vendorFilter || p.category === vendorFilter) && matches(p, vendorById.get(p.vendorId), q));
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const visible = showMine
+    ? mine.map((u) => productById.get(u.productId)!).filter((p) => matches(p, vendorById.get(p.vendorId), q))
+    : products.filter((p) => (vendorFilter === "all" || p.vendorId === vendorFilter || p.category === vendorFilter) && matches(p, vendorById.get(p.vendorId), q));
+  const byVendor = showMine || groupBy === "vendor";
   const groups = new Map<string, Product[]>();
   for (const p of visible) {
-    const key = groupBy === "vendor" ? vendorById.get(p.vendorId)?.name ?? "" : categoryLabel[p.category];
+    const key = byVendor ? vendorById.get(p.vendorId)?.name ?? "" : categoryLabel[p.category];
     groups.set(key, [...(groups.get(key) ?? []), p]);
   }
 
@@ -62,6 +81,22 @@ export default function Shop() {
         />
       </label>
 
+      {mine.length > 0 && (
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-white p-1" role="tablist">
+          {(["mine", "all"] as const).map((t) => {
+            const on = (t === "mine") === showMine;
+            return (
+              <button key={t} role="tab" aria-selected={on} onClick={() => setTab(t)} className={cx("min-h-11 rounded-xl text-[15px] font-semibold", on ? "bg-palm text-white" : "text-palm")}>
+                {t === "mine" ? `My list (${mine.length})` : "All products"}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {showMine ? (
+        <p className="mt-2.5 text-[13.5px] text-mist">What your kitchen orders, most often first. Tap a usual amount to add it.</p>
+      ) : (
+      <>
       <div className="mt-3 mb-1.5 flex items-center gap-1.5 text-[14.5px]">
         <span className="mr-1 text-mist">Sort by</span>
         {(["category", "vendor"] as const).map((g) => (
@@ -89,38 +124,57 @@ export default function Shop() {
           </button>
         ))}
       </div>
+      </>
+      )}
 
       {[...groups].map(([group, items]) => {
-        const vendor = groupBy === "vendor" ? vendors.find((v) => v.name === group) : undefined;
+        const vendor = byVendor ? vendors.find((v) => v.name === group) : undefined;
         return (
           <section key={group}>
             <GroupHeading right={vendor ? (vendor.minimumOrder ? `${usd(vendor.minimumOrder)} minimum` : "No minimum") : `${items.length} item${items.length === 1 ? "" : "s"}`}>{group}</GroupHeading>
             <ul className="my-1.5">
-              {(expanded.has(group) ? items : items.slice(0, PER_GROUP)).map((p) => {
+              {(expanded.has(group) || showMine ? items : items.slice(0, PER_GROUP)).map((p) => {
                 const out = p.availability === "out";
+                const usual = usualOf.get(p.id);
                 return (
                   <li key={p.id} className={cx("flex items-center gap-3 border-b border-line py-3.5", out && "opacity-50")}>
                     <ProductIcon category={p.category} name={p.name} size={42} product={p} />
                     <div className="min-w-0 flex-1">
                       <p className="leading-snug font-semibold">{p.name}</p>
                       <p className="text-[13.5px] text-mist">
-                        {groupBy === "category" && `${vendorById.get(p.vendorId)?.name}, `}
+                        {!byVendor && `${vendorById.get(p.vendorId)?.name}, `}
                         {p.pack}
                         {p.availability === "low" && ", running low"}
                         {out && ", back soon"}
                         {p.catchWeight && ", by weight"}
                       </p>
+                      {usual && (
+                        <p className="text-[13px] font-medium text-palm">
+                          {usualText(usual, p.unit)}
+                          {showMine && (usual.lastDate > todayISO() ? ` · on order for ${formatDay(usual.lastDate)}` : ` · last ${formatDay(usual.lastDate)}`)}
+                        </p>
+                      )}
                     </div>
                     <div className="text-right">
                       <p className="font-semibold tabular">{usd(p.price)}</p>
                       <p className="text-[12px] text-mist">/{p.unit}</p>
                     </div>
-                    <Stepper value={qtyOf(p.id)} disabled={out} unit={qtyOf(p.id) ? p.unit : undefined} typeable onChange={(n) => setQty(propertyId, p.id, n)} />
+                    {usual && qtyOf(p.id) === 0 && !out ? (
+                      <button
+                        onClick={() => setQty(propertyId, p.id, usual.usualQty)}
+                        aria-label={`Add your usual ${usual.usualQty} ${p.unit}`}
+                        className="min-h-11 min-w-11 rounded-xl bg-palm px-3 text-[15px] font-semibold text-white tabular"
+                      >
+                        + {usual.usualQty}
+                      </button>
+                    ) : (
+                      <Stepper value={qtyOf(p.id)} disabled={out} unit={qtyOf(p.id) ? p.unit : undefined} typeable onChange={(n) => setQty(propertyId, p.id, n)} />
+                    )}
                   </li>
                 );
               })}
             </ul>
-            {items.length > PER_GROUP && !expanded.has(group) && (
+            {items.length > PER_GROUP && !expanded.has(group) && !showMine && (
               <button onClick={() => setExpanded(new Set([...expanded, group]))} className="mt-1 min-h-11 w-full rounded-2xl bg-white text-[15px] font-semibold text-palm">
                 Show all {items.length} in {group}
               </button>
@@ -128,7 +182,17 @@ export default function Shop() {
           </section>
         );
       })}
-      {visible.length === 0 && <p className="py-6 text-mist">Nothing matches &ldquo;{q}&rdquo;. Try a vendor name or a category.</p>}
+      {visible.length === 0 &&
+        (showMine ? (
+          <p className="py-6 text-mist">
+            Nothing on your list matches &ldquo;{q}&rdquo;.{" "}
+            <button onClick={() => setTab("all")} className="font-semibold text-palm underline underline-offset-[3px]">
+              Search all products
+            </button>
+          </p>
+        ) : (
+          <p className="py-6 text-mist">Nothing matches &ldquo;{q}&rdquo;. Try a vendor name or a category.</p>
+        ))}
 
       {lines.length > 0 && (
         <Link
