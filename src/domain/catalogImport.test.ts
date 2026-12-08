@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryFor, mapRow, parseCsv, planImport } from "./catalogImport";
+import { categoryFor, mapRow, parseCsv, planImport, vendorFor } from "./catalogImport";
 
 const head = "id,vendor,vendor_type,category,sku,product,size,pack_qty,unit_price,case_price,price_type,source,captured,notes";
 
@@ -63,5 +63,14 @@ describe("supplies category (7/12)", () => {
   it("kitchen equipment, disposables and supplies go to Supplies", () => {
     for (const category of ["supplies", "Kitchen Equipment", "Disposables", "Restaurant Supplies"])
       expect(categoryFor({ vendor: "Gourmet Foods", product: "Airpot Jug 2.5L", category })).toBe("supplies");
+  });
+});
+
+describe("more vendors (8/12)", () => {
+  it("knows K-Marks and RTW (RiteWay)", () => {
+    expect(vendorFor("K-Marks")?.id).toBe("k-marks");
+    expect(vendorFor("RTW")?.id).toBe("riteway");
+    const r = mapRow({ vendor: "K-Marks", category: "meat", sku: "0408150", product: "Pork Loin Bnl Whole", size: "per lb", unit_price: "3.65", price_type: "per lb" });
+    expect(r.ok && r.product).toMatchObject({ id: "km-0408150", unit: "lb", price: 3.65, catchWeight: true });
   });
 });

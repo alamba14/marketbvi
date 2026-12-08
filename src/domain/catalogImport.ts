@@ -27,7 +27,7 @@ export interface CatalogRow {
 /** Vendors we know (contacts from the vendor catalog work). Drop points, days and minimums for the
  *  ones not yet in the app are placeholders until the setup visit (`toConfirm`). */
 export const KNOWN_VENDORS: (Omit<Vendor, "bankName" | "accountMasked"> & { aliases: string[]; toConfirm?: boolean })[] = [
-  { id: "riteway", name: "RiteWay", short: "RW", aliases: ["riteway", "rite way"], dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "+1 284 340 9000" },
+  { id: "riteway", name: "RiteWay", short: "RW", aliases: ["riteway", "rite way", "rtw"], dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "+1 284 340 9000" },
   { id: "gourmet-foods", name: "Gourmet Foods", short: "GF", aliases: ["gourmet foods bvi", "gourmet foods"], dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "+1 284 494 9567" },
   { id: "caribbean-cellars", name: "Caribbean Cellars", short: "CC", aliases: ["caribbean cellars"], dropPoints: ["trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 150, phone: "+1 284 393 4470" },
   { id: "tico", name: "TICO", short: "TI", aliases: ["tico"], dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5], minimumOrder: 150, phone: "+1 284 494 2211" },
@@ -37,6 +37,7 @@ export const KNOWN_VENDORS: (Omit<Vendor, "bankName" | "accountMasked"> & { alia
   { id: "onemart", name: "OneMart", short: "OM", aliases: ["onemart", "one mart"], dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "+1 284 494 4649", toConfirm: true },
   { id: "botella", name: "Botella", short: "BO", aliases: ["botella"], dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5], minimumOrder: 0, phone: "+1 284 344 1850", toConfirm: true },
   { id: "mangia", name: "Mangia", short: "MG", aliases: ["mangia"], dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "", toConfirm: true },
+  { id: "k-marks", name: "K-Marks", short: "KM", aliases: ["k-marks", "kmarks", "k marks", "k-marks foods"], dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5], minimumOrder: 0, phone: "+1 284 494 4856", toConfirm: true },
   { id: "mr-fish", name: "Mr Fish", short: "MF", aliases: ["mr fish", "mr. fish"], dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "", toConfirm: true },
 ];
 
