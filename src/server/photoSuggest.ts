@@ -36,15 +36,19 @@ export async function suggestPhotos(sql: Sql, budgetMs = 40_000, gapMs = GAP_MS)
   const todo = await nextToSearch(sql, PER_RUN);
   let searched = 0;
   let suggested = 0;
+  let failed = 0;
   for (const p of todo.slice(0, PER_RUN)) {
-    if (Date.now() - start > budgetMs - 8_000) break;
-    if (searched > 0) await wait(gapMs);
+    if (searched + failed > 0) await wait(gapMs);
+    const left = budgetMs - (Date.now() - start);
+    if (left < 6_000) break;
     let hits: OffHit[];
     try {
-      const a = (await getJson(offSearchUrl(searchTerms(p.name)), 10_000)) as { products?: OffHit[] } | null;
+      const a = (await getJson(offSearchUrl(searchTerms(p.name)), Math.min(15_000, left - 1_000))) as { products?: OffHit[] } | null;
       hits = a?.products ?? [];
     } catch {
-      break; // Open Food Facts busy or offline: stop for this run
+      failed++; // slow or busy: this product is tried again next run
+      if (failed >= 2) break;
+      continue;
     }
     searched++;
     const best = bestMatch({ name: p.name, pack: p.pack }, hits);
@@ -59,7 +63,8 @@ export async function suggestPhotos(sql: Sql, budgetMs = 40_000, gapMs = GAP_MS)
       await sql.query("insert into photo_suggestions (product_id, status) values ($1, 'nomatch') on conflict (product_id) do nothing", [p.id]);
     }
   }
-  return { searched, suggested };
+  console.info(`photos by name: searched ${searched}, suggested ${suggested}, failed ${failed}, ${Date.now() - start} ms`);
+  return { searched, suggested, failed };
 }
 
 export interface Suggestion {
