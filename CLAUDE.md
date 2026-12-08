@@ -64,7 +64,7 @@ supabase/setup_all.sql        generated: npm run db:setup-sql (migrations + seed
 - Order numbers `MB-####`, draft ids `D-###`.
 
 ## Do not touch
-- `supabase/migrations/*` already applied → add a new migration instead. (0001–0016 are applied to the live Supabase project and frozen; 0017 (vendor products) waits for the founder's OK, then deploy; the next change after it is 0018. All migrations are applied to a fresh PGlite Postgres in every test run.)
+- `supabase/migrations/*` already applied → add a new migration instead. (0001–0017 are applied to the live Supabase project and frozen; the next change is 0018. All migrations are applied to a fresh PGlite Postgres in every test run.)
 - `src/domain/money.ts` formulas without a matching test change and a note in the PR.
 - `docs/SCOPE.md` without the founder.
 - Never commit `.env*`, keys or real bank details. Never put card numbers anywhere — the card processor's hosted page handles them.
