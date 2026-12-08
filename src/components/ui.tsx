@@ -192,6 +192,34 @@ export function Row({ label, value, strong }: { label: ReactNode; value: ReactNo
   );
 }
 
+/** A label with a small "i": hover (computer) or tap (phone) shows the explanation. */
+export function InfoLabel({ children, info }: { children: ReactNode; info: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="relative inline-flex items-center gap-1">
+      {children}
+      <button
+        type="button"
+        title={info}
+        aria-label={info}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        onBlur={() => setOpen(false)}
+        className="-my-3 grid h-11 w-8 place-items-center"
+      >
+        <span className="grid h-[18px] w-[18px] place-items-center rounded-full border-[1.5px] border-mist text-[11px] leading-none font-bold text-mist">i</span>
+      </button>
+      {open && (
+        <span role="tooltip" className="absolute top-full left-0 z-40 mt-1 w-64 rounded-xl bg-ink px-3 py-2 text-[13.5px] font-normal text-white shadow-lg">
+          {info}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** Tappable row with a chevron. */
 export function RowLink({ href, children, value }: { href: string; children: ReactNode; value?: ReactNode }) {
   return (

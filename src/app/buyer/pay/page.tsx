@@ -1,4 +1,5 @@
 "use client";
+import { serviceInfo } from "@/components/labels";
 // Buyer Pay: what is owed to whom this month, one approval for the bank file,
 // and every MarketBVI card charge and refund. Goods money never goes through MarketBVI.
 import { useState } from "react";
@@ -13,6 +14,7 @@ import {
   SectionLabel,
   Title,
   cx,
+  InfoLabel,
 } from "@/components/ui";
 import { finalGoods } from "@/domain/answers";
 import { TwoStepGate } from "@/components/TwoStep";
@@ -591,18 +593,14 @@ function ChargeRow({ c, onRetry }: { c: CardCharge; onRetry: () => void }) {
         </div>
         <div className="mt-2 text-sm">
           <Row
-            label={
-              c.kind === "order"
-                ? "Service charge"
-                : "Service charge recalculated"
-            }
+            label={<InfoLabel info={serviceInfo()}>{c.kind === "order" ? "Service charge" : "Service charge recalculated"}</InfoLabel>}
             value={usd(c.service)}
           />
           {c.gunCreek > 0 && (
-            <Row label="Gun Creek hand-over" value={usd(c.gunCreek)} />
+            <Row label="Transport" value={usd(c.gunCreek)} />
           )}
           {c.freight > 0 && (
-            <Row label="Speedy's freight" value={usd(c.freight)} />
+            <Row label="Freight" value={usd(c.freight)} />
           )}
           {c.cardFee !== 0 && <Row label="Card fee" value={usd(c.cardFee)} />}
         </div>

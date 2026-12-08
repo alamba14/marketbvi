@@ -1,4 +1,5 @@
 "use client";
+import { serviceInfo } from "@/components/labels";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
@@ -8,7 +9,7 @@ import { Icon } from "@/components/Icon";
 import { IslandMap, mapLeg } from "@/components/IslandMap";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { headline, placeWords } from "@/components/orderText";
-import { Empty, Row, Screen, SectionLabel, Title } from "@/components/ui";
+import { Empty, Row, Screen, SectionLabel, Title, InfoLabel } from "@/components/ui";
 import { orderPendingCount } from "@/domain/answers";
 import { changeCount } from "@/domain/confirm";
 import { formatDay, friendlyTime, eveningBefore } from "@/domain/dates";
@@ -200,14 +201,14 @@ function OrderDetail() {
                   </p>
                 )}
                 <Row
-                  label={`Service charge, ${Math.round(rows.rate * 100)}%`}
+                  label={<InfoLabel info={serviceInfo(rows.rate ? `This order: ${Math.round(rows.rate * 100)}%.` : undefined)}>Service charge</InfoLabel>}
                   value={usd(rows.service)}
                 />
                 {rows.gunCreek > 0 && (
-                  <Row label="Gun Creek hand-over" value={usd(rows.gunCreek)} />
+                  <Row label="Transport" value={usd(rows.gunCreek)} />
                 )}
                 {rows.freight > 0 && (
-                  <Row label="Speedy's freight" value={usd(rows.freight)} />
+                  <Row label="Freight" value={usd(rows.freight)} />
                 )}
                 {rows.cardFee !== 0 && <Row label="Card fee" value={usd(rows.cardFee)} />}
                 {!ch && (

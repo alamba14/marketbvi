@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AccountMenu } from "./AccountMenu";
 
 export function Logo() {
@@ -17,11 +18,14 @@ export function Logo() {
 }
 
 /** Logo left, account chip right. Shown on every signed-in screen. */
-export function TopBar({ who }: { who?: string }) {
+export function TopBar({ who, extra }: { who?: string; extra?: ReactNode }) {
   return (
     <header className="mx-auto flex w-full max-w-md items-center justify-between px-5 pt-[calc(18px+env(safe-area-inset-top))] pb-1">
       <Logo />
-      <AccountMenu label={who} />
+      <div className="flex items-center gap-2">
+        {extra}
+        <AccountMenu label={who} />
+      </div>
     </header>
   );
 }

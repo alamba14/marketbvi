@@ -1,4 +1,5 @@
 "use client";
+import { serviceInfo } from "@/components/labels";
 import { holdText } from "@/domain/setup";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,6 +17,7 @@ import {
   Stepper,
   Title,
   cx,
+  InfoLabel,
 } from "@/components/ui";
 import { getRepo } from "@/data/repo";
 import {
@@ -414,14 +416,18 @@ export default function CartPage() {
       <section className={cx("mt-[18px] py-1", closedDay && "mt-1 opacity-40")} aria-hidden={!!closedDay}>
         <Row label="Goods" value={usd(totals.goods)} />
         <Row
-          label={`Service charge, ${serviceRates.join(" / ")}%${minimumDays.length && !closedDay ? ` (includes the ${usd(feeSettings.serviceMinimum)} minimum for ${minimumDays.map((d) => formatDay(d.deliveryDate)).join(", ")})` : ""}`}
+          label={
+            <InfoLabel info={serviceInfo(minimumDays.length && !closedDay ? `This order includes the ${usd(feeSettings.serviceMinimum)} minimum for ${minimumDays.map((d) => formatDay(d.deliveryDate)).join(", ")}.` : undefined)}>
+              Service charge
+            </InfoLabel>
+          }
           value={usd(totals.service)}
         />
         {(totals.gunCreek > 0 || sharesTrip) && (
-          <Row label={sharesTrip ? "Gun Creek hand-over (same trip as your other order)" : "Gun Creek hand-over"} value={usd(totals.gunCreek)} />
+          <Row label={sharesTrip ? "Transport (same trip as your other order)" : "Transport"} value={usd(totals.gunCreek)} />
         )}
         {totals.freight > 0 && (
-          <Row label="Speedy's freight" value={usd(totals.freight)} />
+          <Row label="Freight" value={usd(totals.freight)} />
         )}
         {feeSettings.cardFeeRate > 0 && (
           <Row label={`Card fee, ${(feeSettings.cardFeeRate * 100).toFixed(1)}%`} value={usd(totals.cardFee)} />

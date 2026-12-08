@@ -8,6 +8,8 @@ import { BottomTabs } from "@/components/BottomTabs";
 import { DueJobs } from "@/components/DueJobs";
 import { OutboxBanner, OutboxSync } from "@/components/Outbox";
 import { TopBar } from "@/components/TopBar";
+import { Icon } from "@/components/Icon";
+import Link from "next/link";
 import { useRepo } from "@/state/useRepo";
 import { useCart, useHydrated, useSession } from "@/state/stores";
 
@@ -46,7 +48,25 @@ export default function BuyerLayout({
     <>
       <DueJobs />
       <OutboxSync />
-      <TopBar who={property?.name.replace("Rosewood ", "")} />
+      <TopBar
+        who={property?.name.replace("Rosewood ", "")}
+        extra={
+          orders && (
+            <Link
+              href="/buyer/cart"
+              aria-label={cartCount ? `Your order, ${cartCount} item${cartCount === 1 ? "" : "s"}` : "Your order (empty)"}
+              className="relative grid h-11 w-11 place-items-center rounded-full bg-white text-palm shadow-[0_1px_2px_rgba(18,52,59,0.12)]"
+            >
+              <Icon name="cart" size={22} />
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-coral px-1 text-[12px] font-bold text-white tabular">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
+            </Link>
+          )
+        }
+      />
       <OutboxBanner />
       {children}
       <BottomTabs
