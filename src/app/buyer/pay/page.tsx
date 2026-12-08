@@ -604,7 +604,7 @@ function ChargeRow({ c, onRetry }: { c: CardCharge; onRetry: () => void }) {
           {c.freight > 0 && (
             <Row label="Speedy's freight" value={usd(c.freight)} />
           )}
-          <Row label="Card fee 3.5%" value={usd(c.cardFee)} />
+          {c.cardFee !== 0 && <Row label="Card fee" value={usd(c.cardFee)} />}
         </div>
         {c.status === "failed" && (
           <div className="mt-2">

@@ -408,10 +408,9 @@ export default function CartPage() {
         {totals.freight > 0 && (
           <Row label="Speedy's freight" value={usd(totals.freight)} />
         )}
-        <Row
-          label={`Card fee, ${(feeSettings.cardFeeRate * 100).toFixed(1)}%`}
-          value={usd(totals.cardFee)}
-        />
+        {feeSettings.cardFeeRate > 0 && (
+          <Row label={`Card fee, ${(feeSettings.cardFeeRate * 100).toFixed(1)}%`} value={usd(totals.cardFee)} />
+        )}
         <Row strong label="On your card" value={usd(totals.total)} />
         <p className="mt-1.5 text-[13.5px] text-mist">
           You pay the vendors {usd(totals.goods)} from your bank on pay day.{" "}

@@ -12,7 +12,7 @@ export const feeSettings = {
   gunCreekPerExtraBox: 8,
   speedysPerBox: 6,
   speedysPerHeavyBox: 15,
-  cardFeeRate: 0.035,
+  cardFeeRate: 0, // founder 8/12: card fees are covered by the service charge, not charged separately (was 0.035)
 } as const;
 
 export const plannerSettings = {

@@ -18,7 +18,7 @@ Pilot: real kitchens and vendors from **18 December 2026** (founder, 4/12; was 1
 | 4 | **Deliver and check in** — box count at drop, ferry/barge, Spanish Town, Gun Creek and check-in; mismatches become order-desk tasks; line-by-line check-in with photo credits | Vendor, order desk, driver, receiver | One box count, checked at every hand-over; any mismatch is a task |
 | 5 | **Settle** — card charged for MarketBVI's fees at confirmation; month statement per vendor; approver approves one bank file | Accounts | Statement matches the vendor's view to the cent |
 
-Money rules for v1 (all settings, not code): service charge 15% (12% on orders over $3,000), $10 minimum, Gun Creek $35 up to 3 boxes + $8/extra box, Speedy's $6/box, $15/heavy box, card fee 3.5%. Vendors pay 0%. Goods money goes buyer → vendor by bank; MarketBVI never holds it.
+Money rules for v1 (all settings, not code): service charge 15% (12% on orders over $3,000), $10 minimum, Gun Creek $35 up to 3 boxes + $8/extra box, Speedy's $6/box, $15/heavy box. No separate card fee (founder, 8/12/2026: covered by the service charge; was 3.5%). Vendors pay 0%. Goods money goes buyer → vendor by bank; MarketBVI never holds it.
 
 **Added by the founder (3/12/2026):** text alerts (SMS, WhatsApp later) for the deadlines in flows 1–5 — new order, 7 pm confirm reminder, changes to answer and the 9 pm reminder, boxes on the way / at Gun Creek, check-in reminder, credit requests, problems for the order desk, pay day. Alerts only; ordering by WhatsApp still waits for v2.
 

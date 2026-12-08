@@ -70,7 +70,7 @@ function attemptCharge(db: DB, ch: CardCharge, at: string): CardCharge {
 }
 
 function chargeText(c: CardCharge): string {
-  const parts = [`service ${usd(c.service)}`, c.gunCreek ? `Gun Creek ${usd(c.gunCreek)}` : "", c.freight ? `Speedy's freight ${usd(c.freight)}` : "", `card fee ${usd(c.cardFee)}`].filter(Boolean).join(", ");
+  const parts = [`service ${usd(c.service)}`, c.gunCreek ? `Gun Creek ${usd(c.gunCreek)}` : "", c.freight ? `Speedy's freight ${usd(c.freight)}` : "", c.cardFee ? `card fee ${usd(c.cardFee)}` : ""].filter(Boolean).join(", ");
   if (c.status === "failed") return `Card charge of ${usd(c.amount)} failed (${c.failReason}). The order still goes out; we retry tomorrow and tell your approver.`;
   return `${usd(c.amount)} charged to ${c.card} for ${c.deliveryDate ? formatDay(c.deliveryDate) : "this order"}: ${parts}`;
 }

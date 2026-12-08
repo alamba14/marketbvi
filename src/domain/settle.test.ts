@@ -51,8 +51,8 @@ describe("card charge at confirmation", () => {
     expect(await mockRepo.listCardCharges("saba-rock")).toHaveLength(0); // Gourmet Foods still open
     await confirm(gf, 2);
     const [c] = await mockRepo.listCardCharges("saba-rock");
-    // goods $294 → 15% $44.10; Gun Creek 3 boxes $35; freight 3 × $6 = $18; card fee 3.5% of $97.10 = $3.40
-    expect(c).toMatchObject({ kind: "order", status: "charged", service: 44.1, gunCreek: 35, freight: 18, cardFee: 3.4, amount: 100.5, card: "Visa •••• 4242" });
+    // goods $294 → 15% $44.10; Gun Creek 3 boxes $35; freight 3 × $6 = $18; no card fee (founder, 8/12) → $97.10
+    expect(c).toMatchObject({ kind: "order", status: "charged", service: 44.1, gunCreek: 35, freight: 18, cardFee: 0, amount: 97.1, card: "Visa •••• 4242" });
   });
 
   it("at 9:30 pm it charges for the vendors that did confirm", async () => {
@@ -83,7 +83,7 @@ describe("card charge at confirmation", () => {
 });
 
 describe("weekly adjustment", () => {
-  it("an approved $58 credit refunds 15% + card fee once, after the week ends", async () => {
+  it("an approved $58 credit refunds the 15% once, after the week ends", async () => {
     const { vendorOrders } = await placeSaba();
     for (const v of vendorOrders) await confirm(v, v.vendorId === "riteway" ? 1 : 2);
     const rw = (await mockRepo.listVendorOrders("riteway"))[0];
@@ -101,7 +101,7 @@ describe("weekly adjustment", () => {
     expect(await mockRepo.runAdjustments(desk)).toBe(1);
     const adj = (await mockRepo.listCardCharges("saba-rock")).find((c) => c.kind === "adjustment")!;
     // delivered $294 − $58 = $236 → 15% = $35.40; charged $44.10 → −$8.70; fee −$0.30 → −$9.00
-    expect(adj).toMatchObject({ status: "refunded", service: -8.7, cardFee: -0.3, amount: -9, gunCreek: 0, freight: 0 });
+    expect(adj).toMatchObject({ status: "refunded", service: -8.7, cardFee: 0, amount: -8.7, gunCreek: 0, freight: 0 });
     expect(await mockRepo.runAdjustments(desk, true)).toBe(0); // never twice
   });
 

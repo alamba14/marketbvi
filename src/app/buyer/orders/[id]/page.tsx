@@ -209,7 +209,7 @@ function OrderDetail() {
                 {rows.freight > 0 && (
                   <Row label="Speedy's freight" value={usd(rows.freight)} />
                 )}
-                <Row label="Card fee, 3.5%" value={usd(rows.cardFee)} />
+                {rows.cardFee !== 0 && <Row label="Card fee" value={usd(rows.cardFee)} />}
                 {!ch && (
                   <Row strong label="On your card" value={usd(rows.total)} />
                 )}

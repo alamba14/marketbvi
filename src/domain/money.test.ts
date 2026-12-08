@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { feeSettings } from "./settings";
 import { cents, computeCharges, gunCreekFee, gunCreekShare, serviceAdjustment, serviceCharge, speedysFreight } from "./money";
 
+// The brief's examples were written with a 3.5% card fee. The founder dropped it on 8/12 (covered by the
+// service charge), so they run with the brief's settings, and the live settings are tested next to them.
+const BRIEF = { ...feeSettings, cardFeeRate: 0.035 };
+
 describe("money (developer brief §3.4 worked example)", () => {
-  it("Saba Rock $2,000, 12 boxes, 1 heavy → $505.08", () => {
+  it("no separate card fee (founder, 8/12): the same order costs $488.00", () => {
     const c = computeCharges({ goods: 2000, gunCreekBoxes: 12, speedysBoxes: 12, speedysHeavyBoxes: 1 });
+    expect(feeSettings.cardFeeRate).toBe(0);
+    expect(c.cardFee).toBe(0);
+    expect(c.total).toBe(488);
+    expect(serviceAdjustment(1940, 300)).toMatchObject({ cardFee: 0, total: -9 });
+  });
+
+  it("Saba Rock $2,000, 12 boxes, 1 heavy → $505.08", () => {
+    const c = computeCharges({ goods: 2000, gunCreekBoxes: 12, speedysBoxes: 12, speedysHeavyBoxes: 1 }, BRIEF);
     expect(c.serviceCharge).toBe(300);
     expect(c.gunCreek).toBe(107);
     expect(c.freight).toBe(81);
@@ -43,7 +56,7 @@ describe("rounding and weekly adjustments (brief §3.4)", () => {
   });
 
   it("a $60 credit on the $2,000 order refunds $9.32", () => {
-    const a = serviceAdjustment(1940, 300);
+    const a = serviceAdjustment(1940, 300, BRIEF);
     expect(a.serviceDelta).toBe(-9);
     expect(a.cardFee).toBe(-0.32);
     expect(a.total).toBe(-9.32);
@@ -51,7 +64,7 @@ describe("rounding and weekly adjustments (brief §3.4)", () => {
 
   it("crossing the $3,000 line changes the rate on the whole order", () => {
     // charged 12% on $3,100 = $372; a $200 credit → $2,900 at 15% = $435 → top-up $63 + fee
-    const a = serviceAdjustment(2900, 372);
+    const a = serviceAdjustment(2900, 372, BRIEF);
     expect(a.serviceDelta).toBe(63);
     expect(a.total).toBe(65.21);
   });

@@ -41,7 +41,7 @@ export function chargeDue(day: OrderDay, now: Date): boolean {
   return day.vos.some((v) => now >= answerDeadline(v));
 }
 
-/** What to charge for an order-day: service + Gun Creek + Speedy's freight + card fee, from confirmed vendors. */
+/** What to charge for an order-day: service + Gun Creek + Speedy's freight + card fee (0 since 8/12), from confirmed vendors. */
 export function orderDayCharge(day: OrderDay, others: VendorOrder[] = []) {
   const confirmed = day.vos.filter((v) => v.status !== "sent");
   const c = chargesForVendorOrders(confirmed, others).find((x) => x.deliveryDate === day.deliveryDate)!.charges;
