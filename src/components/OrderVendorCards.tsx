@@ -329,7 +329,7 @@ function LineView({
             </p>
           ) : (
             <>
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className={choicesFor(change).length > 1 ? "mt-2 grid grid-cols-2 gap-2" : "mt-2 grid gap-2"}>
                 {choicesFor(change).map((c, i) => (
                   <button
                     key={c.choice}

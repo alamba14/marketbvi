@@ -15,6 +15,11 @@ export const feeSettings = {
   cardFeeRate: 0 as number, // founder 8/12: card fees are covered by the service charge, not charged separately (was 0.035)
 } as const;
 
+/** Answers the chef may give to a vendor's changes. findElsewhere off (founder, 8/12): when a vendor is short or out,
+ *  the app doesn't suggest other vendors' products — that adds a confirmation for another vendor. Swaps come only from
+ *  the same vendor (the vendor offers them when confirming). Mutable so tests can switch it on. */
+export const answerSettings: { findElsewhere: boolean } = { findElsewhere: false };
+
 export const plannerSettings = {
   boxValue: 175, // est. boxes = goods ÷ this, before the vendor counts
   bargeThresholdBoxes: 8, // whole order above this on a barge day → barge vendors go on the barge

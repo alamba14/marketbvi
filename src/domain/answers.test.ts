@@ -4,6 +4,13 @@ import { properties, products, vendors } from "../data/mock/seed";
 import { answerDeadline, answerLine, applyNineThirtyRule, choicesFor, elsewhereOptions, finalGoods, nineThirtyDue, orderPendingCount, pendingCount } from "./answers";
 import { draftConfirmation } from "./confirm";
 import type { VendorOrder } from "./types";
+import { answerSettings } from "./settings";
+
+// "Find elsewhere" is off for the pilot (founder, 8/12) but kept for later: these tests switch it on.
+answerSettings.findElsewhere = true;
+afterAll(() => {
+  answerSettings.findElsewhere = false;
+});
 
 const actor = { who: "Chef Marco" };
 const saba = properties.find((p) => p.id === "saba-rock")!;
@@ -40,6 +47,8 @@ beforeEach(async () => {
 describe("choices and the 9:30 rule", () => {
   it("offers the brief's two answers per change", () => {
     expect(choicesFor({ kind: "short" }).map((c) => c.label)).toEqual(["Find elsewhere", "That's fine"]);
+    expect(choicesFor({ kind: "short" }, { findElsewhere: false }).map((c) => c.label)).toEqual(["That's fine"]); // the pilot
+    expect(choicesFor({ kind: "swap", productId: "x", qty: 1 } as never, { findElsewhere: false }).map((c) => c.label)).toEqual(["Accept swap", "Decline"]);
     expect(choicesFor({ kind: "price", newPrice: 1 }).map((c) => c.label)).toEqual(["Accept price", "Don't send it"]);
   });
 

@@ -2,6 +2,7 @@
 // Each command is one unit of work: load a snapshot, apply the domain rules,
 // commit what changed. Stores: src/data/mock/localStore (browser, dummy data)
 // and src/data/supabase (Postgres). Behaviour is covered by src/domain/*.test.ts.
+import { answerSettings } from "@/domain/settings";
 import { minimumShortfalls, orderCutoff, planOrder, vendorConfirmBy } from "@/domain/planner";
 import { usd } from "@/domain/money";
 import { applyConfirmation, changeCount, weighedLines, weighedNote, chargesForVendorOrders, describeChange } from "@/domain/confirm";
@@ -253,6 +254,7 @@ const service: MarketService = {
       vendorOrders = vendorOrders.map((v) => (v.id === next.id ? next : v));
       text = target.choice === "accept" ? `${vendor.name}: new day ${formatDay(next.shipment.deliveryDate)} accepted` : `${vendor.name} removed from this order`;
     } else if (target.choice === "find_elsewhere") {
+      if (!answerSettings.findElsewhere) throw new Error("Finding it at another vendor isn't available yet. Choose “That's fine”.");
       const line = vo.lines.find((l) => l.id === target.lineId);
       if (!line) throw new Error("Line not found");
       const product = products.find((p) => p.id === target.productId);

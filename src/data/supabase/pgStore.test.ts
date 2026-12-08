@@ -6,6 +6,13 @@ import { products, properties, vendors } from "../mock/seed";
 import { createMarketService, type MarketService } from "../core/service";
 import type { DB, Store } from "../core/store";
 import { pgStore } from "./pgStore";
+import { answerSettings } from "@/domain/settings";
+
+// The month scenario still covers "Find elsewhere" (off for the pilot, founder 8/12; kept for later).
+answerSettings.findElsewhere = true;
+afterAll(() => {
+  answerSettings.findElsewhere = false;
+});
 import { freshDb } from "./testDb";
 
 vi.useFakeTimers({ toFake: ["Date"] });

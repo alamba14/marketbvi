@@ -4,7 +4,7 @@
 import { tortolaInstant, eveningBefore } from "./dates";
 import { cents } from "./money";
 import { planOrder } from "./planner";
-import { plannerSettings } from "./settings";
+import { answerSettings, plannerSettings } from "./settings";
 import type { AnswerChoice, DayAnswer, LineAnswer, LineChange, OrderLine, Product, Property, Vendor, VendorOrder } from "./types";
 
 export interface Choice {
@@ -12,12 +12,15 @@ export interface Choice {
   label: string;
 }
 
-/** The two answers offered for each kind of change (developer brief E3-8). */
-export function choicesFor(change: LineChange): [Choice, Choice] {
+/** The answers offered for each kind of change (developer brief E3-8). Short or out: just "That's fine" while
+ *  finding it at another vendor is off (answerSettings). */
+export function choicesFor(change: LineChange, s = answerSettings): Choice[] {
   switch (change.kind) {
     case "short":
     case "out":
-      return [{ choice: "find_elsewhere", label: "Find elsewhere" }, { choice: "fine", label: "That's fine" }];
+      return s.findElsewhere
+        ? [{ choice: "find_elsewhere", label: "Find elsewhere" }, { choice: "fine", label: "That's fine" }]
+        : [{ choice: "fine", label: "That's fine" }];
     case "swap":
       return [{ choice: "accept", label: "Accept swap" }, { choice: "decline", label: "Decline" }];
     case "price":
