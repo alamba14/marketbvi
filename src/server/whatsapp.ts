@@ -93,11 +93,24 @@ export async function refreshTemplates(sql: Sql, env: Env = process.env): Promis
   for (const r of rows) {
     try {
       const a = await twilio(env, `${CONTENT}/${r.content_sid}/ApprovalRequests`);
-      const w = (a.whatsapp ?? {}) as { status?: string; rejection_reason?: string };
-      const status = (w.status ?? "").toLowerCase();
-      const mapped = status === "approved" ? "approved" : status === "rejected" ? "rejected" : status === "paused" ? "paused" : status ? "pending" : null;
-      if (!mapped) continue;
-      await sql.query("update whatsapp_templates set status = $2, reason = $3, updated_at = now() where kind = $1", [r.kind, mapped, w.rejection_reason || null]);
+      const w = (a.whatsapp ?? {}) as { status?: string; rejection_reason?: string; name?: string; category?: string };
+      let status = (w.status ?? "").toLowerCase();
+      // Never actually sent to Meta (e.g. the request was refused before the sender existed): send it now.
+      if (!status || status === "unsubmitted") {
+        try {
+          await twilio(env, `${CONTENT}/${r.content_sid}/ApprovalRequests/whatsapp`, { name: w.name || `mbvi_${r.kind}`, category: "UTILITY" });
+          status = "submitted";
+        } catch (e) {
+          await sql.query("update whatsapp_templates set status = 'error', reason = $2, updated_at = now() where kind = $1", [
+            r.kind, `Not sent to Meta: ${e instanceof Error ? e.message : e}`,
+          ]);
+          continue;
+        }
+      }
+      const mapped = status === "approved" ? "approved" : status === "rejected" ? "rejected" : status === "paused" ? "paused" : "pending";
+      // Keep Meta's own word (received, pending, submitted…) so the screen shows exactly where it is.
+      const reason = w.rejection_reason || (mapped === "pending" ? `Meta status: ${status}` : null);
+      await sql.query("update whatsapp_templates set status = $2, reason = $3, updated_at = now() where kind = $1", [r.kind, mapped, reason]);
       changed++;
     } catch {
       /* try again next time */

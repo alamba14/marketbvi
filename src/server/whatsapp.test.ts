@@ -63,7 +63,7 @@ describe("WhatsApp alerts (9/12)", () => {
       if (url.endsWith("/v1/Content")) return new Response(JSON.stringify({ sid: `HX${++n}`, body: JSON.parse(String(init!.body)) }));
       if (url.endsWith("/ApprovalRequests/whatsapp")) return new Response(JSON.stringify({ status: "received" }));
       if (url.endsWith("/ApprovalRequests"))
-        return new Response(JSON.stringify({ whatsapp: url.includes("/HX1/") ? { status: "approved" } : url.includes("/HX2/") ? { status: "rejected", rejection_reason: "Too generic" } : { status: "pending" } }));
+        return new Response(JSON.stringify({ whatsapp: url.includes("/HX1/") ? { status: "approved" } : url.includes("/HX2/") ? { status: "rejected", rejection_reason: "Too generic" } : url.includes("/HX3/") ? { status: "unsubmitted", name: "mbvi_changes" } : { status: "received" } }));
       return new Response("{}", { status: 404 });
     });
     expect(await setUpTemplates(sql, env)).toEqual({ created: 12, errors: [] });
@@ -73,6 +73,8 @@ describe("WhatsApp alerts (9/12)", () => {
     expect(list.find((t) => t.kind === "new_order")).toMatchObject({ status: "approved" });
     expect(list.find((t) => t.kind === "confirm_reminder")).toMatchObject({ status: "rejected", reason: "Too generic" });
     expect([...(await approvedTemplates(sql)).keys()]).toEqual(["new_order"]);
+    expect(list.find((t) => t.kind === "changes")).toMatchObject({ status: "pending", reason: "Meta status: submitted" }); // was never submitted: sent now
+    expect(list.find((t) => t.kind === "on_the_way")).toMatchObject({ status: "pending", reason: "Meta status: received" });
     expect((await setUpTemplates(sql, env)).created).toBe(1); // a rejected one is made again, under a new name
     await expect(setUpTemplates(sql, {})).rejects.toThrow(/Twilio keys/);
   });
