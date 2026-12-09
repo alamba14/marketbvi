@@ -130,7 +130,11 @@ function WhatsAppTemplates() {
       const b = await res.json();
       if (!res.ok) return setMsg({ ok: false, text: b.error });
       setList(b.templates);
-      setMsg(b.errors?.length ? { ok: false, text: b.errors.join(" · ") } : { ok: true, text: action === "setup" ? `${b.created} template${b.created === 1 ? "" : "s"} sent to Meta. Approval takes minutes to a day.` : "Checked with Meta." });
+      setMsg(b.errors?.length ? { ok: false, text: b.errors.join(" · ") } : { ok: true, text: action === "setup"
+              ? b.created
+                ? `${b.created} template${b.created === 1 ? "" : "s"} sent to Meta. Approval takes minutes to a day.`
+                : "All templates are already with Meta. Nothing new to send — tap Check approval later."
+              : "Checked with Meta." });
     } catch {
       setMsg({ ok: false, text: "No connection to the server. Try again." });
     } finally {
