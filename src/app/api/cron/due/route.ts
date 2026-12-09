@@ -9,6 +9,7 @@ import { runAlerts, twilioSender } from "@/server/alerts";
 import { serverSql } from "@/server/db";
 import { findPhotos } from "@/server/photos";
 import { suggestPhotos } from "@/server/photoSuggest";
+import { refreshTemplates } from "@/server/whatsapp";
 
 export const maxDuration = 60;
 
@@ -35,6 +36,9 @@ export async function GET(req: Request) {
   } catch (e) {
     photos = { error: e instanceof Error ? e.message : "photos failed" };
   }
+  // WhatsApp templates waiting for Meta: ask again at the top of each hour (12 quick calls at most).
+  if (new Date().getUTCMinutes() < 5 && process.env.TWILIO_ACCOUNT_SID)
+    await refreshTemplates(sql).catch(() => 0);
   // Photos by name: a few searches with the time left (Open Food Facts: ~10 searches a minute).
   let byName: unknown = null;
   try {

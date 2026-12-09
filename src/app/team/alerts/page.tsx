@@ -134,7 +134,11 @@ function WhatsAppTemplates() {
               ? b.created
                 ? `${b.created} template${b.created === 1 ? "" : "s"} sent to Meta. Approval takes minutes to a day.`
                 : "All templates are already with Meta. Nothing new to send — tap Check approval later."
-              : "Checked with Meta." });
+              : (() => {
+                  const t: { status: string }[] = b.templates ?? [];
+                  const n = (st: string) => t.filter((x) => x.status === st).length;
+                  return `Checked with Meta: ${n("approved")} approved, ${n("pending")} still waiting${n("rejected") ? `, ${n("rejected")} rejected` : ""}.${n("pending") ? " The app keeps checking by itself every hour." : ""}`;
+                })() });
     } catch {
       setMsg({ ok: false, text: "No connection to the server. Try again." });
     } finally {
