@@ -2,13 +2,20 @@
 // What is due is decided in src/domain/alerts.ts; here: who has a phone, never twice, daily cap, send, log.
 import { alertsDue, type AlertIntent, type Audience } from "@/domain/alerts";
 import { alertSettings } from "@/domain/settings";
+import { waVariables } from "@/domain/whatsapp";
 import type { Catalog, DB } from "@/data/core/store";
 import type { Sql } from "@/data/supabase/pgStore";
 import type { Role } from "@/domain/types";
+import { approvedTemplates } from "./whatsapp";
 
 export type Channel = "sms" | "whatsapp";
+/** An approved WhatsApp template and its two values (src/domain/whatsapp.ts). */
+export interface WaTemplateUse {
+  contentSid: string;
+  variables: Record<string, string>;
+}
 export interface Sender {
-  send(to: string, channel: Channel, body: string): Promise<{ id: string }>;
+  send(to: string, channel: Channel, body: string, template?: WaTemplateUse): Promise<{ id: string }>;
 }
 
 /** Twilio, called directly (no extra package). Null until the keys are in Vercel. */
@@ -18,8 +25,13 @@ export function twilioSender(env: Record<string, string | undefined> = process.e
   const from = env.TWILIO_FROM; // +1… number, or a Messaging Service SID (MG…)
   if (!sid || !token || !from) return null;
   return {
-    async send(to, channel, body) {
-      const form = new URLSearchParams({ To: channel === "whatsapp" ? `whatsapp:${to}` : to, Body: body });
+    async send(to, channel, body, template) {
+      const form = new URLSearchParams({ To: channel === "whatsapp" ? `whatsapp:${to}` : to });
+      // WhatsApp with an approved template: its id and values instead of the text (Meta's rule for starting a conversation).
+      if (channel === "whatsapp" && template) {
+        form.set("ContentSid", template.contentSid);
+        form.set("ContentVariables", JSON.stringify(template.variables));
+      } else form.set("Body", body);
       if (channel === "whatsapp") form.set("From", `whatsapp:${env.TWILIO_WHATSAPP_FROM ?? from}`);
       else if (from.startsWith("MG")) form.set("MessagingServiceSid", from);
       else form.set("From", from);
@@ -62,6 +74,25 @@ async function recipients(sql: Sql): Promise<Recipient[]> {
   return rows.map((r) => ({ userId: r.user_id, name: r.name, phone: r.phone, channel: r.alert_channel, role: r.role, propertyId: r.property_id, vendorId: r.vendor_id }));
 }
 
+/**
+ * Send one alert to one person. WhatsApp: the approved template for this kind if there is one, otherwise a plain
+ * message (works in Twilio's sandbox and within 24 h of the person's last message). If WhatsApp refuses, the same
+ * words go by text (SMS), so nobody misses an alert; the log says so.
+ */
+async function deliver(sender: Sender, r: Pick<Recipient, "phone" | "channel">, a: AlertIntent, templates: Map<string, string>, s = alertSettings) {
+  if (r.channel !== "whatsapp") return { ...(await sender.send(r.phone, "sms", a.text)), channel: "sms" as Channel, note: undefined };
+  const sid = templates.get(a.kind);
+  try {
+    const out = await sender.send(r.phone, "whatsapp", a.text, sid ? { contentSid: sid, variables: waVariables(a.text) } : undefined);
+    return { ...out, channel: "whatsapp" as Channel, note: undefined };
+  } catch (e) {
+    if (!s.whatsappFallbackToSms) throw e;
+    const why = e instanceof Error ? e.message : "WhatsApp refused";
+    const out = await sender.send(r.phone, "sms", a.text);
+    return { ...out, channel: "sms" as Channel, note: `WhatsApp didn't go (${why}); sent by text instead` };
+  }
+}
+
 /** Record a text in the log. */
 async function log(sql: Sql, a: AlertIntent, r: Pick<Recipient, "userId" | "name" | "phone" | "channel">, status: "sent" | "failed" | "off", error?: string, providerId?: string) {
   await sql.query(
@@ -80,6 +111,7 @@ export async function runAlerts(sql: Sql, catalog: Catalog, db: DB, now: Date, s
     "select user_id, count(*)::int as n from alerts where status = 'sent' and created_at > now() - interval '24 hours' group by user_id",
   );
   const count = new Map(today.map((r) => [r.user_id, r.n]));
+  const templates = await approvedTemplates(sql);
 
   for (const a of intents) {
     // Claim the keys first: if another run got there, skip (never twice).
@@ -101,8 +133,8 @@ export async function runAlerts(sql: Sql, catalog: Catalog, db: DB, now: Date, s
         continue;
       }
       try {
-        const { id } = await sender.send(r.phone, r.channel, a.text);
-        await log(sql, a, r, "sent", undefined, id);
+        const { id, channel, note } = await deliver(sender, r, a, templates, s);
+        await log(sql, a, { ...r, channel }, "sent", note, id);
         count.set(r.userId, (count.get(r.userId) ?? 0) + 1);
         result.texts++;
       } catch (e) {
@@ -125,9 +157,9 @@ export async function sendTest(sql: Sql, userId: string, sender: Sender | null):
     return "Texts aren't set up yet (Twilio keys missing). Logged only.";
   }
   try {
-    const { id } = await sender.send(p.phone, channel, a.text);
-    await log(sql, a, { userId, name: p.name, phone: p.phone, channel }, "sent", undefined, id);
-    return `Sent to ${p.phone}.`;
+    const sent = await deliver(sender, { phone: p.phone, channel }, a, await approvedTemplates(sql));
+    await log(sql, a, { userId, name: p.name, phone: p.phone, channel: sent.channel }, "sent", sent.note, sent.id);
+    return sent.note ? `Sent to ${p.phone} by text: ${sent.note}.` : `Sent to ${p.phone} by ${sent.channel === "whatsapp" ? "WhatsApp" : "text"}.`;
   } catch (e) {
     await log(sql, a, { userId, name: p.name, phone: p.phone, channel }, "failed", e instanceof Error ? e.message : "Couldn't send");
     throw e;

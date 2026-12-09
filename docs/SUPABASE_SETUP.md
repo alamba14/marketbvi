@@ -119,6 +119,7 @@ phone in People and access. Until these three Vercel environment variables exist
    - `TWILIO_ACCOUNT_SID` (starts with AC)
    - `TWILIO_AUTH_TOKEN` (keep it secret: only in Vercel, never in chat or the repo)
    - `TWILIO_FROM` (the number, as +1…; or a Messaging Service SID starting with MG)
+   - `TWILIO_WHATSAPP_FROM` (optional: the WhatsApp number, as +1…. For testing, Twilio's sandbox number +14155238886 — each tester first sends the sandbox's "join …" code from WhatsApp)
 4. Redeploy, then Account menu → Texts sent → Send me a test text.
 
 WhatsApp: needs a WhatsApp sender approved by Meta and approved message templates for messages sent first by
