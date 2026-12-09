@@ -28,7 +28,7 @@ describe("vendor catalog import", () => {
   });
 
   it("never guesses: unknown vendors and missing prices are reported, not loaded", () => {
-    expect(mapRow({ vendor: "Bobby's", product: "Milk", unit_price: "5" })).toEqual({ ok: false, reason: "Unknown vendor “Bobby's”" });
+    expect(mapRow({ vendor: "Good Moon Farm", product: "Kale", unit_price: "5" })).toEqual({ ok: false, reason: "Unknown vendor “Good Moon Farm”" });
     expect(mapRow({ vendor: "Supa Valu", category: "Dairy", product: "Cream cheese", unit_price: "" })).toEqual({ ok: false, reason: "No price" });
   });
 

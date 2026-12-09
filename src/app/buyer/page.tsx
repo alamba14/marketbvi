@@ -193,6 +193,9 @@ export default function Home() {
               ? "tomorrow"
               : formatDay(next)}{" "}
             · {countdown(orderCutoff(next), now)}
+            {vendors.some((v) => v.orderRule) && (
+              <span className="block text-[13.5px]">Some vendors close earlier: your cart shows each one&apos;s time.</span>
+            )}
           </span>
           <span className="inline-flex min-h-11 items-center rounded-xl bg-palm px-3.5 text-[14.5px] font-semibold whitespace-nowrap text-white">
             {cartLines ? `Finish order (${cartLines})` : "Start an order"}

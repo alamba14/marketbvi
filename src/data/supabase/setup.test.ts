@@ -20,11 +20,13 @@ describe("kitchens and vendors setup on the real database", () => {
   });
   it("adds a vendor and updates its days and minimum; short codes stay unique", async () => {
     const { sql } = await freshDb();
-    const v = { name: "Island Fish Co", short: "IFC", dropPoints: ["speedys_road_town" as const], deliveryDays: [1, 3, 5] as (0 | 1 | 2 | 3 | 4 | 5 | 6)[], minimumOrder: 150, phone: "340 5555", bankName: "CIBC", accountLast4: "1234" };
+    const v = { name: "Island Fish Co", short: "IFC", dropPoints: ["speedys_road_town" as const], deliveryDays: [1, 3, 5] as (0 | 1 | 2 | 3 | 4 | 5 | 6)[], minimumOrder: 150, phone: "340 5555", bankName: "CIBC", accountLast4: "1234",
+      orderCutoff: "", orderDaysBefore: 1, orderDays: [] as (0 | 1 | 2 | 3 | 4 | 5 | 6)[], closedOnHolidays: false, orderEmail: "", orderCc: [] as string[] };
     await saveVendor(sql, v, true);
-    await saveVendor(sql, { ...v, id: "island-fish-co", deliveryDays: [2, 4], minimumOrder: 200 }, false);
+    expect((await loadCatalog(sql)).vendors.find((x) => x.id === "island-fish-co")!.orderRule).toBeUndefined();
+    await saveVendor(sql, { ...v, id: "island-fish-co", deliveryDays: [2, 4], minimumOrder: 200, orderCutoff: "13:00", orderDays: [0, 1, 2], closedOnHolidays: true, orderEmail: "orders@ifc.vg", orderCc: ["boss@ifc.vg"] }, false);
     const got = (await loadCatalog(sql)).vendors.find((x) => x.id === "island-fish-co")!;
-    expect(got).toMatchObject({ deliveryDays: [2, 4], minimumOrder: 200, accountMasked: "•••• 1234" });
+    expect(got).toMatchObject({ deliveryDays: [2, 4], minimumOrder: 200, accountMasked: "•••• 1234", orderRule: { cutoff: "13:00", daysBefore: 1, orderDays: [0, 1, 2] }, closedOnHolidays: true, orderEmail: "orders@ifc.vg", orderCc: ["boss@ifc.vg"] });
     const rw = (await listSetup(sql)).vendors.find((x) => x.id === "riteway")!;
     await expect(saveVendor(sql, { ...v, name: "Other", short: rw.short }, true)).rejects.toThrow("already uses the short code");
   });

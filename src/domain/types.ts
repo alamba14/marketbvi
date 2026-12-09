@@ -55,6 +55,24 @@ export interface Vendor {
   accountMasked: string;
   /** Rehearsal vendor: sells only to test kitchens, hidden from real users. */
   test?: boolean;
+  /** The vendor's own order deadline (from its answers to MarketBVI). Absent = MarketBVI's standard cutoff only. */
+  orderRule?: VendorOrderRule;
+  /** Closed on BVI public holidays: no deliveries those days, and they don't count as order days. */
+  closedOnHolidays?: boolean;
+  /** Where the order desk sends this vendor's orders, as it would any customer's. */
+  orderEmail?: string;
+  orderCc?: string[];
+}
+
+/**
+ * A vendor's own deadline for a delivery day: `cutoff` on the day `daysBefore` calendar days earlier —
+ * or, if the vendor doesn't take orders that day, its last order day before it.
+ * E.g. K-Marks "1 pm the day before, orders Mon–Fri": Monday's delivery closes Friday 1 pm.
+ */
+export interface VendorOrderRule {
+  cutoff: string; // "13:00"
+  daysBefore: number; // 1 = day before
+  orderDays: Weekday[];
 }
 
 export interface Product {

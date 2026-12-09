@@ -31,7 +31,31 @@ export const plannerSettings = {
   lateChangesAnswerMinutes: 60,
   chefCallAt: "21:00", // chefs with unanswered changes get a call
   lookaheadDays: 7,
+  /** Kitchens close this long before a vendor's own deadline, so the order desk can pass the order on in time. */
+  vendorSendBufferMinutes: 60,
 } as const;
+
+/**
+ * BVI public holidays (gov.vg/bvi-public-holidays for 2026; Cabinet's approved 2027 list via bvi.org.uk, read 9/12/2026;
+ * Sovereign's Birthday 11/06/2027 "to be confirmed"; Christmas 2027 not published yet). Vendors marked closedOnHolidays
+ * don't deliver or take orders on these days. Add each year's list when Cabinet approves it.
+ */
+export const publicHolidays: Record<string, string> = {
+  "2026-12-25": "Christmas Day",
+  "2026-12-28": "Boxing Day",
+  "2027-01-01": "New Year's Day",
+  "2027-03-08": "Lavity Stoutt's Birthday",
+  "2027-03-26": "Good Friday",
+  "2027-03-29": "Easter Monday",
+  "2027-05-17": "Whit Monday",
+  "2027-06-11": "Sovereign's Birthday",
+  "2027-07-05": "Virgin Islands Day",
+  "2027-08-02": "Emancipation Monday",
+  "2027-08-03": "Emancipation Tuesday",
+  "2027-08-04": "Emancipation Wednesday",
+  "2027-10-18": "Heroes and Foreparents Day",
+  "2027-11-22": "Great March of 1949",
+};
 
 export const speedys = {
   normal: { dropBy: "10:00", sails: "10:40", spanishTown: "11:15", gunCreek: "11:45" },

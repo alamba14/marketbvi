@@ -26,6 +26,8 @@ import {
   dayWord,
   formatDay,
   friendlyTime,
+  formatTime,
+  todayISO,
   eveningBefore,
 } from "@/domain/dates";
 import { usd } from "@/domain/money";
@@ -35,6 +37,7 @@ import {
   orderCutoff,
   planOrder,
   routeLabel,
+  vendorCutoff,
 } from "@/domain/planner";
 import { feeSettings, plannerSettings } from "@/domain/settings";
 import { useCart, useSession } from "@/state/stores";
@@ -104,9 +107,9 @@ export default function CartPage() {
   const plan = useMemo(
     () =>
       property && products.length
-        ? planOrder({ property, vendors, products, lines, requestedDate: day, earlier })
+        ? planOrder({ property, vendors, products, lines, requestedDate: day, earlier, now })
         : null,
-    [property, vendors, products, lines, day, earlier],
+    [property, vendors, products, lines, day, earlier, now],
   );
 
   const sharesTrip = !!plan?.shipments.some(
@@ -158,7 +161,18 @@ export default function CartPage() {
   ];
   // Days whose service charge is the minimum, not the percentage: say so in the label.
   const minimumDays = plan.charges.filter((d) => d.charges.goods > 0 && d.charges.serviceCharge === feeSettings.serviceMinimum && d.charges.goods * d.charges.serviceRate < feeSettings.serviceMinimum);
-  const cutoff = orderCutoff(day);
+  // Each vendor closes at its own deadline (never later than ours): the countdown is to the first one in this cart.
+  const closes = active
+    .map((x) => {
+      const v = vendors.find((y) => y.id === x.vendorId);
+      return v ? { vendor: v, at: vendorCutoff(v, x.deliveryDate) } : null;
+    })
+    .filter((c): c is { vendor: (typeof vendors)[number]; at: Date } => !!c)
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+  const ours = orderCutoff(day);
+  const first = closes.find((c) => c.at > now && c.at < ours) ?? null;
+  const cutoff = first?.at ?? ours;
+  const closeText = (at: Date) => `${formatTime(at)} ${lowerRel(dayWord(todayISO(at), now))}`;
   const shortfalls = minimumShortfalls(plan.shipments, vendors);
 
   async function send() {
@@ -236,11 +250,18 @@ export default function CartPage() {
             {friendlyTime(plannerSettings.orderCutoff)}. Pick another day.
           </b>
         ) : (
-          <>
-            Order by {friendlyTime(plannerSettings.orderCutoff)}{" "}
-            {formatDay(eveningBefore(day))},{" "}
-            <b className="font-semibold text-ink">{countdown(cutoff, now)}</b>
-          </>
+          first ? (
+            <>
+              Order by {closeText(first.at)} ({first.vendor.name} closes first),{" "}
+              <b className="font-semibold text-ink">{countdown(cutoff, now)}</b>
+            </>
+          ) : (
+            <>
+              Order by {friendlyTime(plannerSettings.orderCutoff)}{" "}
+              {formatDay(eveningBefore(day))},{" "}
+              <b className="font-semibold text-ink">{countdown(cutoff, now)}</b>
+            </>
+          )
         )}
       </p>
 
@@ -343,6 +364,10 @@ export default function CartPage() {
                     {x.deliveryDate !== day && !x.excluded
                       ? `, comes ${dayWord(x.deliveryDate, now)}`
                       : ""}
+                    {(() => {
+                      const c = closes.find((y) => y.vendor.id === x.vendorId);
+                      return c && !x.excluded && c.at < orderCutoff(x.deliveryDate) ? `, order by ${closeText(c.at)}` : "";
+                    })()}
                   </span>
                   {!x.excluded && !isOpen && (
                     <span className="block text-[13.5px] font-semibold text-palm">

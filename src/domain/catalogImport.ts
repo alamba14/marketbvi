@@ -38,7 +38,8 @@ export const KNOWN_VENDORS: (Omit<Vendor, "bankName" | "accountMasked"> & { alia
   { id: "botella", name: "Botella", short: "BO", aliases: ["botella"], dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5], minimumOrder: 0, phone: "+1 284 344 1850", toConfirm: true },
   { id: "mangia", name: "Mangia", short: "MG", aliases: ["mangia"], dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "", toConfirm: true },
   { id: "k-marks", name: "K-Marks", short: "KM", aliases: ["k-marks", "kmarks", "k marks", "k-marks foods"], dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5], minimumOrder: 0, phone: "+1 284 494 4856", toConfirm: true },
-  { id: "mr-fish", name: "Mr Fish", short: "MF", aliases: ["mr fish", "mr. fish"], dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "", toConfirm: true },
+  { id: "bobbys", name: "Bobby's Marketplace", short: "BB", aliases: ["bobby's", "bobbys", "bobby's marketplace", "bobbys marketplace", "bobby's supermarket"], dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5], minimumOrder: 0, phone: "+1 284 494 2189", toConfirm: true },
+  { id: "mr-fish", name: "Mr Fish", short: "MF", aliases: ["mr fish", "mr. fish", "sea world", "sea world (mr fish)"], dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "", toConfirm: true },
 ];
 
 export function vendorFor(name: string) {

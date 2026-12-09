@@ -131,7 +131,7 @@ const service: MarketService = {
     );
     if (failedLong) throw new Error("New orders are paused: a card charge has failed for 3 days. Update your card in Pay.");
 
-    const plan = planOrder({ property, vendors, products, lines, requestedDate: cart.deliveryDate });
+    const plan = planOrder({ property, vendors, products, lines, requestedDate: cart.deliveryDate, now: new Date() });
     const shipments = plan.shipments.filter((s) => !s.excluded);
     if (shipments.length === 0) throw new Error("None of these vendors can deliver to you — ask the order desk");
 
