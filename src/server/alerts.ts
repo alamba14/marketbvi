@@ -22,7 +22,10 @@ export interface Sender {
 export function twilioSender(env: Record<string, string | undefined> = process.env): Sender | null {
   const sid = env.TWILIO_ACCOUNT_SID;
   const token = env.TWILIO_AUTH_TOKEN;
-  const from = env.TWILIO_FROM; // +1… number, or a Messaging Service SID (MG…)
+  // +1… number, or a Messaging Service SID (MG…). Typed as "+1 (629) 567-3819" is fine: spaces and brackets are dropped.
+  const tidy = (v: string | undefined) => (v && !/^MG/i.test(v.trim()) ? v.replace(/[^\d+]/g, "") : v?.trim());
+  const from = tidy(env.TWILIO_FROM);
+  const waFrom = tidy(env.TWILIO_WHATSAPP_FROM);
   if (!sid || !token || !from) return null;
   return {
     async send(to, channel, body, template) {
@@ -32,7 +35,7 @@ export function twilioSender(env: Record<string, string | undefined> = process.e
         form.set("ContentSid", template.contentSid);
         form.set("ContentVariables", JSON.stringify(template.variables));
       } else form.set("Body", body);
-      if (channel === "whatsapp") form.set("From", `whatsapp:${env.TWILIO_WHATSAPP_FROM ?? from}`);
+      if (channel === "whatsapp") form.set("From", `whatsapp:${waFrom || from}`);
       else if (from.startsWith("MG")) form.set("MessagingServiceSid", from);
       else form.set("From", from);
       const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {

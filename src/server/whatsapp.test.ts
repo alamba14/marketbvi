@@ -52,6 +52,8 @@ describe("WhatsApp alerts (9/12)", () => {
     await twilioSender(env)!.send("+12849990001", "sms", "hello");
     expect(Object.fromEntries(forms[0])).toEqual({ To: "whatsapp:+12849990001", ContentSid: "HX1", ContentVariables: '{"1":"a","2":"b"}', From: "whatsapp:+14155238886" });
     expect(Object.fromEntries(forms[1])).toEqual({ To: "+12849990001", Body: "hello", From: "+15550001111" });
+    await twilioSender({ ...env, TWILIO_FROM: "+1 (629) 567-3819" })!.send("+12849990001", "sms", "hi");
+    expect(forms[2].get("From")).toBe("+16295673819"); // typed with spaces and brackets
   });
 
   it("creates the templates, sends them for approval and reads back Meta's answer", async () => {
