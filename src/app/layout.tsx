@@ -5,7 +5,7 @@ import { TourBar } from "@/components/demo/TourBar";
 
 export const metadata: Metadata = {
   title: "MarketBVI",
-  description: "Order from every Tortola vendor in one cart.",
+  description: "Order from every vendor in one cart.",
   applicationName: "MarketBVI",
   appleWebApp: { capable: true, title: "MarketBVI", statusBarStyle: "default" },
   icons: { apple: "/icons/apple-touch-icon.png" },

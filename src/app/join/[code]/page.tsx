@@ -93,7 +93,7 @@ export default function Join() {
           <Title kicker="You're invited to MarketBVI">
             {ROLE_LABEL[info.role]} · {info.place}
           </Title>
-          <p className="text-[15px] text-mist">Order from every Tortola vendor in one cart, follow every box to the kitchen, one record of who owes whom.</p>
+          <p className="text-[15px] text-mist">Order from every vendor in one cart, follow every box to the kitchen, one record of who owes whom.</p>
           {state === "joined" ? (
             <Card className="mt-4">
               <p className="font-semibold text-palm">✓ You&rsquo;re in. Opening MarketBVI…</p>

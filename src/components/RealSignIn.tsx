@@ -206,7 +206,7 @@ export function RealSignIn() {
       <div className="mb-6">
         <Logo />
         <h1 className="mt-7 text-[36px] leading-[1.04] font-bold tracking-[-0.025em]">
-          Every Tortola vendor, one cart.
+          Every vendor, one cart.
         </h1>
         <p className="mt-2 text-[16px] text-mist">
           Sign in to order, confirm, deliver and get paid.

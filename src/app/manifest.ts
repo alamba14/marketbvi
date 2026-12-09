@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "MarketBVI",
     short_name: "MarketBVI",
-    description: "Order from every Tortola vendor in one cart.",
+    description: "Order from every vendor in one cart.",
     id: "/",
     start_url: "/",
     scope: "/",

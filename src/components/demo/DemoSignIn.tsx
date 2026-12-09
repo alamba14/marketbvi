@@ -16,7 +16,7 @@ export function DemoSignIn() {
     <Screen className="pt-6">
       <div className="mb-6">
         <Logo />
-        <h1 className="mt-7 text-[36px] leading-[1.04] font-bold tracking-[-0.025em]">Every Tortola vendor, one cart.</h1>
+        <h1 className="mt-7 text-[36px] leading-[1.04] font-bold tracking-[-0.025em]">Every vendor, one cart.</h1>
         <p className="mt-2 text-[16px] text-mist">Pick the day, we plan the boat and follow every box to your dock.</p>
         <IslandMap legs={[{ route: "speedys_gun_creek", at: "departed", propertyId: "saba-rock" }, { route: "barge", at: "departed", propertyId: "little-dix" }]} />
       </div>
