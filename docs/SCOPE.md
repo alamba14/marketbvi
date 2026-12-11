@@ -7,14 +7,14 @@ Hotels, restaurants, beach bars and caterers in **North Sound and the Valley, Vi
 Pilot: real kitchens and vendors from **18 December 2026** (founder, 4/12; was 1 March 2027), 10 kitchens by end of March; 6 vendors (RiteWay, Gourmet Foods, Caribbean Cellars, TICO, French Deli, Steakation).
 
 ## The one job
-**A chef orders from every Tortola vendor in one cart, picks only the day, and the boxes arrive at Gun Creek or Spanish Town with no surprises — every change known the night before, every box counted, one clear record of who owes whom.**
+**A chef orders from every Tortola vendor in one cart, picks only the day, and the boxes arrive at Gun Creek or Spanish Town with no surprises — every change known the day before, every box counted, one clear record of who owes whom.**
 
 ## The 5 core flows (v1)
 | # | Flow | Who | Done when |
 |---|---|---|---|
 | 1 | **Order** — shop all vendors, one cart, pick the delivery day, app plans the route (Speedy's or barge), see charges, Send | Chef / purchasing | One order becomes one vendor order per vendor, each with a route, drop deadline and ETA, and lands in each vendor's queue |
-| 2 | **Confirm** — vendor sees every line before 8 pm; confirms, shorts, swaps, changes a price or offers another day; enters boxes packed | Vendor | The buyer sees every change at once; unconfirmed vendors show up for the order desk at 8:15 pm |
-| 3 | **Answer changes** — chef answers by 9:30 pm, or the 9:30 rule applies | Chef | Every change has an answer the night before |
+| 2 | **Confirm** — vendor sees every line by 10:30 am the weekday before and confirms by 1 pm; confirms, shorts, swaps, changes a price or offers another day; enters boxes packed | Vendor | The buyer sees every change at once; unconfirmed vendors show up for the order desk at 1:15 pm |
+| 3 | **Answer changes** — chef answers by 3 pm, or the no-answer rule applies | Chef | Every change has an answer the day before |
 | 4 | **Deliver and check in** — box count at drop, ferry/barge, Spanish Town, Gun Creek and check-in; mismatches become order-desk tasks; line-by-line check-in with photo credits | Vendor, order desk, driver, receiver | One box count, checked at every hand-over; any mismatch is a task |
 | 5 | **Settle** — card charged for MarketBVI's fees at confirmation; month statement per vendor; approver approves one bank file | Accounts | Statement matches the vendor's view to the cent |
 
@@ -36,3 +36,5 @@ Money rules for v1 (all settings, not code): service charge 15% (12% on orders o
 
 ## Build order
 1 → 2 → 3 → 4 → 5, each working end to end on **dummy data** before the next starts. Then: real login and roles, row-level security, card processor, bank file formats, go-live.
+
+_Times changed by the founder on 11/12/2026: one standard ordering day for every vendor (order by 10 am the weekday before, Monday to Friday)._

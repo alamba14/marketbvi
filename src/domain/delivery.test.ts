@@ -13,7 +13,7 @@ const chef = { who: "Chef Marco" };
 
 /** Saba Rock, Tuesday 01/12 (Speedy's → Gun Creek): RiteWay 2 cases limes ($58) confirmed with 3 boxes. */
 async function confirmedOrder(): Promise<{ vo: VendorOrder; orderId: string }> {
-  vi.setSystemTime(new Date("2026-11-30T16:00:00Z")); // Mon midday
+  vi.setSystemTime(new Date("2026-11-30T13:00:00Z")); // Mon 9 am
   const { order, vendorOrders } = await mockRepo.placeOrder(
     { propertyId: "saba-rock", deliveryDate: "2026-12-01", lines: [{ productId: "rw-limes", qty: 2 }, { productId: "rw-mahi", qty: 10 }], notes: {} },
     "Chef Marco",
@@ -35,7 +35,7 @@ const fresh = async () => (await mockRepo.getVendorOrder("riteway", vo.id))!;
 
 describe("box count chain", () => {
   it("the server refuses a drop days before delivery (round 3)", async () => {
-    vi.setSystemTime(new Date("2026-11-30T16:00:00Z")); // Mon midday, order for Thursday
+    vi.setSystemTime(new Date("2026-11-30T13:00:00Z")); // Mon 9 am, order for Thursday
     const { vendorOrders } = await mockRepo.placeOrder({ propertyId: "saba-rock", deliveryDate: "2026-12-03", lines: [{ productId: "rw-limes", qty: 2 }], notes: {} }, "Chef Marco");
     const input = draftConfirmation(vendorOrders[0]);
     input.boxesPacked = 1;

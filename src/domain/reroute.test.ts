@@ -14,7 +14,7 @@ const saba = properties.find((p) => p.id === "saba-rock")!;
 
 /** Saba Rock, Tuesday 01/12 by Speedy's → Gun Creek. RiteWay always; Steakation too when `two`. */
 async function placed(two = false) {
-  vi.setSystemTime(new Date("2026-11-30T16:00:00Z")); // Monday midday
+  vi.setSystemTime(new Date("2026-11-30T13:00:00Z")); // Monday 9 am
   const lines = [{ productId: "rw-limes", qty: 2 }, { productId: "rw-mahi", qty: 10 }];
   if (two) lines.push({ productId: "st-ribeye", qty: 12 });
   const { order, vendorOrders } = await mockRepo.placeOrder({ propertyId: "saba-rock", deliveryDate: "2026-12-01", lines, notes: {} }, "Chef Marco");

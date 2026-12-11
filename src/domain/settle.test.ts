@@ -17,7 +17,7 @@ const saba = properties.find((p) => p.id === "saba-rock")!;
 
 /** Saba Rock orders for Tue 01/12: RiteWay 2 × limes ($116) and Gourmet Foods 2 × frozen mahi ($178). */
 async function placeSaba(propertyId = "saba-rock") {
-  vi.setSystemTime(new Date("2026-11-30T16:00:00Z")); // Mon midday
+  vi.setSystemTime(new Date("2026-11-30T13:00:00Z")); // Mon 9 am
   return mockRepo.placeOrder(
     { propertyId, deliveryDate: "2026-12-01", lines: [{ productId: "rw-limes", qty: 2 }, { productId: "gf-mahi-frozen", qty: 2 }], notes: {} },
     "Chef",
@@ -157,7 +157,7 @@ describe("month statement and pay run", () => {
   });
 
   it("a paused or still-setting-up kitchen can't send orders (round 3)", async () => {
-    vi.setSystemTime(new Date("2026-11-30T16:00:00Z"));
+    vi.setSystemTime(new Date("2026-11-30T13:00:00Z"));
     const cart = { propertyId: "saba-rock", deliveryDate: "2026-12-01", lines: [{ productId: "rw-limes", qty: 2 }], notes: {} };
     for (const hold of ["paused", "pending"] as const) {
       const held = properties.map((p) => (p.id === "saba-rock" ? { ...p, hold } : p));

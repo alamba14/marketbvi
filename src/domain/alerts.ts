@@ -3,7 +3,7 @@
 // So the same check every 5 minutes never repeats itself, and texts that pile up while one
 // person is out of hours are grouped into one when the morning comes.
 import { answerDeadline, pendingCount } from "./answers";
-import { addDays, formatDay, formatTime, friendlyTime, todayISO, tortolaInstant, eveningBefore } from "./dates";
+import { addDays, formatDay, formatTime, friendlyTime, todayISO, tortolaInstant, orderDay } from "./dates";
 import { checkInReminderDue, etaMessage, readyToCheckIn } from "./delivery";
 import { monthLabel, payDateFor, previewDateFor, statementsFor } from "./settle";
 import { alertSettings, plannerSettings, speedys } from "./settings";
@@ -77,16 +77,16 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
   for (const g of groupBy(toConfirm, (v) => v.vendorId)) {
     const lines = g.map((v) => `${v.id} for ${pName(v.propertyId)}, ${formatDay(v.shipment.deliveryDate)}`);
     add("new_order", g.map((v) => `new_order:${v.id}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
-      `MarketBVI: ${g.length === 1 ? "new order" : `${g.length} new orders`} — ${lines.join("; ")}. Please confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} the evening before: ${url}/vendor`);
+      `MarketBVI: ${g.length === 1 ? "new order" : `${g.length} new orders`} — ${lines.join("; ")}. Please confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} on ${formatDay(orderDay(g[0].shipment.deliveryDate))}: ${url}/vendor`);
   }
   const unconfirmed = live.filter((v) => {
     if (v.status !== "sent") return false;
-    const by = tortolaInstant(eveningBefore(v.shipment.deliveryDate), plannerSettings.vendorConfirmBy).getTime();
+    const by = tortolaInstant(orderDay(v.shipment.deliveryDate), plannerSettings.vendorConfirmBy).getTime();
     return t >= by - s.vendorReminderBeforeMin * 60_000 && t < by;
   });
   for (const g of groupBy(unconfirmed, (v) => v.vendorId))
     add("confirm_reminder", g.map((v) => `confirm_reminder:${v.id}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
-      `MarketBVI reminder: ${names(g.map((v) => `${v.id} (${pName(v.propertyId)})`))} still to confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} tonight: ${url}/vendor`);
+      `MarketBVI reminder: ${names(g.map((v) => `${v.id} (${pName(v.propertyId)})`))} still to confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} today: ${url}/vendor`);
 
   // Kitchens: changes to answer (each confirmation once), then the 9 pm reminder per order.
   const withChanges = live.filter((v) => pendingCount(v) > 0 && t < answerDeadline(v).getTime());

@@ -1,6 +1,6 @@
 // Flow 5: the money. Two separate flows (developer brief §3, payments guide):
 //  1. MarketBVI's charges → the buyer's card, per order-day, when the vendors confirm
-//     (or at 9:30 pm, whichever is first). Weekly adjustment for credits and shorts.
+//     (or at the 3 pm answer deadline, whichever is first). Weekly adjustment for credits and shorts.
 //  2. Goods → each vendor, by the buyer's own bank, at month end: one statement per
 //     vendor (invoices − approved credits), approved once, one bulk bank file.
 //     MarketBVI never holds goods money. Disputes never block undisputed lines.
@@ -33,7 +33,7 @@ export function orderDays(vos: VendorOrder[]): OrderDay[] {
   return [...map.values()];
 }
 
-/** Charge when every vendor has confirmed, or at 9:30 pm the evening before, whichever is first. */
+/** Charge when every vendor has confirmed, or at the 3 pm answer deadline on the order day, whichever is first. */
 export function chargeDue(day: OrderDay, now: Date): boolean {
   const confirmed = day.vos.filter((v) => v.status !== "sent");
   if (!confirmed.length) return false;

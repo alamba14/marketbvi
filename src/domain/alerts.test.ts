@@ -22,7 +22,7 @@ let orderId = "";
 beforeEach(async () => {
   sent.clear();
   await mockRepo.resetDemo();
-  vi.setSystemTime(new Date("2026-11-30T16:00:00Z")); // Mon 12:00 Tortola
+  vi.setSystemTime(new Date("2026-11-30T13:00:00Z")); // Mon 9:00 Tortola
   const { order, vendorOrders } = await mockRepo.placeOrder(
     { propertyId: "saba-rock", deliveryDate: "2026-12-01", lines: [{ productId: "rw-limes", qty: 2 }, { productId: "rw-mahi", qty: 10 }], notes: {} },
     "Chef Marco",
@@ -33,35 +33,35 @@ beforeEach(async () => {
 
 describe("text alerts", () => {
   it("tells the vendor about a new order once, with the link", async () => {
-    const [a, ...rest] = await due("2026-11-30T16:05:00Z");
+    const [a, ...rest] = await due("2026-11-30T13:05:00Z");
     expect(rest).toEqual([]);
     expect(a).toMatchObject({ kind: "new_order", to: { kind: "vendor", vendorId: "riteway" } });
     expect(a.text).toContain(voId);
     expect(a.text).toContain("marketbvi.vercel.app/vendor");
-    expect(await due("2026-11-30T16:10:00Z")).toEqual([]);
+    expect(await due("2026-11-30T13:10:00Z")).toEqual([]);
   });
 
   it("waits for the morning and never texts at night", async () => {
-    vi.setSystemTime(new Date("2026-11-30T16:00:00Z"));
+    vi.setSystemTime(new Date("2026-11-30T13:00:00Z"));
     expect(await due("2026-12-01T03:00:00Z")).toEqual([]); // 11 pm
     sent.clear();
     expect(kinds(await due("2026-11-30T22:00:00Z"))).toContain("new_order"); // 6 pm
   });
 
-  it("reminds an unconfirmed vendor at 7 pm, then the kitchen about changes and at 9 pm", async () => {
-    await due("2026-11-30T16:05:00Z");
-    expect(kinds(await due("2026-11-30T23:05:00Z"))).toEqual(["confirm_reminder"]); // 7:05 pm
+  it("reminds an unconfirmed vendor at 12 pm, then the kitchen about changes and at 2:30 pm", async () => {
+    await due("2026-11-30T13:05:00Z");
+    expect(kinds(await due("2026-11-30T16:05:00Z"))).toEqual(["confirm_reminder"]); // 12:05 pm
     const vo = (await mockRepo.getVendorOrder("riteway", voId))!;
     const input = draftConfirmation(vo);
     input.lines[vo.lines[0].id] = { qtyConfirmed: 1, change: null }; // short the limes
     input.boxesPacked = 2;
     await mockRepo.confirmVendorOrder("riteway", voId, input, { who: "RiteWay" });
-    const [c] = await due("2026-11-30T23:30:00Z");
+    const [c] = await due("2026-11-30T16:30:00Z");
     expect(c).toMatchObject({ kind: "changes", to: { kind: "property", propertyId: "saba-rock" } });
     expect(c.text).toContain("RiteWay 1 change");
     expect(c.text).toContain(`/buyer/orders/${orderId}`);
-    expect(kinds(await due("2026-12-01T01:05:00Z"))).toEqual(["changes_reminder"]); // 9:05 pm
-    expect(await due("2026-12-01T01:20:00Z")).toEqual([]);
+    expect(kinds(await due("2026-11-30T18:35:00Z"))).toEqual(["changes_reminder"]); // 2:35 pm
+    expect(await due("2026-11-30T18:50:00Z")).toEqual([]);
   });
 
   it("follows the boxes: on the way, at Gun Creek, then the order desk on a count problem", async () => {

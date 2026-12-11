@@ -1,4 +1,4 @@
-import { describeAnswer, describeDayAnswer, finalGoods, lineToSend, pendingCount } from "@/domain/answers";
+import { describeAnswer, describeDayAnswer, finalGoods, lineToSend, pendingCount, ruleName } from "@/domain/answers";
 import { qtyUnit } from "@/domain/words";
 import { changeCount, describeChange } from "@/domain/confirm";
 import { formatDay, formatTimestamp, friendlyTime } from "@/domain/dates";
@@ -20,7 +20,7 @@ export function ConfirmedSummary({ vo }: { vo: VendorOrder }) {
       {n > 0 && (
         <p className={cx("mt-2 rounded-lg px-3 py-2 text-sm font-semibold", pending ? "bg-mango/15 text-mango-ink" : "bg-palm-soft text-palm")}>
           {pending
-            ? `Waiting for the kitchen to answer ${pending} change${pending === 1 ? "" : "s"} (by ${friendlyTime(plannerSettings.changesAnswerBy)}, then the 9:30 rule)`
+            ? `Waiting for the kitchen to answer ${pending} change${pending === 1 ? "" : "s"} (by ${friendlyTime(plannerSettings.changesAnswerBy)}, then the ${ruleName()})`
             : "The kitchen has answered every change. Pack what's below."}
         </p>
       )}

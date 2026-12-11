@@ -18,8 +18,8 @@ describe("how an order moves (tour)", () => {
   it("short, and times and fees come from settings", () => {
     for (const s of TOUR_STEPS) expect(s.line.split(" ").length, s.id).toBeLessThanOrEqual(22);
     const text = JSON.stringify(TOUR_STEPS);
-    expect(text).toContain("6 pm");
-    expect(text).toContain("9:30 pm");
+    expect(text).toContain("10 am");
+    expect(text).toContain("3 pm");
     expect(text).toContain("$35.00 up to 3 boxes");
     expect(tourFor("driver").find((s) => s.id === "handover")!.yours).not.toContain("$"); // the driver never sees money
   });

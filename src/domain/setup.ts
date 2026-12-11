@@ -37,11 +37,8 @@ export interface VendorSetup {
   phone: string;
   bankName: string;
   accountLast4: string;
-  /** The vendor's own order deadline: "13:00", or "" for none (MarketBVI's cutoff only). */
-  orderCutoff: string;
-  orderDaysBefore: number;
-  /** Days the vendor takes orders (Sunday allowed: some vendors take orders every day). */
-  orderDays: Weekday[];
+  /** Takes additions after the 10 am cutoff, until 2 pm, on the same delivery. */
+  lateOrders: boolean;
   closedOnHolidays: boolean;
   orderEmail: string;
   /** Copied on every order, comma-separated in the form. */
@@ -108,20 +105,14 @@ export function checkVendor(v: VendorSetup): VendorSetup {
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
-/** The vendor's own order rule and order email; throws the first problem in plain words. */
-export function checkOrderRule(v: Pick<VendorSetup, "orderCutoff" | "orderDaysBefore" | "orderDays" | "closedOnHolidays" | "orderEmail" | "orderCc">) {
-  const orderCutoff = (v.orderCutoff ?? "").trim();
-  if (orderCutoff && !/^([01]\d|2[0-3]):[0-5]\d$/.test(orderCutoff)) throw new Error("Their order cut-off is a time like 13:00 (or leave it empty if they have none)");
-  const orderDaysBefore = Number(v.orderDaysBefore ?? 1);
-  if (!Number.isInteger(orderDaysBefore) || orderDaysBefore < 0 || orderDaysBefore > 7) throw new Error("Days' notice is a whole number from 0 to 7");
-  const orderDays = days(v.orderDays ?? []);
-  if (orderCutoff && !orderDays.length) throw new Error("Pick the days they take orders");
+/** Late additions, holidays and order email; throws the first problem in plain words. */
+export function checkOrderRule(v: Pick<VendorSetup, "lateOrders" | "closedOnHolidays" | "orderEmail" | "orderCc">) {
   const orderEmail = (v.orderEmail ?? "").trim().toLowerCase();
   if (orderEmail && !EMAIL.test(orderEmail)) throw new Error("Their order email doesn't look right");
   const orderCc = [...new Set((v.orderCc ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean))];
   const bad = orderCc.find((e) => !EMAIL.test(e));
   if (bad) throw new Error(`${bad} doesn't look like an email`);
-  return { orderCutoff, orderDaysBefore, orderDays: orderCutoff ? orderDays : [], closedOnHolidays: !!v.closedOnHolidays, orderEmail, orderCc: orderCc.filter((e) => e !== orderEmail) };
+  return { lateOrders: !!v.lateOrders, closedOnHolidays: !!v.closedOnHolidays, orderEmail, orderCc: orderCc.filter((e) => e !== orderEmail) };
 }
 
 export const fromProperty = (p: Property, status: PlaceStatus): PropertySetup => ({
@@ -131,6 +122,6 @@ export const fromProperty = (p: Property, status: PlaceStatus): PropertySetup =>
 export const fromVendor = (v: Vendor): VendorSetup => ({
   id: v.id, name: v.name, short: v.short, dropPoints: v.dropPoints, deliveryDays: v.deliveryDays, minimumOrder: v.minimumOrder, phone: v.phone, bankName: v.bankName,
   accountLast4: v.accountMasked.replace(/\D/g, "").slice(-4),
-  orderCutoff: v.orderRule?.cutoff ?? "", orderDaysBefore: v.orderRule?.daysBefore ?? 1, orderDays: v.orderRule?.orderDays ?? [],
+  lateOrders: !!v.lateOrders,
   closedOnHolidays: !!v.closedOnHolidays, orderEmail: v.orderEmail ?? "", orderCc: v.orderCc ?? [],
 });

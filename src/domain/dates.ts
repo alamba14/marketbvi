@@ -76,13 +76,13 @@ export function formatTimestamp(isoTs: string): string {
   return `${formatDay(iso)}, ${friendlyTime(`${hh}:${String(mm).padStart(2, "0")}`)}`;
 }
 
-/**
- * The evening when a delivery day's cutoff, vendor confirmations and chef answers happen:
- * the day before — except Monday deliveries, which close on Saturday (no Sunday evening work).
- */
-export function eveningBefore(deliveryDate: string): string {
-  const prev = addDays(deliveryDate, -1);
-  return weekdayOf(prev) === 0 ? addDays(prev, -1) : prev;
+/** The day a delivery's cutoff (10 am), vendor confirmations (1 pm) and chef answers (3 pm) happen. */
+export function orderDay(deliveryDate: string): string {
+  // The weekday before delivery: orders, confirmations and answers happen Monday to Friday (founder, 11/12).
+  // Saturday's and Monday's deliveries are both ordered on Friday.
+  let d = addDays(deliveryDate, -1);
+  while (weekdayOf(d) === 0 || weekdayOf(d) === 6) d = addDays(d, -1);
+  return d;
 }
 
 /** "11:50 am" for an instant, in Tortola time. */

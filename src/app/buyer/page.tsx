@@ -23,7 +23,7 @@ import {
 import {
   countdown,
   dayWord,
-  eveningBefore,
+  orderDay,
   formatDay,
   friendlyTime,
   greeting,
@@ -184,18 +184,15 @@ export default function Home() {
           <span className="text-[15px] text-mist">
             <b className="block text-[16px] text-ink">
               Order by {friendlyTime(plannerSettings.orderCutoff)}{" "}
-              {["Today", "Tomorrow"].includes(dayWord(eveningBefore(next), now))
-                ? dayWord(eveningBefore(next), now).toLowerCase()
-                : dayWord(eveningBefore(next), now)}
+              {["Today", "Tomorrow"].includes(dayWord(orderDay(next), now))
+                ? dayWord(orderDay(next), now).toLowerCase()
+                : dayWord(orderDay(next), now)}
             </b>
             for{" "}
             {dayWord(next, now).toLowerCase() === "tomorrow"
               ? "tomorrow"
               : formatDay(next)}{" "}
             · {countdown(orderCutoff(next), now)}
-            {vendors.some((v) => v.orderRule) && (
-              <span className="block text-[13.5px]">Some vendors close earlier: your cart shows each one&apos;s time.</span>
-            )}
           </span>
           <span className="inline-flex min-h-11 items-center rounded-xl bg-palm px-3.5 text-[14.5px] font-semibold whitespace-nowrap text-white">
             {cartLines ? `Finish order (${cartLines})` : "Start an order"}

@@ -1,7 +1,7 @@
 // The delivery planner. The buyer picks a day; this decides, per vendor,
 // which day it really arrives, how it travels and what it costs.
 // Rules: docs/SCOPE.md and the developer brief §2.4.
-import { addDays, formatDay, formatTime, todayISO, tortolaInstant, weekdayOf, eveningBefore } from "./dates";
+import { addDays, formatDay, formatTime, todayISO, tortolaInstant, weekdayOf, orderDay } from "./dates";
 import { computeCharges, cents } from "./money";
 import { barge, plannerSettings, publicHolidays, speedys } from "./settings";
 import type { CartLine, DayCharges, PlannedShipment, Product, Property, Vendor, VendorOrder } from "./types";
@@ -15,9 +15,12 @@ export function earliestDeliveryDate(now: Date = new Date(), s: Settings = plann
   return d;
 }
 
-/** Delivery days offered as chips: Mon–Sat (Speedy's cargo days), starting at the earliest date. */
+/** Delivery days offered as chips: Mon–Sat (Speedy's cargo days), from the earliest open date — plus any day still in its late window. */
 export function deliveryDayOptions(now: Date = new Date(), count = 6): string[] {
   const out: string[] = [];
+  // Days still open only for late additions (after 10 am, until 2 pm on their order day) come first.
+  for (let d = addDays(todayISO(now), 1); d < earliestDeliveryDate(now); d = addDays(d, 1))
+    if (weekdayOf(d) !== 0 && now < lastCallFor(d)) out.push(d);
   let d = earliestDeliveryDate(now);
   while (out.length < count) {
     if (weekdayOf(d) !== 0) out.push(d);
@@ -26,9 +29,9 @@ export function deliveryDayOptions(now: Date = new Date(), count = 6): string[] 
   return out;
 }
 
-/** Cutoff for a delivery day: 6 pm the evening before (Saturday for Monday). */
+/** Cutoff for a delivery day: 10 am on its order day (the weekday before; Friday for Saturday and Monday). */
 export function orderCutoff(deliveryDate: string, s: Settings = plannerSettings): Date {
-  return tortolaInstant(eveningBefore(deliveryDate), s.orderCutoff);
+  return tortolaInstant(orderDay(deliveryDate), s.orderCutoff);
 }
 
 /** BVI public holiday on this day ("Christmas Day"), or null. */
@@ -38,29 +41,18 @@ export const holidayOn = (iso: string): string | null => publicHolidays[iso] ?? 
 export const vendorDelivers = (vendor: Vendor, iso: string): boolean =>
   vendor.deliveryDays.includes(weekdayOf(iso)) && !(vendor.closedOnHolidays && holidayOn(iso));
 
-/**
- * When kitchens must send their order to this vendor for a delivery day: the vendor's own deadline
- * (its rule, on its last order day) less the order desk's send buffer — never later than MarketBVI's own cutoff.
- * A vendor with no rule closes at MarketBVI's cutoff.
- */
+/** When this vendor's orders for a delivery day close: 10 am, or 2 pm for a vendor that takes late additions. */
 export function vendorCutoff(vendor: Vendor, deliveryDate: string, s: Settings = plannerSettings): Date {
-  const ours = orderCutoff(deliveryDate, s);
-  const rule = vendor.orderRule;
-  if (!rule || !rule.orderDays.length) return ours;
-  let day = addDays(deliveryDate, -Math.max(0, rule.daysBefore));
-  for (let i = 0; i < 14 && (!rule.orderDays.includes(weekdayOf(day)) || (vendor.closedOnHolidays && holidayOn(day))); i++) day = addDays(day, -1);
-  const theirs = new Date(tortolaInstant(day, rule.cutoff).getTime() - s.vendorSendBufferMinutes * 60_000);
-  return theirs < ours ? theirs : ours;
+  return vendor.lateOrders ? tortolaInstant(orderDay(deliveryDate), s.lateOrdersUntil) : orderCutoff(deliveryDate, s);
 }
 
-/** "Monday 14/12, 12:00 pm" — when a vendor's orders for a day close, in words. */
-export function vendorCutoffText(vendor: Vendor, deliveryDate: string, s: Settings = plannerSettings): string {
-  const at = vendorCutoff(vendor, deliveryDate, s);
-  return `${formatDay(todayISO(at))}, ${formatTime(at)}`;
-}
+/** The last moment anything can still be added for a delivery day (the late window). */
+export const lastCallFor = (deliveryDate: string, s: Settings = plannerSettings): Date => tortolaInstant(orderDay(deliveryDate), s.lateOrdersUntil);
 
-export function vendorConfirmBy(deliveryDate: string, s: Settings = plannerSettings): Date {
-  return tortolaInstant(eveningBefore(deliveryDate), s.vendorConfirmBy);
+/** When the vendor confirms: 1 pm on the order day — 2:30 pm for a late addition (placed after the 10 am cutoff). */
+export function vendorConfirmBy(deliveryDate: string, s: Settings = plannerSettings, placedAt?: Date): Date {
+  const late = placedAt && placedAt >= orderCutoff(deliveryDate, s);
+  return tortolaInstant(orderDay(deliveryDate), late ? s.lateConfirmBy : s.vendorConfirmBy);
 }
 
 export function estimateBoxes(goods: number, s: Settings = plannerSettings): number {
@@ -131,20 +123,33 @@ export function planOrder({ property, vendors, products, lines, requestedDate, s
       continue;
     }
 
-    // Why the asked day doesn't work for this vendor (the note says so when it moves).
-    const closedFor = (day: string) => !!now && now >= vendorCutoff(vendor, day, settings);
-    const askedWeekday = formatDay(requestedDate).split(" ")[0];
+    // Too late for the asked day: never moved silently (that would split the delivery) — the chef removes it or picks another day.
+    if (now && vendorDelivers(vendor, requestedDate) && now >= vendorCutoff(vendor, requestedDate, settings)) {
+      const day = formatDay(requestedDate).split(" ")[0];
+      shipments.push({
+        ...base,
+        deliveryDate: requestedDate,
+        route: "speedys_gun_creek",
+        dropPoint: "speedys_road_town",
+        dropBy: speedys.normal.dropBy,
+        sailing: null,
+        eta: "",
+        arrivesAt: "",
+        note: `Too late for ${day}: ${vendor.name}'s orders closed at ${formatTime(vendorCutoff(vendor, requestedDate, settings))}. Remove its items or pick another day.`,
+        excluded: true,
+        tooLate: true,
+      });
+      continue;
+    }
     const why =
       vendor.deliveryDays.includes(weekdayOf(requestedDate)) && vendor.closedOnHolidays && holidayOn(requestedDate)
         ? `${vendor.name} is closed for ${holidayOn(requestedDate)}`
-        : vendorDelivers(vendor, requestedDate) && closedFor(requestedDate)
-          ? `${vendor.name}'s orders for ${askedWeekday} closed ${vendorCutoffText(vendor, requestedDate, settings)}`
-          : null;
+        : null;
 
     let placed = false;
     for (let i = 0; i < settings.lookaheadDays && !placed; i++) {
       const day = addDays(requestedDate, i);
-      if (weekdayOf(day) === 0 || !vendorDelivers(vendor, day) || closedFor(day)) continue;
+      if (weekdayOf(day) === 0 || !vendorDelivers(vendor, day) || (now && now >= vendorCutoff(vendor, day, settings))) continue;
 
       let route: "barge" | "speedys" | null = null;
       if (i === 0 && useBarge && canBarge) route = "barge";

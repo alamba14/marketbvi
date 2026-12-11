@@ -7,6 +7,7 @@ import { Icon } from "@/components/Icon";
 import { Button, Card, Pill, Screen, Title, cx } from "@/components/ui";
 import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
+import { friendlyTime } from "@/domain/dates";
 import { vendorChecklist, type PlaceStatus, type PropertySetup, type VendorSetup } from "@/domain/setup";
 import type { VendorSetupRow } from "@/data/supabase/setup";
 import type { Weekday } from "@/domain/types";
@@ -41,7 +42,7 @@ function DayPicker({ value, onChange, withSunday }: { value: Weekday[]; onChange
 const NEW_PROPERTY: PropertySetup = { name: "", kind: "restaurant", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [], payDayOfMonth: 5, approver: "", backupApprover: "", bank: "", phone: "", status: "pending" };
 const NEW_VENDOR: VendorSetup = {
   name: "", short: "", dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "", bankName: "", accountLast4: "",
-  orderCutoff: "", orderDaysBefore: 1, orderDays: [1, 2, 3, 4, 5, 6], closedOnHolidays: false, orderEmail: "", orderCc: [],
+  lateOrders: false, closedOnHolidays: false, orderEmail: "", orderCc: [],
 };
 
 function PropertyForm({ start, isNew, onSaved, onCancel }: { start: PropertySetup; isNew: boolean; onSaved: () => void; onCancel: () => void }) {
@@ -222,24 +223,14 @@ function VendorForm({ start, counts, isNew, onSaved, onCancel }: { start: Vendor
         Minimum order, $ (0 for none)
         <input type="number" min={0} step="1" value={v.minimumOrder} onChange={(e) => set("minimumOrder", Number(e.target.value))} className={input} />
       </label>
-      <h3 className="mt-5 font-display text-[17px] font-bold">Their order rules</h3>
-      <p className="text-[13px] text-mist">As they gave them. Kitchens close {plannerSettings.vendorSendBufferMinutes} minutes earlier so the order desk can pass the order on in time, never later than 6 pm the day before.</p>
-      <label className={lbl}>
-        Their order cut-off (empty = none, e.g. same-day orders)
-        <input type="time" value={v.orderCutoff} onChange={(e) => set("orderCutoff", e.target.value)} className={input} />
+      <h3 className="mt-5 font-display text-[17px] font-bold">Ordering</h3>
+      <p className="text-[13px] text-mist">
+        Every vendor gets its combined order by {friendlyTime(plannerSettings.orderCutoff)} the weekday before delivery and confirms by {friendlyTime(plannerSettings.vendorConfirmBy)}.
+      </p>
+      <label className="mt-3 flex min-h-11 items-center gap-2.5 font-semibold">
+        <input type="checkbox" checked={v.lateOrders} onChange={(e) => set("lateOrders", e.target.checked)} className="size-5 accent-palm" />
+        Takes late additions until {friendlyTime(plannerSettings.lateOrdersUntil)}
       </label>
-      {v.orderCutoff && (
-        <>
-          <label className={lbl}>
-            Days&apos; notice (1 = the day before)
-            <input type="number" min={0} max={7} step="1" value={v.orderDaysBefore} onChange={(e) => set("orderDaysBefore", Number(e.target.value))} className={input} />
-          </label>
-          <div className={lbl}>
-            Days they take orders
-            <DayPicker withSunday value={v.orderDays} onChange={(d) => set("orderDays", d)} />
-          </div>
-        </>
-      )}
       <label className="mt-3 flex min-h-11 items-center gap-2.5 font-semibold">
         <input type="checkbox" checked={v.closedOnHolidays} onChange={(e) => set("closedOnHolidays", e.target.checked)} className="size-5 accent-palm" />
         Closed on public holidays
@@ -393,7 +384,7 @@ export default function Setup() {
                   <span className="mt-1 block text-[13.5px] text-mist">
                     {v.dropPoints.map((d) => (d === "trellis_bay_barge" ? "Trellis Bay barge" : "Speedy's")).join(" + ")} ·{" "}
                     {DAYS.filter(({ d }) => v.deliveryDays.includes(d)).map((x) => x.label).join(" ")} · minimum {v.minimumOrder ? usd(v.minimumOrder) : "none"}
-                    {v.orderCutoff ? ` · orders by ${v.orderCutoff}, ${v.orderDaysBefore === 1 ? "day before" : `${v.orderDaysBefore} days before`}` : " · no cut-off of their own"}
+                    {v.lateOrders ? ` · late additions until ${friendlyTime(plannerSettings.lateOrdersUntil)}` : ""}
                     {v.closedOnHolidays ? " · closed on holidays" : ""}
                   </span>
                   {!vendorChecklist(v, v).ready && (

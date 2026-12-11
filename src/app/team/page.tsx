@@ -9,8 +9,8 @@ import { TaskCard } from "@/components/team/TaskCard";
 import { dueInfo, friendlyTimeOf, KIND_STAGE, rel, ROUTE_SHORT, STAGE_INDEX, STAGES, stageOf, type StageKey, type Task } from "@/components/team/tasks";
 import { useTeam } from "@/components/team/useTeam";
 import { Chevron, Screen, Title, cx } from "@/components/ui";
-import { pendingCount } from "@/domain/answers";
-import { addDays, dayChip, eveningBefore, formatDay, todayISO, tortolaInstant } from "@/domain/dates";
+import { pendingCount, ruleName } from "@/domain/answers";
+import { addDays, dayChip, orderDay, formatDay, todayISO, tortolaInstant, friendlyTime } from "@/domain/dates";
 import { finalGoods } from "@/domain/answers";
 import { usd } from "@/domain/money";
 import { barge, deliverySettings, plannerSettings, speedys } from "@/domain/settings";
@@ -67,9 +67,9 @@ export default function TeamOrders() {
     const isBarge = v0?.shipment.route === "barge";
     switch (stg) {
       case "confirm":
-        return { who: "Vendors", what: "Confirm and pack the order", due: tortolaInstant(eveningBefore(d), plannerSettings.vendorConfirmBy) };
+        return { who: "Vendors", what: "Confirm and pack the order", due: tortolaInstant(orderDay(d), plannerSettings.vendorConfirmBy) };
       case "changes":
-        return { who: "Chef", what: "Answer the vendor changes", due: tortolaInstant(eveningBefore(d), plannerSettings.changesAnswerBy) };
+        return { who: "Chef", what: "Answer the vendor changes", due: tortolaInstant(orderDay(d), plannerSettings.changesAnswerBy) };
       case "pack":
         return { who: "Vendors", what: `Drop at ${isBarge ? "Trellis Bay" : "Speedy's, Road Town"}`, due: tortolaInstant(d, isBarge ? barge.dropBy : speedys.normal.dropBy) };
       case "depart":
@@ -101,7 +101,7 @@ export default function TeamOrders() {
       }
       case "changes": {
         const n = live.reduce((s, v) => s + pendingCount(v), 0);
-        return [["To answer", `${n} change${n > 1 ? "s" : ""}`], ["Answer by", `9:30 pm ${formatDay(eveningBefore(d))}`], ["No answer", "9:30 rule"]];
+        return [["To answer", `${n} change${n > 1 ? "s" : ""}`], ["Answer by", `${friendlyTime(plannerSettings.changesAnswerBy)} ${formatDay(orderDay(d))}`], ["No answer", ruleName()]];
       }
       case "pack":
         return [["Drop at", isBarge ? "Trellis Bay" : "Speedy's RT"], ["Drop by", isBarge ? barge.dropBy : speedys.normal.dropBy], ["Boxes", boxes ? String(boxes) : "Not counted"]];

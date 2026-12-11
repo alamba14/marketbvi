@@ -1,9 +1,9 @@
 // Flow 2: the vendor packs and confirms. Pure rules — no I/O.
 // The vendor sees every line before confirming and can short, mark out,
 // swap, change a price or offer another day. Every change is shown to the
-// buyer at once and answered in flow 3 (by 9:30 pm, or the 9:30 rule).
+// buyer at once and answered in flow 3 (by 3 pm, or the no-answer rule).
 import { qtyUnit } from "./words";
-import { addDays, formatDay, tortolaInstant, weekdayOf, eveningBefore } from "./dates";
+import { addDays, formatDay, tortolaInstant, weekdayOf, orderDay } from "./dates";
 import { confirmSettings, plannerSettings } from "./settings";
 import { finalGoods } from "./answers";
 import { cents, computeCharges, usd } from "./money";
@@ -241,10 +241,12 @@ export function orderChangeCount(vos: VendorOrder[]): number {
 
 export type ConfirmUrgency = "waiting" | "due_now" | "late";
 
-/** Order desk view of an unconfirmed vendor order: before 8 pm waiting, 8–8:15 due now, after 8:15 late (call). */
+/** Order desk view of an unconfirmed vendor order: waiting until its confirm-by (1 pm; 2:30 pm for a late addition),
+ *  due now for 15 minutes, then late (call). */
 export function confirmUrgency(vo: VendorOrder, now: Date): ConfirmUrgency {
-  const day = eveningBefore(vo.shipment.deliveryDate);
-  if (now < tortolaInstant(day, plannerSettings.vendorConfirmBy)) return "waiting";
-  if (now < tortolaInstant(day, plannerSettings.orderDeskCallAt)) return "due_now";
+  const by = Date.parse(vo.confirmBy);
+  const callAfter = tortolaInstant(orderDay(vo.shipment.deliveryDate), plannerSettings.orderDeskCallAt).getTime() - tortolaInstant(orderDay(vo.shipment.deliveryDate), plannerSettings.vendorConfirmBy).getTime();
+  if (now.getTime() < by) return "waiting";
+  if (now.getTime() < by + callAfter) return "due_now";
   return "late";
 }

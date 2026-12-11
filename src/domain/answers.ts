@@ -1,7 +1,7 @@
-// Flow 3: the chef answers every change the evening before — by 9:30 pm.
-// Unanswered at 9:30 pm, the 9:30 rule decides: send what's available,
+// Flow 3: the chef answers every change on the order day — by 3 pm.
+// Unanswered at 3 pm, the no-answer rule ("the 3 pm rule") decides: send what's available,
 // decline swaps and price rises, accept a new day. Pure rules — no I/O.
-import { tortolaInstant, eveningBefore } from "./dates";
+import { friendlyTime, tortolaInstant, orderDay } from "./dates";
 import { cents } from "./money";
 import { planOrder } from "./planner";
 import { answerSettings, plannerSettings } from "./settings";
@@ -33,7 +33,10 @@ export const dayChoices = [
   { choice: "remove", label: "Remove vendor" },
 ] as const;
 
-/** What the 9:30 rule picks for a line. */
+/** The no-answer rule's name in words: "3 pm rule" (follows the setting). */
+export const ruleName = (s = plannerSettings) => `${friendlyTime(s.changesAnswerBy)} rule`;
+
+/** What the no-answer rule picks for a line. */
 export function nineThirtyChoice(line: OrderLine): AnswerChoice | null {
   const c = line.change;
   if (!c) return null;
@@ -42,10 +45,10 @@ export function nineThirtyChoice(line: OrderLine): AnswerChoice | null {
   return c.newPrice > line.price ? "dont_send" : "accept"; // price drops are accepted
 }
 
-/** The 9:30 pm deadline for a vendor order: the evening before its ORIGINAL delivery day. */
+/** The 3 pm answer deadline for a vendor order: on the order day of its ORIGINAL delivery day. */
 export function answerDeadline(vo: VendorOrder, s = plannerSettings): Date {
-  const usual = tortolaInstant(eveningBefore(vo.shipment.deliveryDate), s.changesAnswerBy);
-  // Confirmed late: the kitchen still gets time to see and answer the changes before the 9:30 rule applies.
+  const usual = tortolaInstant(orderDay(vo.shipment.deliveryDate), s.changesAnswerBy);
+  // Confirmed late: the kitchen still gets time to see and answer the changes before the no-answer rule applies.
   const late = vo.confirmedAt ? new Date(Date.parse(vo.confirmedAt) + s.lateChangesAnswerMinutes * 60_000) : null;
   return late && late > usual ? late : usual;
 }
@@ -78,7 +81,7 @@ export function answerDay(vo: VendorOrder, a: Omit<DayAnswer, "from">): VendorOr
   return { ...vo, newDayAnswer: answer, shipment: { ...vo.shipment, deliveryDate: vo.newDayOffer } };
 }
 
-/** Answer everything still pending with the 9:30 rule. */
+/** Answer everything still pending with the no-answer rule. */
 export function applyNineThirtyRule(vo: VendorOrder, by: string, at: string): VendorOrder {
   let next = vo;
   for (const l of vo.lines) {
@@ -89,7 +92,7 @@ export function applyNineThirtyRule(vo: VendorOrder, by: string, at: string): Ve
   return next;
 }
 
-/** True when the 9:30 rule should run on this vendor order. */
+/** True when the no-answer rule should run on this vendor order. */
 export function nineThirtyDue(vo: VendorOrder, now: Date): boolean {
   return pendingCount(vo) > 0 && now >= answerDeadline(vo);
 }
@@ -122,7 +125,7 @@ export function finalGoods(vo: VendorOrder): number {
 export function describeAnswer(l: OrderLine): string | null {
   const a = l.answer;
   if (!a) return null;
-  const who = a.auto ? "9:30 rule" : a.by;
+  const who = a.auto ? ruleName() : a.by;
   const what: Record<AnswerChoice, string> = {
     fine: "that's fine",
     find_elsewhere: a.elsewhere ? `found elsewhere: ${a.elsewhere.qty} ${a.elsewhere.unit} ${a.elsewhere.name}` : "find elsewhere",
@@ -136,7 +139,7 @@ export function describeAnswer(l: OrderLine): string | null {
 export function describeDayAnswer(vo: VendorOrder): string | null {
   const a = vo.newDayAnswer;
   if (!a) return null;
-  return `${a.auto ? "9:30 rule" : a.by}: ${a.choice === "accept" ? "new day accepted" : "vendor removed"}`;
+  return `${a.auto ? ruleName() : a.by}: ${a.choice === "accept" ? "new day accepted" : "vendor removed"}`;
 }
 
 /** How much is missing on a short / out line. */
@@ -185,7 +188,7 @@ export type AnswerUrgency = "waiting" | "call" | "rule";
 
 /** Order desk view: before 9 pm waiting, 9–9:30 call the chef, after 9:30 the rule applies. */
 export function answerUrgency(vo: VendorOrder, now: Date, s = plannerSettings): AnswerUrgency {
-  const day = eveningBefore(vo.shipment.deliveryDate);
+  const day = orderDay(vo.shipment.deliveryDate);
   if (now < tortolaInstant(day, s.chefCallAt)) return "waiting";
   if (now < tortolaInstant(day, s.changesAnswerBy)) return "call";
   return "rule";

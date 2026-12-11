@@ -51,22 +51,22 @@ export async function saveVendor(sql: Sql, input: VendorSetup, isNew: boolean): 
   if (clash.length) throw new Error(`${clash[0].name} already uses the short code ${v.short}`);
   const vals = [
     v.id, v.name, v.short, v.dropPoints, v.deliveryDays, v.minimumOrder, v.phone || null, v.bankName || null, v.accountLast4 || null,
-    v.orderCutoff || null, v.orderDaysBefore, v.orderDays, v.closedOnHolidays, v.orderEmail || null, v.orderCc,
+    v.lateOrders, v.closedOnHolidays, v.orderEmail || null, v.orderCc,
   ];
   if (isNew) {
     const exists = await sql.query("select 1 from vendors where id = $1", [v.id]);
     if (exists.length) throw new Error(`There's already a vendor called ${v.name}`);
     await sql.query(
       `insert into vendors (id, name, short, drop_points, delivery_days, minimum_order, phone, bank_name, account_last4,
-         order_cutoff, order_days_before, order_days, closed_on_holidays, order_email, order_cc)
-       values ($1, $2, $3, $4::text[], $5::smallint[], $6, $7, $8, $9, $10, $11, $12::smallint[], $13, $14, $15::text[])`,
+         late_orders, closed_on_holidays, order_email, order_cc)
+       values ($1, $2, $3, $4::text[], $5::smallint[], $6, $7, $8, $9, $10, $11, $12, $13::text[])`,
       vals,
     );
   } else {
     const done = await sql.query(
       `update vendors set name = $2, short = $3, drop_points = $4::text[], delivery_days = $5::smallint[], minimum_order = $6,
-         phone = $7, bank_name = $8, account_last4 = $9, order_cutoff = $10, order_days_before = $11, order_days = $12::smallint[],
-         closed_on_holidays = $13, order_email = $14, order_cc = $15::text[] where id = $1 returning id`,
+         phone = $7, bank_name = $8, account_last4 = $9, late_orders = $10,
+         closed_on_holidays = $11, order_email = $12, order_cc = $13::text[] where id = $1 returning id`,
       vals,
     );
     if (!done.length) throw new Error("Vendor not found");

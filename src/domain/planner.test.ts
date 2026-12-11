@@ -6,28 +6,29 @@ const prop = (id: string) => properties.find((p) => p.id === id)!;
 const line = (productId: string, qty: number) => ({ productId, qty });
 
 describe("planner", () => {
-  it("before 6 pm you can order for tomorrow; after, the day after", () => {
-    // Wed 25/11/2026 17:00 Tortola = 21:00 UTC
-    expect(earliestDeliveryDate(new Date("2026-11-25T21:00:00Z"))).toBe("2026-11-26");
-    // Wed 25/11/2026 19:00 Tortola = 23:00 UTC
-    expect(earliestDeliveryDate(new Date("2026-11-25T23:00:00Z"))).toBe("2026-11-27");
+  it("before 10 am you can order for tomorrow; after, the day after", () => {
+    // Wed 25/11/2026 9:00 Tortola = 13:00 UTC
+    expect(earliestDeliveryDate(new Date("2026-11-25T13:00:00Z"))).toBe("2026-11-26");
+    // Wed 25/11/2026 10:30 Tortola = 14:30 UTC
+    expect(earliestDeliveryDate(new Date("2026-11-25T14:30:00Z"))).toBe("2026-11-27");
   });
 
-  it("never offers Sunday; Monday orders close at 6 pm Saturday", () => {
-    // Saturday 28/11 17:00 Tortola (21:00 UTC) → Monday still open
-    expect(deliveryDayOptions(new Date("2026-11-28T21:00:00Z"))[0]).toBe("2026-11-30");
-    // Saturday 28/11 19:47 Tortola → Monday closed, next is Tuesday
-    const days = deliveryDayOptions(new Date("2026-11-28T23:47:00Z"));
+  it("never offers Sunday; Saturday's and Monday's orders close at 10 am Friday", () => {
+    // Friday 27/11 9:00 Tortola (13:00 UTC) → Saturday is next
+    expect(deliveryDayOptions(new Date("2026-11-27T13:00:00Z"))[0]).toBe("2026-11-28");
+    // Friday 27/11 2:47 pm Tortola → Saturday and Monday closed (late window over), next is Tuesday
+    const days = deliveryDayOptions(new Date("2026-11-27T18:47:00Z"));
     expect(days[0]).toBe("2026-12-01");
     expect(days).not.toContain("2026-11-29");
-    // Sunday any time → Tuesday
+    // Saturday or Sunday any time → Tuesday
+    expect(earliestDeliveryDate(new Date("2026-11-28T15:00:00Z"))).toBe("2026-12-01");
     expect(earliestDeliveryDate(new Date("2026-11-29T15:00:00Z"))).toBe("2026-12-01");
   });
 
-  it("Monday's cutoff, vendor confirmation and answers are on Saturday", () => {
-    expect(orderCutoff("2026-11-30").toISOString()).toBe("2026-11-28T22:00:00.000Z"); // Sat 6 pm
-    expect(vendorConfirmBy("2026-11-30").toISOString()).toBe("2026-11-29T00:00:00.000Z"); // Sat 8 pm
-    expect(vendorConfirmBy("2026-12-01").toISOString()).toBe("2026-12-01T00:00:00.000Z"); // Mon 8 pm for Tue
+  it("Monday's cutoff, vendor confirmation and answers are on Friday", () => {
+    expect(orderCutoff("2026-11-30").toISOString()).toBe("2026-11-27T14:00:00.000Z"); // Fri 10 am
+    expect(vendorConfirmBy("2026-11-30").toISOString()).toBe("2026-11-27T17:00:00.000Z"); // Fri 1 pm
+    expect(vendorConfirmBy("2026-12-01").toISOString()).toBe("2026-11-30T17:00:00.000Z"); // Mon 1 pm for Tue
   });
 
   it("small order on a barge day still goes on Speedy's to Gun Creek", () => {

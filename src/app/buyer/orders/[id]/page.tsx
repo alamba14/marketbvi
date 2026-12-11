@@ -10,9 +10,9 @@ import { IslandMap, mapLeg } from "@/components/IslandMap";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { headline, placeWords } from "@/components/orderText";
 import { Empty, Row, Screen, SectionLabel, Title, InfoLabel } from "@/components/ui";
-import { orderPendingCount } from "@/domain/answers";
+import { orderPendingCount, ruleName } from "@/domain/answers";
 import { changeCount } from "@/domain/confirm";
-import { formatDay, friendlyTime, eveningBefore } from "@/domain/dates";
+import { formatDay, friendlyTime, orderDay } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
 import { useNow } from "@/state/useNow";
@@ -119,8 +119,8 @@ function OrderDetail() {
           </p>
           <p className="mt-1 text-white/85">
             They confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} the
-            evening before each delivery (
-            {deliveryDays.map((d) => formatDay(eveningBefore(d))).join(", ")}).
+            weekday before each delivery (
+            {deliveryDays.map((d) => formatDay(orderDay(d))).join(", ")}).
             Any short, swap or price change shows up here then, never at the
             dock.
           </p>
@@ -135,8 +135,8 @@ function OrderDetail() {
           <p className="mt-1 text-[14px] text-mist">
             {canOrder ? "Answer by" : "Someone who orders answers by"}{" "}
             {friendlyTime(plannerSettings.changesAnswerBy)}{" "}
-            {formatDay(eveningBefore(firstDelivery))} so vendors pack the right
-            thing. Anything unanswered follows the 9:30 rule: we send
+            {formatDay(orderDay(firstDelivery))} so vendors pack the right
+            thing. Anything unanswered follows the {ruleName()}: we send
             what&rsquo;s available, decline swaps and price rises, and accept a
             new day.
           </p>
@@ -147,7 +147,7 @@ function OrderDetail() {
           <b>All changes answered.</b>{" "}
           {waiting
             ? `Waiting for ${waiting} vendor${waiting === 1 ? "" : "s"} to confirm.`
-            : "Nothing else to do tonight."}
+            : "Nothing else to do for now."}
         </p>
       )}
 

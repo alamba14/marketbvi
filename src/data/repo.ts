@@ -56,9 +56,9 @@ export interface MarketRepo {
 
   /** Flow 3: the chef (or the order desk with the chef) answers one change. */
   answerChange(propertyId: string, vendorOrderId: string, target: AnswerTarget, actor: Actor): Promise<void>;
-  /** Flow 3: answer everything pending on an order with the 9:30 rule (order desk, or the scheduled job). */
+  /** Flow 3: answer everything pending on an order with the no-answer rule (order desk, or the scheduled job). */
   applyNineThirtyRule(orderId: string, actor: Actor): Promise<number>;
-  /** Scheduled jobs (later: Supabase cron). Today: the 9:30 rule on every order past 9:30 pm. Returns how many vendor orders changed. */
+  /** Scheduled jobs (later: Supabase cron). Today: the no-answer rule on every order past 3 pm. Returns how many vendor orders changed. */
   runDueJobs(now: Date): Promise<number>;
 
   /** Flow 4: record box counts (vendor drop, ferry/barge left, driver collected / handed over).

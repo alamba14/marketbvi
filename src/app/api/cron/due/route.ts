@@ -1,4 +1,4 @@
-// Scheduled jobs + text alerts: 9:30 rule, card charges at 9:30 pm, retries, 48 h auto-accept, weekly adjustments.
+// Scheduled jobs + text alerts: no-answer rule, card charges at 3 pm, retries, 48 h auto-accept, weekly adjustments.
 // Called every 5 minutes by Supabase pg_cron (docs/SUPABASE_SETUP.md, step 7) with Authorization: Bearer $CRON_SECRET.
 import { NextResponse } from "next/server";
 import { createMarketService } from "@/data/core/service";
@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   const sql = serverSql();
   const svc = createMarketService(pgStore(sql), await loadCatalog(sql), mockProcessor);
   const changed = await svc.runDueJobs(new Date());
-  // Text alerts after the jobs (so a 9:30 rule or charge is already in the data). Never breaks the jobs.
+  // Text alerts after the jobs (so a no-answer rule or charge is already in the data). Never breaks the jobs.
   let alerts: unknown = null;
   try {
     alerts = await runAlerts(sql, await loadCatalog(sql), await pgStore(sql).load(), new Date(), twilioSender());

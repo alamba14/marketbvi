@@ -120,11 +120,16 @@ describe("repo: confirming updates the order", () => {
 });
 
 describe("order desk urgency", () => {
-  it("waiting before 8 pm, due 8–8:15, late after 8:15 (the evening before)", () => {
-    // delivery Tue 01/12 → evening of Mon 30/11; 20:00 Tortola = 00:00 UTC Tue
-    expect(confirmUrgency(vo, new Date("2026-11-30T23:59:00Z"))).toBe("waiting");
-    expect(confirmUrgency(vo, new Date("2026-12-01T00:10:00Z"))).toBe("due_now");
-    expect(confirmUrgency(vo, new Date("2026-12-01T00:16:00Z"))).toBe("late");
+  it("waiting before 1 pm, due 1–1:15, late after 1:15 (the weekday before)", () => {
+    // delivery Tue 01/12 → order day Mon 30/11; 13:00 Tortola = 17:00 UTC
+    expect(confirmUrgency(vo, new Date("2026-11-30T16:59:00Z"))).toBe("waiting");
+    expect(confirmUrgency(vo, new Date("2026-11-30T17:10:00Z"))).toBe("due_now");
+    expect(confirmUrgency(vo, new Date("2026-11-30T17:16:00Z"))).toBe("late");
+  });
+  it("a late addition is waited for until 2:30 pm", () => {
+    const late = { ...vo, confirmBy: "2026-11-30T18:30:00.000Z" };
+    expect(confirmUrgency(late, new Date("2026-11-30T18:00:00Z"))).toBe("waiting");
+    expect(confirmUrgency(late, new Date("2026-11-30T18:50:00Z"))).toBe("late");
   });
 });
 

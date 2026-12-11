@@ -2,8 +2,8 @@
 // Vendor, delivery morning: drop the boxes and count them AGAIN (counter starts at 0).
 import { useState } from "react";
 import { getRepo, type Actor } from "@/data/repo";
-import { pendingCount } from "@/domain/answers";
-import { eveningBefore, formatDay, friendlyTime } from "@/domain/dates";
+import { pendingCount, ruleName } from "@/domain/answers";
+import { orderDay, formatDay, friendlyTime } from "@/domain/dates";
 import { canDrop, dropOpensAt, nextStage } from "@/domain/delivery";
 import { plannerSettings } from "@/domain/settings";
 import type { VendorOrder } from "@/domain/types";
@@ -29,7 +29,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
   if (pendingCount(vo) > 0) {
     return (
       <Card className="mt-3 text-[15px] text-mist">
-        Drop off opens once the kitchen has answered your changes (by {friendlyTime(plannerSettings.changesAnswerBy)}, then the 9:30 rule).
+        Drop off opens once the kitchen has answered your changes (by {friendlyTime(plannerSettings.changesAnswerBy)}, then the {ruleName()}).
       </Card>
     );
   }
@@ -67,7 +67,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
         <p className="mt-3 text-sm font-semibold text-palm">✓ Dropped. Follow it in On the way.</p>
       ) : !open && new Date() < dropOpensAt(vo) ? (
         <p className="mt-3 text-sm text-mist">
-          Drop-off opens {formatDay(eveningBefore(vo.shipment.deliveryDate))} at {friendlyTime(plannerSettings.orderCutoff)}, for {formatDay(vo.shipment.deliveryDate)}.
+          Drop-off opens {formatDay(orderDay(vo.shipment.deliveryDate))} at {friendlyTime(plannerSettings.orderCutoff)}, for {formatDay(vo.shipment.deliveryDate)}.
         </p>
       ) : !open ? (
         <Button full className="mt-4" disabled={!canDrop(vo)} onClick={() => setOpen(true)}>

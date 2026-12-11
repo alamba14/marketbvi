@@ -44,7 +44,7 @@ beforeEach(async () => {
   await confirmGfWithChanges();
 });
 
-describe("choices and the 9:30 rule", () => {
+describe("choices and the no-answer rule", () => {
   it("offers the brief's two answers per change", () => {
     expect(choicesFor({ kind: "short" }).map((c) => c.label)).toEqual(["Find elsewhere", "That's fine"]);
     expect(choicesFor({ kind: "short" }, { findElsewhere: false }).map((c) => c.label)).toEqual(["That's fine"]); // the pilot
@@ -52,7 +52,7 @@ describe("choices and the 9:30 rule", () => {
     expect(choicesFor({ kind: "price", newPrice: 1 }).map((c) => c.label)).toEqual(["Accept price", "Don't send it"]);
   });
 
-  it("9:30 rule: shorts fine, price rise not sent; goods drop accordingly", () => {
+  it("no-answer rule: shorts fine, price rise not sent; goods drop accordingly", () => {
     expect(pendingCount(gf)).toBe(2);
     const after = applyNineThirtyRule(gf, "rule", "2026-11-30T01:31:00Z");
     expect(pendingCount(after)).toBe(0);
@@ -72,10 +72,10 @@ describe("choices and the 9:30 rule", () => {
     expect(after.lines.map((l) => l.answer?.choice)).toEqual(["decline", "accept"]);
   });
 
-  it("is due only after 9:30 pm the evening before — Saturday for a Monday delivery", () => {
-    // 9:30 pm Sat 28/11 Tortola = 01:30 UTC Sun 29/11
-    expect(nineThirtyDue(gf, new Date("2026-11-29T01:29:00Z"))).toBe(false);
-    expect(nineThirtyDue(gf, new Date("2026-11-29T01:30:00Z"))).toBe(true);
+  it("is due only after 3 pm on the order day — Friday for a Monday delivery", () => {
+    // 3 pm Fri 27/11 Tortola = 19:00 UTC
+    expect(nineThirtyDue(gf, new Date("2026-11-27T18:59:00Z"))).toBe(false);
+    expect(nineThirtyDue(gf, new Date("2026-11-27T19:00:00Z"))).toBe(true);
   });
 
   it("rejects an answer that doesn't fit the change", () => {
@@ -127,7 +127,7 @@ describe("repo: chef answers", () => {
   });
 
   it("orders can't be placed after the cutoff", async () => {
-    vi.setSystemTime(new Date("2026-11-28T22:00:00Z")); // Sat 6 pm → Monday closed
+    vi.setSystemTime(new Date("2026-11-27T18:30:00Z")); // Fri 2:30 pm → Monday closed, late window too
     await expect(
       mockRepo.placeOrder({ propertyId: "saba-rock", deliveryDate: "2026-11-30", lines: [{ productId: "rw-limes", qty: 1 }], notes: {} }, "Chef"),
     ).rejects.toThrow(/have closed/);
@@ -144,11 +144,11 @@ describe("repo: chef answers", () => {
     expect(got.order.estimatedCharges.flatMap((d) => d.charges.goods)).not.toContain(90);
   });
 
-  it("runDueJobs applies the 9:30 rule after the deadline only", async () => {
-    expect(await mockRepo.runDueJobs(new Date("2026-11-29T01:00:00Z"))).toBe(0);
-    expect(await mockRepo.runDueJobs(new Date("2026-11-29T01:31:00Z"))).toBeGreaterThanOrEqual(1);
+  it("runDueJobs applies the no-answer rule after the deadline only", async () => {
+    expect(await mockRepo.runDueJobs(new Date("2026-11-27T18:30:00Z"))).toBe(0);
+    expect(await mockRepo.runDueJobs(new Date("2026-11-27T19:01:00Z"))).toBeGreaterThanOrEqual(1);
     const got = (await mockRepo.getOrder("saba-rock", orderId))!;
-    expect(got.order.events.some((e) => e.who === "MarketBVI · 9:30 rule")).toBe(true);
+    expect(got.order.events.some((e) => e.who === "MarketBVI · 3 pm rule")).toBe(true);
     expect(orderPendingCount(got.vendorOrders)).toBe(0);
   });
 
@@ -164,10 +164,10 @@ describe("repo: chef answers", () => {
 });
 
 describe("late confirmation still gets an answer window (round 4)", () => {
-  it("9:30 pm the evening before, or an hour after a late confirmation", () => {
-    const vo = { shipment: { deliveryDate: "2026-12-08" }, confirmedAt: "2026-12-07T20:00:00Z" } as unknown as VendorOrder; // 4 pm: on time
-    expect(answerDeadline(vo).toISOString()).toBe("2026-12-08T01:30:00.000Z"); // Mon 9:30 pm Tortola
-    const late = { ...vo, confirmedAt: "2026-12-08T02:15:00Z" } as VendorOrder; // 10:15 pm
-    expect(answerDeadline(late).toISOString()).toBe("2026-12-08T03:15:00.000Z"); // 11:15 pm
+  it("3 pm on the order day, or an hour after a late confirmation", () => {
+    const vo = { shipment: { deliveryDate: "2026-12-08" }, confirmedAt: "2026-12-07T16:00:00Z" } as unknown as VendorOrder; // 12 pm: on time
+    expect(answerDeadline(vo).toISOString()).toBe("2026-12-07T19:00:00.000Z"); // Mon 3 pm Tortola
+    const late = { ...vo, confirmedAt: "2026-12-07T19:15:00Z" } as VendorOrder; // 3:15 pm
+    expect(answerDeadline(late).toISOString()).toBe("2026-12-07T20:15:00.000Z"); // 4:15 pm
   });
 });

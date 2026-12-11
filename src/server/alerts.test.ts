@@ -28,10 +28,10 @@ describe("text alerts on the real database", () => {
     const catalog = { properties, vendors, products };
     const svc = createMarketService(pgStore(sql), catalog, mockProcessor);
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-30T16:00:00Z")); // Mon 12:00 Tortola
+    vi.setSystemTime(new Date("2026-11-30T13:00:00Z")); // Mon 9:00 Tortola
     await svc.placeOrder({ propertyId: "saba-rock", deliveryDate: "2026-12-01", lines: [{ productId: "rw-limes", qty: 2 }], notes: {} }, "Chef Marco");
     const db = await pgStore(sql).load();
-    const at = new Date("2026-11-30T16:05:00Z");
+    const at = new Date("2026-11-30T13:05:00Z");
 
     const texts: { to: string; body: string }[] = [];
     const sender: Sender = { async send(to, _c, body) { texts.push({ to, body }); return { id: `SM${texts.length}` }; } };
