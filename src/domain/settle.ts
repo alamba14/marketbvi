@@ -11,6 +11,9 @@ import { addDays, formatDay, todayISO, weekdayOf } from "./dates";
 import { cents, serviceAdjustment, usd } from "./money";
 import type { CardCharge, PaymentLine, PaymentRun, Property, Vendor, VendorOrder } from "./types";
 
+/** A MarketBVI charge that counts as made: on the card (charged / refunded), or recorded for bank transfer (owed / paid). */
+export const settled = (c: CardCharge) => c.status === "charged" || c.status === "refunded" || c.status === "owed" || c.status === "paid";
+
 // ── Order-days ────────────────────────────────────────────────────────────────
 
 export interface OrderDay {
@@ -62,9 +65,9 @@ export function daySettled(day: OrderDay): boolean {
 
 /** Service charge charged so far for an order-day (order charge + earlier adjustments). */
 export function serviceChargedFor(day: OrderDay, charges: CardCharge[]): number {
-  const order = charges.filter((c) => c.kind === "order" && c.orderId === day.orderId && c.deliveryDate === day.deliveryDate && c.status === "charged");
+  const order = charges.filter((c) => c.kind === "order" && c.orderId === day.orderId && c.deliveryDate === day.deliveryDate && settled(c));
   const adj = charges
-    .filter((c) => c.kind === "adjustment" && (c.status === "charged" || c.status === "refunded"))
+    .filter((c) => c.kind === "adjustment" && settled(c))
     .flatMap((c) => c.covers ?? [])
     .filter((x) => x.orderId === day.orderId && x.deliveryDate === day.deliveryDate);
   return cents(order.reduce((n, c) => n + c.service, 0) + adj.reduce((n, x) => n + x.serviceDelta, 0));
@@ -93,7 +96,7 @@ export function adjustmentsDue(vos: VendorOrder[], charges: CardCharge[], today:
   const byKey = new Map<string, AdjustmentDraft>();
   for (const day of orderDays(vos)) {
     if (!daySettled(day)) continue;
-    const charged = charges.some((c) => c.kind === "order" && c.orderId === day.orderId && c.deliveryDate === day.deliveryDate && c.status === "charged");
+    const charged = charges.some((c) => c.kind === "order" && c.orderId === day.orderId && c.deliveryDate === day.deliveryDate && settled(c));
     if (!charged) continue;
     // Already in an adjustment that failed or is waiting (declined card): it's retried, never made again.
     const waiting = charges.some((c) => c.kind === "adjustment" && (c.status === "failed" || c.status === "pending") && (c.covers ?? []).some((x) => x.orderId === day.orderId && x.deliveryDate === day.deliveryDate));

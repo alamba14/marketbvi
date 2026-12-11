@@ -274,7 +274,8 @@ export interface CardCharge {
   cardFee: number;
   /** Negative = refund. */
   amount: number;
-  status: "pending" | "charged" | "failed" | "refunded";
+  /** owed = recorded, to be paid to MarketBVI by bank transfer (trial, paySettings.collectBy); paid = that transfer arrived. */
+  status: "pending" | "charged" | "failed" | "refunded" | "owed" | "paid";
   attempts: number;
   lastAttemptAt: string;
   card?: string; // "Visa •••• 4242"
@@ -282,6 +283,10 @@ export interface CardCharge {
   failReason?: string;
   /** When it first failed (new orders pause after paySettings.pauseOrdersAfterFailedDays). */
   firstFailedAt?: string;
+  /** Bank transfer received (status "paid"): when, the transfer reference, and who at the order desk recorded it. */
+  paidAt?: string;
+  paidRef?: string;
+  paidBy?: string;
 }
 
 /** What the buyer pays one vendor in a month-end run (snapshot at approval). */

@@ -1,4 +1,5 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { paySettings } from "./settings";
 import { demoCards } from "../data/mock/cardProcessor";
 import { localStore, mockRepo } from "../data/mock/mockRepo";
 import { mockProcessor } from "../data/mock/cardProcessor";
@@ -8,6 +9,14 @@ import { draftConfirmation } from "./confirm";
 import { autoAcceptInput } from "./delivery";
 import { bankFileCsv, payDateFor, runStatus, statementFor, weekStart } from "./settle";
 import type { VendorOrder } from "./types";
+
+// These tests cover card charging; the trial records charges for bank transfer instead (bankTransfer.test.ts).
+beforeAll(() => {
+  paySettings.collectBy = "card";
+});
+afterAll(() => {
+  paySettings.collectBy = "bank_transfer";
+});
 
 vi.useFakeTimers({ toFake: ["Date"] });
 afterAll(() => vi.useRealTimers());
