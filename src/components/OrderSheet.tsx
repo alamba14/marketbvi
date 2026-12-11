@@ -1,6 +1,7 @@
 "use client";
-// "Review order" in Shop (founder 11/12): a sheet that drags up over the Shop page, showing the order so far.
-// Change quantities, remove items or empty the cart without leaving the Shop; "Go to checkout" opens Your order.
+// "Review order" in Shop (founder 11/12): a sheet that drags up over the Shop page, showing the order.
+// Change quantities, swipe an item left to remove it (trash), or empty the cart, without leaving the Shop;
+// "Go to checkout" opens Your order.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
@@ -28,7 +29,7 @@ export function OrderSheet({
   onEmpty: () => void;
   checkoutHref: string;
 }) {
-  const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const [swiped, setSwiped] = useState<string | null>(null); // the one item showing its trash button
   const [drag, setDrag] = useState(0); // px pulled down
   const start = useRef<number | null>(null);
 
@@ -45,7 +46,7 @@ export function OrderSheet({
     };
   }, [open, onClose]);
   useEffect(() => {
-    if (!open) setConfirmEmpty(false);
+    if (!open) setSwiped(null);
   }, [open]);
   // Emptied from inside the sheet: nothing left to review.
   useEffect(() => {
@@ -79,7 +80,7 @@ export function OrderSheet({
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="Your order so far"
+        aria-label="Your order"
         style={{ transform: open ? `translateY(${drag}px)` : "translateY(100%)" }}
         className={cx(
           "absolute bottom-0 left-1/2 flex max-h-[88dvh] w-full max-w-md -translate-x-1/2 flex-col rounded-t-[24px] bg-sea shadow-[0_-10px_30px_rgba(18,52,59,0.25)]",
@@ -90,7 +91,7 @@ export function OrderSheet({
           <div className="mx-auto h-1.5 w-11 rounded-full bg-ink/20" />
           <div className="mt-2.5 flex items-center justify-between">
             <div>
-              <h2 className="font-display text-[22px] font-bold">Your order so far</h2>
+              <h2 className="font-display text-[22px] font-bold">Your order</h2>
               <p className="text-[13.5px] text-mist">
                 {lines.length} item{lines.length === 1 ? "" : "s"}, {groups.length} vendor{groups.length === 1 ? "" : "s"}
               </p>
@@ -118,49 +119,33 @@ export function OrderSheet({
                 )}
                 <ul className="mt-1.5 divide-y divide-line overflow-hidden rounded-2xl bg-white">
                   {items.map(({ line, p }) => (
-                    <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+                    <SwipeRow key={p.id} open={swiped === p.id} onOpen={(o) => setSwiped(o ? p.id : null)} onDelete={() => onQty(p.id, 0)} name={p.name}>
                       <ProductIcon category={p.category} name={p.name} size={36} product={p} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold leading-tight">{p.name}</p>
                         <p className="text-[12.5px] text-mist tabular">
                           {usd(p.price)} / {p.unit} · {usd(p.price * line.qty)}
                         </p>
-                        <button onClick={() => onQty(p.id, 0)} className="min-h-8 text-[13px] font-semibold text-coral">
-                          Remove
-                        </button>
                       </div>
                       <Stepper value={line.qty} zeroAsAdd={false} typeable unit={p.unit} onChange={(n) => onQty(p.id, n)} />
-                    </li>
+                    </SwipeRow>
                   ))}
                 </ul>
               </div>
             );
           })}
 
-          <div className="mt-4 px-1">
-            {confirmEmpty ? (
-              <div className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3">
-                <span className="text-[14px]">Empty the whole cart and start again?</span>
-                <span className="flex gap-2">
-                  <button onClick={() => setConfirmEmpty(false)} className="min-h-11 rounded-xl px-3 font-semibold text-palm">
-                    Keep
-                  </button>
-                  <button onClick={onEmpty} className="min-h-11 rounded-xl bg-coral px-3 font-semibold text-white">
-                    Empty
-                  </button>
-                </span>
-              </div>
-            ) : (
-              <button onClick={() => setConfirmEmpty(true)} className="min-h-11 text-[14px] font-semibold text-coral">
-                Empty cart
-              </button>
-            )}
+          <div className="mt-4 flex items-center justify-between px-1">
+            <span className="text-[12.5px] text-mist">Swipe an item left to remove it.</span>
+            <button onClick={onEmpty} className="min-h-11 rounded-xl px-3 text-[14px] font-semibold text-coral shadow-[inset_0_0_0_1.5px_var(--color-coral)]">
+              Empty cart
+            </button>
           </div>
         </div>
 
         <div className="border-t border-line bg-white px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
           <div className="mb-2.5 flex items-baseline justify-between">
-            <span className="text-mist">Goods so far</span>
+            <span className="text-mist">Goods</span>
             <span className="font-display text-[20px] font-bold tabular">{usd(goods)}</span>
           </div>
           <Link href={checkoutHref} className="flex min-h-12 items-center justify-center rounded-2xl bg-palm text-[16px] font-semibold text-white">
@@ -170,5 +155,76 @@ export function OrderSheet({
         </div>
       </section>
     </div>
+  );
+}
+
+const TRASH_W = 76; // px the row slides to show the trash button
+
+/** A list row that slides left to show a trash button; tapping the trash removes the item. */
+function SwipeRow({ open, onOpen, onDelete, name, children }: { open: boolean; onOpen: (open: boolean) => void; onDelete: () => void; name: string; children: React.ReactNode }) {
+  const [dx, setDx] = useState<number | null>(null); // live offset while dragging
+  const g = useRef<{ x: number; y: number; id: number; horizontal: boolean | null } | null>(null);
+  const dragged = useRef(false); // the click that follows a swipe is not a tap
+  const base = open ? -TRASH_W : 0;
+  const onDown = (e: React.PointerEvent) => {
+    dragged.current = false;
+    g.current = { x: e.clientX, y: e.clientY, id: e.pointerId, horizontal: null };
+  };
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = g.current;
+    if (!s) return;
+    const mx = e.clientX - s.x;
+    const my = e.clientY - s.y;
+    if (s.horizontal === null) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      s.horizontal = Math.abs(mx) > Math.abs(my);
+      if (!s.horizontal) return; // a scroll: leave it to the list
+      e.currentTarget.setPointerCapture(s.id);
+    }
+    if (s.horizontal) setDx(Math.min(0, Math.max(-TRASH_W - 24, base + mx)));
+  };
+  const onUp = () => {
+    if (g.current?.horizontal && dx !== null) {
+      dragged.current = true;
+      onOpen(dx < -TRASH_W / 2);
+    }
+    g.current = null;
+    setDx(null);
+  };
+  const x = dx ?? base;
+  return (
+    <li className="relative overflow-hidden">
+      <button
+        onClick={onDelete}
+        tabIndex={open ? 0 : -1}
+        aria-label={`Remove ${name}`}
+        className="absolute inset-y-0 right-0 flex items-center justify-center bg-coral text-white"
+        style={{ width: TRASH_W, visibility: x < 0 ? "visible" : "hidden" }}
+      >
+        <Icon name="trash" size={24} />
+      </button>
+      <div
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onClickCapture={(e) => {
+          // After a swipe, or a tap on an open row (which closes it), the tap doesn't reach the stepper.
+          if (dragged.current) {
+            dragged.current = false;
+            e.stopPropagation();
+            return;
+          }
+          if (open && dx === null) {
+            e.stopPropagation();
+            onOpen(false);
+          }
+        }}
+        style={{ transform: `translateX(${x}px)` }}
+        className={cx("relative flex touch-pan-y items-center gap-3 bg-white px-3 py-2.5", dx === null && "transition-transform duration-200")}
+      >
+        {children}
+      </div>
+    </li>
   );
 }
