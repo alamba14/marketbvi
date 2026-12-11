@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { OrderSheet } from "@/components/OrderSheet";
 import { ProductIcon } from "@/components/ProductIcon";
 import { Icon } from "@/components/Icon";
 import { GroupHeading, Screen, Stepper, Title, cx } from "@/components/ui";
@@ -34,6 +34,10 @@ export default function Shop() {
   );
   const cart = useCart((s) => s.carts[propertyId]);
   const setQty = useCart((s) => s.setQty);
+  const clearCart = useCart((s) => s.clear);
+  // "Review order" opens the order so far in a sheet over the Shop (founder 11/12), not the checkout page.
+  const [reviewing, setReviewing] = useState(false);
+  const closeReview = useCallback(() => setReviewing(false), []);
 
   const [q, setQ] = useState("");
   const [vendorFilter, setVendorFilter] = useState<string | "all">("all");
@@ -202,8 +206,9 @@ export default function Shop() {
         ))}
 
       {lines.length > 0 && (
-        <Link
-          href="/buyer/cart"
+        <button
+          onClick={() => setReviewing(true)}
+          aria-haspopup="dialog"
           className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[min(440px,calc(100%-24px))] -translate-x-1/2 items-center justify-between gap-3 rounded-[18px] bg-ink px-[18px] py-4 text-[15px] text-white shadow-[0_10px_30px_rgba(18,52,59,0.3)]"
         >
           <span className="whitespace-nowrap">
@@ -212,8 +217,18 @@ export default function Shop() {
           </span>
           <b className="text-[16px] whitespace-nowrap">Review order</b>
           <span className="tabular">{usd(goods)}</span>
-        </Link>
+        </button>
       )}
+      <OrderSheet
+        open={reviewing}
+        onClose={closeReview}
+        lines={lines}
+        products={products}
+        vendors={vendors}
+        onQty={(id, n) => setQty(propertyId, id, n)}
+        onEmpty={() => clearCart(propertyId)}
+        checkoutHref="/buyer/cart"
+      />
       {products.some((p) => p.photo) && (
         <p className="mt-6 pb-2 text-center text-[12px] text-mist">
           Some product photos from <a href="https://world.openfoodfacts.org" className="underline">Open Food Facts</a>, CC BY-SA.
