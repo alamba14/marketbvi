@@ -82,6 +82,8 @@ export interface MarketRepo {
   /** A buyer's card charges and refunds; omit propertyId for the order desk (all). */
   listCardCharges(propertyId?: string): Promise<CardCharge[]>;
   retryCharge(chargeId: string, actor: Actor): Promise<CardCharge>;
+  /** Order desk: a kitchen's bank transfer arrived — mark these owed charges paid, with the transfer reference (trial: no cards). */
+  markChargesPaid(chargeIds: string[], ref: string, actor: Actor): Promise<number>;
   /** Weekly adjustments: refunds / top-ups for settled order-days. force = don't wait for the week to end. */
   runAdjustments(actor: Actor, force?: boolean): Promise<number>;
   /** Order desk decides a credit the vendor disputed or didn't answer in 48 h. */

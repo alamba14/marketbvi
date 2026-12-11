@@ -8,7 +8,7 @@ import { gunCreekShare, usd } from "@/domain/money";
 import { applyConfirmation, changeCount, weighedLines, weighedNote, chargesForVendorOrders, describeChange } from "@/domain/confirm";
 import { answerDeadline, answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder, ruleName } from "@/domain/answers";
 import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types";
-import { adjustmentsDue, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
+import { adjustmentsDue, settled, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
 import { paySettings, plannerSettings } from "@/domain/settings";
 import type { CardProcessor } from "./cardProcessor";
 import { nextStage, earliestDrop, answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel, nothingToDeliver } from "@/domain/delivery";
@@ -59,6 +59,9 @@ function refreshOrder(order: Order, vendorOrders: VendorOrder[], events: OrderEv
 const cardLabel = (c: CardOnFile | null) => (c ? `${c.brand} •••• ${c.last4}` : "no card");
 
 function attemptCharge(db: DB, ch: CardCharge, at: string): CardCharge {
+  // Trial (founder 11/12): no card processing. The charge is worked out and recorded exactly the same, as owed by bank transfer.
+  if (paySettings.collectBy === "bank_transfer")
+    return { ...ch, attempts: ch.attempts + 1, lastAttemptAt: at, card: "Bank transfer", status: "owed", processorRef: undefined, failReason: undefined, firstFailedAt: undefined };
   const card = db.cards[ch.propertyId] ?? null;
   const r = processor.charge(card, ch.amount);
   return {
@@ -76,6 +79,10 @@ function attemptCharge(db: DB, ch: CardCharge, at: string): CardCharge {
 function chargeText(c: CardCharge): string {
   const parts = [c.kind === "transport" ? "" : `service ${usd(c.service)}`, c.gunCreek ? `transport ${usd(c.gunCreek)}` : "", c.freight ? `freight ${usd(c.freight)}` : "", c.cardFee ? `card fee ${usd(c.cardFee)}` : ""].filter(Boolean).join(", ");
   if (c.status === "failed") return `Card charge of ${usd(c.amount)} failed (${c.failReason}). The order still goes out; we retry tomorrow and tell your approver.`;
+  if (c.status === "owed")
+    return c.amount < 0
+      ? `${usd(-c.amount)} credited to your MarketBVI account${c.deliveryDate ? ` for ${formatDay(c.deliveryDate)}` : ""}: ${parts}`
+      : `${usd(c.amount)} recorded for ${c.deliveryDate ? formatDay(c.deliveryDate) : "this order"}, to pay MarketBVI by bank transfer: ${parts}`;
   return `${usd(c.amount)} charged to ${c.card} for ${c.deliveryDate ? formatDay(c.deliveryDate) : "this order"}: ${parts}`;
 }
 
@@ -589,6 +596,28 @@ const service: MarketService = {
     return next;
   },
 
+  async markChargesPaid(chargeIds, ref, actor) {
+    const reference = ref.trim();
+    if (!reference) throw new Error("Type the bank transfer reference");
+    const db = await store.load();
+    const picked = db.cardCharges.filter((c) => chargeIds.includes(c.id));
+    if (!picked.length) throw new Error("Pick the charges this transfer pays");
+    const notOwed = picked.find((c) => c.status !== "owed");
+    if (notOwed) throw new Error(`${notOwed.orderId ?? notOwed.id} isn't waiting for a bank transfer`);
+    if (new Set(picked.map((c) => c.propertyId)).size > 1) throw new Error("One transfer pays one kitchen's charges");
+    const at = new Date().toISOString();
+    const who = actorFields(actor).who;
+    const total = picked.reduce((n, c) => n + c.amount, 0);
+    const text = `Bank transfer ${reference} received: ${usd(total)} for ${picked.length} MarketBVI charge${picked.length === 1 ? "" : "s"}`;
+    const orderIds = new Set(picked.map((c) => c.orderId).filter(Boolean));
+    await store.commit(db, {
+      ...db,
+      cardCharges: db.cardCharges.map((c) => (chargeIds.includes(c.id) ? { ...c, status: "paid" as const, paidAt: at, paidRef: reference, paidBy: who } : c)),
+      orders: db.orders.map((o) => (orderIds.has(o.id) ? { ...o, events: [...o.events, { at, ...actorFields(actor), text }] } : o)),
+    });
+    return picked.length;
+  },
+
   async runAdjustments(actor, force = false) {
     const db0 = await store.load();
     let db = db0;
@@ -596,7 +625,10 @@ const service: MarketService = {
     const drafts = adjustmentsDue(db.vendorOrders, db.cardCharges, todayISO(new Date()), force);
     for (const d of drafts) {
       const ch = attemptCharge(db, { id: `ADJ-${d.propertyId}-${d.weekOf}-${db.cardCharges.length}`, propertyId: d.propertyId, kind: "adjustment", weekOf: d.weekOf, covers: d.covers, service: d.service, gunCreek: 0, freight: 0, cardFee: d.cardFee, amount: d.amount, status: "pending", attempts: 0, lastAttemptAt: at }, at);
-      const text = `Weekly adjustment (week of ${formatDay(d.weekOf)}): ${d.amount < 0 ? `${usd(-d.amount)} refunded to` : `${usd(d.amount)} charged to`} ${ch.card} — service charge recalculated on what was delivered after credits`;
+      const text =
+        ch.status === "owed"
+          ? `Weekly adjustment (week of ${formatDay(d.weekOf)}): ${d.amount < 0 ? `${usd(-d.amount)} credited to` : `${usd(d.amount)} added to`} your MarketBVI account (bank transfer) — service charge recalculated on what was delivered after credits`
+          : `Weekly adjustment (week of ${formatDay(d.weekOf)}): ${d.amount < 0 ? `${usd(-d.amount)} refunded to` : `${usd(d.amount)} charged to`} ${ch.card} — service charge recalculated on what was delivered after credits`;
       const orderIds = d.covers.map((c) => c.orderId);
       db = {
         ...db,
@@ -710,7 +742,7 @@ const service: MarketService = {
     const tripOf = (s: VendorOrder["shipment"]) => `${s.deliveryDate}|${s.sailing ?? ""}`;
     const onTrip = (trip: string) =>
       vendorOrders.filter((v) => v.id !== vo.id && v.propertyId === vo.propertyId && v.status !== "removed" && v.shipment.route === "speedys_gun_creek" && tripOf(v.shipment) === trip);
-    const alreadyCharged = db.cardCharges.some((c) => c.kind === "order" && c.orderId === vo.orderId && c.deliveryDate === vo.shipment.deliveryDate && c.status === "charged");
+    const alreadyCharged = db.cardCharges.some((c) => c.kind === "order" && c.orderId === vo.orderId && c.deliveryDate === vo.shipment.deliveryDate && settled(c));
     const extraRun =
       alreadyCharged && shipment.route === "speedys_gun_creek" && tripOf(shipment) !== tripOf(vo.shipment) && onTrip(tripOf(vo.shipment)).length > 0;
     let transportEvent: string | null = null;
@@ -728,13 +760,13 @@ const service: MarketService = {
     const newDay = shipment.deliveryDate;
     if (oldDay !== newDay) {
       const isOrderCharge = (c: CardCharge, d: string) => c.kind === "order" && c.orderId === vo.orderId && c.deliveryDate === d;
-      const oldCharge = cardCharges.find((c) => isOrderCharge(c, oldDay) && c.status === "charged");
+      const oldCharge = cardCharges.find((c) => isOrderCharge(c, oldDay) && settled(c));
       const oldDayLeft = vendorOrders.some((v) => v.orderId === vo.orderId && v.status !== "removed" && v.shipment.deliveryDate === oldDay);
       if (oldCharge && !oldDayLeft) {
         cardCharges = cardCharges.map((c) => (c.id === oldCharge.id ? { ...c, deliveryDate: newDay } : c));
       } else if (oldCharge && !cardCharges.some((c) => isOrderCharge(c, newDay))) {
         cardCharges = [
-          { id: `CC-${vo.orderId}-${newDay}`, propertyId: vo.propertyId, kind: "order", orderId: vo.orderId, deliveryDate: newDay, service: 0, gunCreek: 0, freight: 0, cardFee: 0, amount: 0, status: "charged", attempts: 0, lastAttemptAt: at, card: oldCharge.card, processorRef: `moved-from-${oldDay}` },
+          { id: `CC-${vo.orderId}-${newDay}`, propertyId: vo.propertyId, kind: "order", orderId: vo.orderId, deliveryDate: newDay, service: 0, gunCreek: 0, freight: 0, cardFee: 0, amount: 0, status: oldCharge.status === "owed" || oldCharge.status === "paid" ? "owed" : "charged", attempts: 0, lastAttemptAt: at, card: oldCharge.card, processorRef: `moved-from-${oldDay}` },
           ...cardCharges,
         ];
       }
