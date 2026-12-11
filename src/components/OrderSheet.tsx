@@ -1,7 +1,7 @@
 "use client";
 // "Review order" in Shop (founder 11/12): a sheet that drags up over the Shop page, showing the order.
 // Change quantities, swipe an item left to remove it (trash), or empty the cart, without leaving the Shop;
-// "Go to checkout" opens Your order.
+// "Checkout" opens Your order.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
@@ -96,9 +96,14 @@ export function OrderSheet({
                 {lines.length} item{lines.length === 1 ? "" : "s"}, {groups.length} vendor{groups.length === 1 ? "" : "s"}
               </p>
             </div>
-            <button onClick={onClose} aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink">
-              <Icon name="x" size={20} />
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={onEmpty} className="h-10 rounded-xl px-3 text-[13px] font-semibold text-coral shadow-[inset_0_0_0_1.5px_var(--color-coral)]">
+                Empty cart
+              </button>
+              <button onClick={onClose} aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink">
+                <Icon name="x" size={20} />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -135,21 +140,15 @@ export function OrderSheet({
             );
           })}
 
-          <div className="mt-4 flex items-center justify-between px-1">
-            <span className="text-[12.5px] text-mist">Swipe an item left to remove it.</span>
-            <button onClick={onEmpty} className="min-h-11 rounded-xl px-3 text-[14px] font-semibold text-coral shadow-[inset_0_0_0_1.5px_var(--color-coral)]">
-              Empty cart
-            </button>
-          </div>
         </div>
 
         <div className="border-t border-line bg-white px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
           <div className="mb-2.5 flex items-baseline justify-between">
-            <span className="text-mist">Goods</span>
+            <span className="text-mist">Total</span>
             <span className="font-display text-[20px] font-bold tabular">{usd(goods)}</span>
           </div>
           <Link href={checkoutHref} className="flex min-h-12 items-center justify-center rounded-2xl bg-palm text-[16px] font-semibold text-white">
-            Go to checkout
+            Checkout
           </Link>
           <p className="mt-1.5 text-center text-[12.5px] text-mist">Pick the day and see delivery charges at checkout.</p>
         </div>
