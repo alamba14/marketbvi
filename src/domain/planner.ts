@@ -246,8 +246,8 @@ export function chargesByDay(shipments: PlannedShipment[], earlier: VendorOrder[
 }
 
 export const routeLabel: Record<PlannedShipment["route"], string> = {
-  speedys_gun_creek: "Speedy's → Gun Creek",
-  speedys_spanish_town: "Speedy's → Spanish Town",
+  speedys_gun_creek: "Ferry to Gun Creek",
+  speedys_spanish_town: "Ferry to Spanish Town",
   barge: "Trellis Bay barge",
   vendor_delivers: "Vendor delivers on Virgin Gorda",
 };

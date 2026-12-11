@@ -1,3 +1,4 @@
+import { friendlyTime } from "@/domain/dates";
 // Plain-English words for where an order is (UI text only; the rules live in src/domain).
 import { pendingCount } from "@/domain/answers";
 import { readyToCheckIn } from "@/domain/delivery";
@@ -54,15 +55,16 @@ export function headlineTone(order: Order, vendorOrders: VendorOrder[]): "grey" 
   if (vos.some((v) => pendingCount(v) > 0)) return "mango";
   if (order.status === "checked_in" || order.status === "closed") return "palm";
   if (vos.some(readyToCheckIn)) return "mango";
-  return stepIndex(order.status) >= 2 ? "mango" : "grey";
+  // Waiting on someone (vendors to confirm) or moving: mango. Grey only when there's nothing left to happen.
+  return "mango";
 }
 
 export function placeWords(vendorOrders: VendorOrder[]): string {
   const routes = new Set(live(vendorOrders).map((v) => v.shipment.route));
   if (routes.has("speedys_gun_creek") && routes.has("barge")) return "by ferry and barge";
-  if (routes.has("speedys_gun_creek")) return `at Gun Creek, around ${live(vendorOrders).find((v) => v.shipment.route === "speedys_gun_creek")?.shipment.eta ?? "11:45"}`;
+  if (routes.has("speedys_gun_creek")) return `at Gun Creek, around ${friendlyTime(live(vendorOrders).find((v) => v.shipment.route === "speedys_gun_creek")?.shipment.eta ?? "11:45")}`;
   if (routes.has("speedys_spanish_town")) return "at Speedy's, Spanish Town";
-  if (routes.has("vendor_delivers")) return `from the vendor on Virgin Gorda, around ${live(vendorOrders).find((v) => v.shipment.route === "vendor_delivers")?.shipment.eta}`;
+  if (routes.has("vendor_delivers")) return `from the vendor on Virgin Gorda, around ${friendlyTime(live(vendorOrders).find((v) => v.shipment.route === "vendor_delivers")?.shipment.eta ?? "13:30")}`;
   return "at your dock by barge";
 }
 

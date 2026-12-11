@@ -262,7 +262,7 @@ export default function CartPage() {
           legs={legs}
           focus
           label={shortName}
-          className="relative aspect-[1.6] overflow-hidden rounded-2xl bg-sea2"
+          className="relative aspect-[2.4] overflow-hidden rounded-2xl bg-sea2"
         />
         <div className="px-2">
           {closedDay ? (
@@ -272,6 +272,8 @@ export default function CartPage() {
               <b>Arrives {lowerRel(dayWord(active[0].deliveryDate, now))}</b> at{" "}
               {active[0].arrivesAt}, around {friendlyTime(active[0].eta)}.
             </p>
+          ) : arrivalKeys.size === 0 ? (
+            <p className="mt-2.5 font-semibold">Nothing can go on this day yet. See the note below.</p>
           ) : (
             <>
               <p className="mt-2.5 font-bold">
@@ -304,12 +306,15 @@ export default function CartPage() {
               </p>
             ))}
           {excluded.map((x) => (
-            <p
-              key={x.vendorId}
-              className="mt-2 rounded-xl bg-coral-soft px-3 py-2.5 text-[14px] text-coral"
-            >
-              {x.note}
-            </p>
+            <div key={x.vendorId} className="mt-2 rounded-xl bg-coral-soft px-3 py-2.5 text-[14px] text-coral">
+              <p>{x.note}</p>
+              <button
+                onClick={() => lines.filter((l) => productById.get(l.productId)?.vendorId === x.vendorId).forEach((l) => setQty(propertyId, l.productId, 0))}
+                className="mt-1.5 min-h-11 rounded-xl bg-white px-3.5 text-[14px] font-semibold text-coral"
+              >
+                Remove {vendorById.get(x.vendorId)?.name ?? "its"} items
+              </button>
+            </div>
           ))}
         </div>
       </section>
@@ -468,12 +473,14 @@ export default function CartPage() {
         size="big"
         onClick={send}
         disabled={
-          sending || !!closedDay || active.length === 0 || shortfalls.length > 0 || !!property?.hold
+          sending || !!closedDay || active.length === 0 || excluded.length > 0 || shortfalls.length > 0 || !!property?.hold
         }
       >
         {sending
           ? "Sending…"
-          : `Place order with ${active.length} vendor${active.length === 1 ? "" : "s"}`}
+          : excluded.length
+            ? "Remove the items marked in red first"
+            : `Place order with ${active.length} vendor${active.length === 1 ? "" : "s"}`}
       </Button>
     </Screen>
   );

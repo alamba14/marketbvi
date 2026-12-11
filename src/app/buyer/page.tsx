@@ -28,7 +28,7 @@ import {
   friendlyTime,
   greeting,
 } from "@/domain/dates";
-import { deliveryDayOptions, orderCutoff } from "@/domain/planner";
+import { earliestDeliveryDate, orderCutoff } from "@/domain/planner";
 import { usd } from "@/domain/money";
 import { paySettings, plannerSettings } from "@/domain/settings";
 import { orderPendingCount as orderChangeCount, pendingCount } from "@/domain/answers";
@@ -80,7 +80,8 @@ export default function Home() {
   }, []);
 
   const vName = (id: string) => vendors.find((v) => v.id === id)?.name ?? id;
-  const next = deliveryDayOptions(now, 1)[0];
+  // The first day a new order can still make at the standard 10 am cutoff (not a day only open for late additions).
+  const next = earliestDeliveryDate(now);
   const active = full.filter(
     (f) => f.order.status !== "closed" && f.order.status !== "checked_in",
   );
@@ -118,7 +119,7 @@ export default function Home() {
           >
             {who || "Your vendors"}{" "}
             {n === 1 ? "made a change" : `made ${n} changes`} to your{" "}
-            {dayWord(f.order.requestedDate, now)} order.{" "}
+            {/^(today|tomorrow)$/i.test(dayWord(f.order.requestedDate, now)) ? dayWord(f.order.requestedDate, now).toLowerCase() : dayWord(f.order.requestedDate, now)} order.{" "}
             {canOrder ? "Answer by" : "Someone who orders answers by"}{" "}
             {friendlyTime(plannerSettings.changesAnswerBy)}.
           </ActionBanner>
@@ -155,10 +156,11 @@ export default function Home() {
         >
           <span className="block text-[14px] text-mist">Next delivery</span>
           <span className="block font-display text-[34px] leading-[1.1] font-bold tracking-[-0.025em]">
-            {dayWord(nx.order.requestedDate, now)}
+            {/^(today|tomorrow)$/i.test(dayWord(nx.order.requestedDate, now)) ? dayWord(nx.order.requestedDate, now) : formatDay(nx.order.requestedDate)}
           </span>
           <span className="mb-3 block">
-            {formatDay(nx.order.requestedDate)}, {placeWords(nx.vendorOrders)}
+            {/^(today|tomorrow)$/i.test(dayWord(nx.order.requestedDate, now)) ? `${formatDay(nx.order.requestedDate)}, ` : ""}
+            {placeWords(nx.vendorOrders)}
           </span>
           <StageBar
             steps={SIMPLE_STEPS.length}
@@ -192,7 +194,7 @@ export default function Home() {
             {dayWord(next, now).toLowerCase() === "tomorrow"
               ? "tomorrow"
               : formatDay(next)}{" "}
-            · {countdown(orderCutoff(next), now)}
+            · <span className="whitespace-nowrap">{countdown(orderCutoff(next), now)}</span>
           </span>
           <span className="inline-flex min-h-11 items-center rounded-xl bg-palm px-3.5 text-[14.5px] font-semibold whitespace-nowrap text-white">
             {cartLines ? `Finish order (${cartLines})` : "Start an order"}

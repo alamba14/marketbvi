@@ -40,7 +40,10 @@ export function stockFrom(s: string | undefined): Product["availability"] | null
 }
 
 export function priceFrom(s: string | undefined): number | null {
-  const t = (s ?? "").replace(/[$,\s]/g, "");
+  const raw = (s ?? "").trim();
+  // "58,50" is a comma decimal (European style): refuse it rather than read $5,850.
+  if (/^\$?\s*\d+,\d{1,2}$/.test(raw)) return null;
+  const t = raw.replace(/[$,\s]/g, "");
   if (!/^\d+(\.\d+)?$/.test(t)) return null;
   const n = Math.round(Number(t) * 100) / 100;
   return n > 0 && n < 100_000 ? n : null;
@@ -125,17 +128,20 @@ export function planSheet(csv: string, live: Product[], vendor: { id: string; sh
     const label = r.product || code || `row ${row}`;
     if (existing) onSheet.add(existing.id); // on the sheet, even with a problem: never removed for it
     const price = priceFrom(r.price);
-    if (price === null) return void plan.problems.push({ row, text: `${label}: no price, or not a number` });
-    const stock = stockFrom(r.stock);
+    if (price === null)
+      return void plan.problems.push({ row, text: /^\$?\s*\d+,\d{1,2}$/.test((r.price ?? "").trim()) ? `${label}: write the price with a dot, e.g. 58.50` : `${label}: no price, or not a number` });
+    // A blank stock cell keeps the product's stock as it is (in stock for a new product).
+    const stock = r.stock?.trim() ? stockFrom(r.stock) : existing?.availability ?? "in";
     if (stock === null) return void plan.problems.push({ row, text: `${label}: stock should be In stock, Running low or Out` });
     const category = categoryFrom(r.category) ?? existing?.category ?? (r.category ? null : "dry");
     if (!category) return void plan.problems.push({ row, text: `${label}: unknown category “${r.category}”` });
-    const pack = r.pack ?? existing?.pack ?? "";
+    // A blank cell keeps what's there now.
+    const pack = r.pack?.trim() || existing?.pack || "";
     const f: ProductFields = {
       name: r.product || existing?.name || "",
       category,
       pack: pack || "Each",
-      unit: (r.unit || existing?.unit || unitFor(pack, category)).toLowerCase(),
+      unit: (r.unit?.trim() || existing?.unit || unitFor(pack, category)).toLowerCase(),
       price,
       availability: stock,
     };

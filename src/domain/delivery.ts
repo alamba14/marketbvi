@@ -63,9 +63,17 @@ function checkpoint(vo: VendorOrder, stage: Stage): BoxCheckpoint | undefined {
   return vo.checkpoints.find((c) => c.stage === stage);
 }
 
+/**
+ * Nothing to deliver: confirmed with 0 boxes and every change answered (e.g. every line out of stock).
+ * Its chain is complete — no drop, no ferry, no check-in — so it never waits as a task anywhere.
+ */
+export function nothingToDeliver(vo: VendorOrder): boolean {
+  return (vo.status === "confirmed" || vo.status === "confirmed_with_changes") && pendingCount(vo) === 0 && packedCount(vo) === 0 && !vo.checkpoints.length;
+}
+
 /** The next stage to record, or null when the chain is complete. */
 export function nextStage(vo: VendorOrder): Stage | null {
-  if (vo.status === "sent" || vo.status === "removed") return null;
+  if (vo.status === "sent" || vo.status === "removed" || nothingToDeliver(vo)) return null;
   for (const s of stagesFor(vo.shipment.route)) {
     if (s === "packed") continue;
     if (s === "checked_in") return vo.checkIn ? null : "checked_in";
@@ -142,7 +150,8 @@ export function recordCheckpoint(vo: VendorOrder, cp: BoxCheckpoint): { vo: Vend
   if (cp.stage === "checked_in" || cp.stage === "packed") throw new Error("Use check-in / confirmation for this stage");
   const next = nextStage(vo);
   if (next !== cp.stage) throw new Error(next ? `Next step is ${stageLabel(next, vo.shipment.route)}` : "This delivery is complete");
-  if (cp.stage === "dropped" && !canDrop(vo)) throw new Error("Answer every change before dropping");
+  if (cp.stage === "dropped" && !canDrop(vo))
+    throw new Error(pendingCount(vo) > 0 ? `${vo.id}: the kitchen still has changes to answer` : packedCount(vo) === 0 ? `${vo.id}: no boxes packed` : `${vo.id} isn't confirmed yet`);
   const err = validateCount(cp.count);
   if (err) throw new Error(err);
   return {

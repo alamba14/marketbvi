@@ -8,7 +8,7 @@
 import { answerDeadline, finalGoods } from "./answers";
 import { chargesForVendorOrders } from "./confirm";
 import { addDays, formatDay, todayISO, weekdayOf } from "./dates";
-import { cents, serviceAdjustment } from "./money";
+import { cents, serviceAdjustment, usd } from "./money";
 import type { CardCharge, PaymentLine, PaymentRun, Property, Vendor, VendorOrder } from "./types";
 
 // ── Order-days ────────────────────────────────────────────────────────────────
@@ -263,9 +263,10 @@ export function bankFileCsv(run: PaymentRun, property: Property, vendors: Vendor
   const rows = [["Payee", "Bank", "Account", "Amount USD", "Reference", "Value date"]];
   for (const l of run.lines.filter((x) => x.total > 0)) {
     const v = vendors.find((x) => x.id === l.vendorId)!;
-    rows.push([v.name, v.bankName, v.accountMasked, l.total.toFixed(2), `${property.name} ${monthLabel(run.month)} MarketBVI ${run.id}`, run.payDate]);
+    // Plain letters only ("XXXX1123", not "••••1123"), so Excel and bank portals read it.
+    rows.push([v.name, v.bankName, v.accountMasked.replace(/[•*·]/g, "X"), l.total.toFixed(2), `${property.name} ${monthLabel(run.month)} MarketBVI ${run.id}`, run.payDate]);
   }
-  return rows.map((r) => r.map(esc).join(",")).join("\n") + "\n";
+  return "\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\n") + "\n";
 }
 
 /** Plain-text remittance advice for one vendor. */
@@ -273,7 +274,7 @@ export function remittanceText(run: PaymentRun, line: PaymentLine, property: Pro
   // Each invoice in full, then what came off it (approved credits, credits still being decided), then the total.
   // Credit ids start with their vendor order id ("MB-3001-RW-C1"), which ties each credit to its invoice.
   const of = (voId: string, xs: { creditId: string; amount: number }[]) => xs.filter((x) => x.creditId.startsWith(`${voId}-C`));
-  const money = (n: number) => `$${n.toFixed(2)}`;
+  const money = (n: number) => usd(n); // "$2,688.00", like every screen
   const rows: string[] = [];
   for (const i of line.invoices) {
     const credits = of(i.vendorOrderId, line.credits);

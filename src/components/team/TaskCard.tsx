@@ -17,7 +17,12 @@ import { ruleName } from "@/domain/answers";
 
 const priTone = { 1: "bg-coral text-white", 2: "bg-mango-soft text-mango-ink", 3: "bg-sea text-mist" } as const;
 const dueTone = { late: "bg-coral-soft text-coral", now: "bg-mango-soft text-mango-ink", later: "bg-sea text-mist" } as const;
-const barTone = { late: "shadow-[inset_4px_0_0_var(--color-coral)]", now: "shadow-[inset_4px_0_0_var(--color-mango)]", later: "shadow-[inset_4px_0_0_var(--color-line)]" } as const;
+// A straight stripe on the left (an inset shadow bends round the corner and looked like a glitch); "later": none.
+const barTone = {
+  late: "relative before:absolute before:inset-y-3 before:left-0 before:w-1 before:rounded-r-full before:bg-coral",
+  now: "relative before:absolute before:inset-y-3 before:left-0 before:w-1 before:rounded-r-full before:bg-mango",
+  later: "",
+} as const;
 
 const btn = "inline-flex min-h-11 items-center justify-center rounded-xl px-3.5 text-[14.5px] font-semibold whitespace-nowrap";
 const main = cx(btn, "bg-palm text-white");
@@ -401,7 +406,7 @@ export function TaskCard({ t, first, ctx, expanded = true, onToggle }: { t: Task
       <li className={cx("my-2 overflow-hidden rounded-card bg-white", first && expanded ? "shadow-[inset_0_0_0_2px_var(--color-ink)]" : barTone[d.st])}>
         <button onClick={onToggle} aria-expanded={expanded} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left">
           <span className="min-w-0 flex-1">
-            {first && <span className="mb-0.5 block text-[12px] font-bold tracking-wide text-ink uppercase">Do next</span>}
+            {first && <span className="mb-0.5 block text-[12.5px] font-bold text-ink">Do next</span>}
             <b className="line-clamp-2 block text-[16px] leading-[1.3]">{t.title}</b>
             <span className="mt-1 flex min-w-0 items-center gap-2">
               <span className={cx("shrink-0 rounded-full px-[9px] py-[2px] text-[12.5px] font-bold whitespace-nowrap", dueTone[d.st])}>{d.txt}</span>

@@ -35,16 +35,21 @@ export async function applyVendorPlan(
       ]);
     let added = 0;
     for (const p of plan.add) {
-      // Same code as a removed product: it comes back (with the sheet's details).
+      // A made-up id already used by another product: add a number so nothing is overwritten.
+      let id = p.id;
+      for (let i = 2; (await tx.query("select 1 from products where id = $1 and not (vendor_id = $2 and sku = $3)", [id, vendorId, p.sku])).length; i++) id = `${p.id}-${i}`;
+      // Same code as a removed product: it comes back (with the sheet's details). Same code as a live one: refused.
       const [r] = await tx.query<{ id: string; back: boolean }>(
         `insert into products (id, vendor_id, name, sku, category, pack, unit, price, catch_weight, heavy, availability)
          values ($1, $2, $3, $4, $5, $6, $7, $8::numeric, $9, $10, $11)
          on conflict (vendor_id, sku) do update set name = excluded.name, category = excluded.category, pack = excluded.pack, unit = excluded.unit,
            price = excluded.price, availability = excluded.availability, catch_weight = excluded.catch_weight, heavy = excluded.heavy,
            removed_at = null, updated_at = now()
+         where products.removed_at is not null
          returning id, (xmax <> 0) as back`,
-        [p.id, vendorId, p.name, p.sku, p.category, p.pack, p.unit, p.price, p.catchWeight, p.heavy, p.availability],
+        [id, vendorId, p.name, p.sku, p.category, p.pack, p.unit, p.price, p.catchWeight, p.heavy, p.availability],
       );
+      if (!r) throw new Error(`You already have ${p.name}${p.pack ? ` (${p.pack})` : ""}. Change it in your list instead.`);
       await log(r.id, r.back ? "back" : "added", null, pick(p));
       added++;
     }

@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/Icon";
 // Vendor Payments: what each buyer owes this month, remittance advice when they pay, one tap "Received".
 import { useState } from "react";
 import Link from "next/link";
@@ -40,8 +41,12 @@ export default function Payments() {
 
   return (
     <Screen>
-      <Title size="money" kicker={nextPay ? `Next pay day, ${formatDay(nextPay)}` : vendor?.name} sub="Your invoices in full, less any credits. MarketBVI takes no commission.">
-        {usd(dueTotal)}
+      <Title
+        size="money"
+        kicker={nextPay ? `Coming on pay day, ${formatDay(nextPay)}` : "Coming on pay day"}
+        sub="Your invoices in full, less any credits. MarketBVI takes no commission."
+      >
+        {dueTotal > 0 ? usd(dueTotal) : "Nothing due yet"}
       </Title>
 
       {creditVos.length > 0 && (
@@ -94,7 +99,7 @@ export default function Payments() {
       <p className="mt-2 text-[13.5px] text-mist">Buyers pay you 100% of every invoice, bank to bank, on your normal terms. MarketBVI never holds your money.</p>
 
       <SectionLabel>Paid</SectionLabel>
-      {runs.length === 0 && <Empty title="No payments yet">When a buyer approves its month-end run, you see the remittance advice here.</Empty>}
+      {runs.length === 0 && <Empty title="No payments yet" icon={<Icon name="pay" size={26} />}>When a buyer approves its month-end run, you see the remittance advice here.</Empty>}
       <ul className="space-y-2">
         {runs.map((r) => {
           const property = props.find((p) => p.id === r.propertyId);

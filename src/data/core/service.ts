@@ -11,7 +11,7 @@ import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types
 import { adjustmentsDue, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
 import { paySettings, plannerSettings } from "@/domain/settings";
 import type { CardProcessor } from "./cardProcessor";
-import { nextStage, earliestDrop, answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel } from "@/domain/delivery";
+import { nextStage, earliestDrop, answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel, nothingToDeliver } from "@/domain/delivery";
 import { deliverySettings } from "@/domain/settings";
 import { formatDay, formatTime, friendlyTime, todayISO } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
@@ -29,8 +29,11 @@ const { properties, vendors, products } = catalog;
 
 const NINE_THIRTY = `MarketBVI · ${ruleName()}`;
 
-function orderStatus(live: VendorOrder[]): Order["status"] {
-  if (live.length === 0) return "ordered";
+function orderStatus(all: VendorOrder[]): Order["status"] {
+  if (all.length === 0) return "ordered";
+  // A vendor with nothing to deliver (every line out) doesn't hold the order back.
+  const live = all.filter((v) => !nothingToDeliver(v));
+  if (live.length === 0) return "confirmed";
   if (live.every((v) => v.status === "checked_in")) return "checked_in";
   if (live.every((v) => v.status === "handed_over" || v.status === "checked_in")) return "arrived";
   if (live.some((v) => ["dropped", "in_transit", "handed_over", "checked_in"].includes(v.status))) return "on_the_way";
@@ -136,6 +139,9 @@ const service: MarketService = {
     // Never send part of an order silently: a vendor whose orders have closed is removed or moved by the chef.
     const tooLate = plan.shipments.filter((s) => s.tooLate);
     if (tooLate.length) throw new Error(tooLate.map((s) => s.note).join(" "));
+    // Lines a vendor can't deliver (e.g. no barge for this kitchen): the chef removes them first, nothing is dropped silently.
+    const cannot = plan.shipments.filter((s) => s.excluded);
+    if (cannot.length) throw new Error(cannot.map((s) => s.note).filter(Boolean).join(" ") || "Some vendors can't deliver this order. Remove their items first.");
     const shipments = plan.shipments.filter((s) => !s.excluded);
     if (shipments.length === 0) throw new Error("None of these vendors can deliver to you — ask the order desk");
 
@@ -220,6 +226,9 @@ const service: MarketService = {
     const vendor = vendors.find((v) => v.id === vendorId)!;
     // Late confirmations and changes are allowed until the boxes are dropped (founder, 4/12) — and said so.
     if (vo.checkpoints.length) throw new Error("The boxes are already dropped — call the order desk to change this order");
+    // A delivery day that has passed can't be confirmed any more (it would start a card charge for nothing): the desk moves it.
+    if (todayISO(new Date()) > vo.shipment.deliveryDate)
+      throw new Error(`The delivery day (${formatDay(vo.shipment.deliveryDate)}) has passed. Call the order desk to move this order to another day.`);
     const now = new Date().toISOString();
     const late = Date.parse(now) > Date.parse(vo.confirmBy);
     const next = applyConfirmation(vo, input, vendor, actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : actor.who, now, weighedLines(products));
@@ -405,7 +414,7 @@ const service: MarketService = {
       const to = e.receiver?.trim() ? ` to ${e.receiver.trim()}` : "";
       const text: Record<typeof e.stage, string> = {
         dropped: `${vendor.name} dropped ${n} at ${vo.shipment.route === "barge" ? "Trellis Bay" : "Speedy's Road Town"}${to}`,
-        departed: `${vendor.name}: ${n} ${vo.shipment.route === "barge" ? "left on the barge" : `left on Speedy's ${vo.shipment.sailing} sailing`}`,
+        departed: `${vendor.name}: ${n} ${vo.shipment.route === "barge" ? "left on the barge" : `left on Speedy's ${friendlyTime(vo.shipment.sailing ?? "10:40")} sailing`}`,
         collected: `${vendor.name}: driver collected ${n} at Spanish Town`,
         handed_over: `${vendor.name}: ${n} handed over at Gun Creek${to}`,
       };
@@ -421,10 +430,19 @@ const service: MarketService = {
           id: `P-${Date.now().toString(36)}-${problems.length}`,
           kind: "count_off", orderId: vo.orderId, vendorOrderId: vo.id, propertyId: vo.propertyId, stage: e.stage,
           expected, got: e.count,
-          text: `${vendor.name} → ${property.name}: ${e.count} counted, ${expected} expected at "${label}" (packed ${packedCount(vo)})`,
+          text: `${vendor.name} → ${property.name}: ${e.count} counted, ${expected} expected at ${label.charAt(0).toLowerCase()}${label.slice(1)} (packed ${packedCount(vo)})`,
           createdAt: at, dueBy: new Date(Date.parse(at) + deliverySettings.problemFixHours * 3600_000).toISOString(), status: "open",
         });
         push(vo.orderId, `Box count off at ${label}: ${e.count} counted, ${expected} expected. The order desk is on it.`);
+      }
+    }
+    // A "no boat" problem is settled once the boxes are handed over at Gun Creek.
+    for (const e of entries.filter((x) => x.stage === "handed_over")) {
+      const vo = vendorOrders.find((v) => v.id === e.vendorOrderId)!;
+      for (let i = 0; i < problems.length; i++) {
+        const p = problems[i];
+        if (p.kind === "no_boat" && p.status === "open" && p.propertyId === vo.propertyId && db.vendorOrders.some((v) => v.orderId === p.orderId && v.shipment.deliveryDate === vo.shipment.deliveryDate))
+          problems[i] = { ...p, status: "sorted", sortedBy: actor.who, sortedAt: at, resolution: "Boxes handed over at Gun Creek" };
       }
     }
     for (const [k, vos] of departedByOrderProperty) {
@@ -483,7 +501,13 @@ const service: MarketService = {
           (offline ? ` (done at ${formatTime(new Date(at))} with no signal, sent at ${formatTime(now)})` : ""),
       },
     ];
-    const problems = [...db.problems];
+    // The kitchen's check-in is the last count: earlier count problems for this delivery are settled by it
+    // (anything missing goes through a credit). A new difference at check-in opens its own problem below.
+    const problems = db.problems.map((p) =>
+      p.kind === "count_off" && p.status === "open" && p.vendorOrderId === vo.id
+        ? { ...p, status: "sorted" as const, sortedBy: actor.who, sortedAt: at, resolution: `Settled at check-in: ${input.boxes} box${input.boxes === 1 ? "" : "es"} received` }
+        : p,
+    );
     if (input.boxes !== lastCount(vo)) {
       problems.unshift({
         id: `P-CI-${Date.now().toString(36)}`, kind: "count_off", orderId: vo.orderId, vendorOrderId: vo.id, propertyId, stage: "checked_in",

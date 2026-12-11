@@ -1,4 +1,5 @@
 "use client";
+import { plannedSailings } from "@/domain/settings";
 import { TourLink } from "@/components/TourLink";
 import { ContactUs } from "@/components/ContactUs";
 // Contracted driver: the day's Spanish Town pickups and Gun Creek hand-overs. No prices, no money.
@@ -58,6 +59,13 @@ export default function Driver() {
   // still has Gun Creek boxes to collect there (once collected, they've left Spanish Town).
   const leave = toCollect.length ? live.filter((v) => v.shipment.deliveryDate === day && v.shipment.route === "speedys_spanish_town" && !v.checkIn) : [];
   const late = (hhmm: string) => now >= tortolaInstant(day, hhmm);
+  // The sailing today's boxes are actually on (the order desk may have moved them to the 1:30): its times, not always the 10:40's.
+  const moved = todays.find((v) => v.shipment.sailing && v.shipment.sailing !== speedys.normal.sails);
+  const run = moved?.shipment.sailing === plannedSailings.backupRoadTown.sails
+    ? plannedSailings.backupRoadTown
+    : moved?.shipment.sailing === plannedSailings.backupTrellisBay.sails
+      ? plannedSailings.backupTrellisBay
+      : speedys.normal;
   const totals = (vos: VendorOrder[]) =>
     [...new Set(vos.map((v) => v.propertyId))].map((pid) => `${propName(pid)} ${plural(vos.filter((v) => v.propertyId === pid).reduce((n, v) => n + last(v), 0), "box", "boxes")}`).join(" · ");
 
@@ -68,14 +76,16 @@ export default function Driver() {
       {todays.length === 0 && <Card className="text-mist">No Gun Creek deliveries planned.</Card>}
       {todays.length > 0 && (
         <p className="-mt-1 mb-1 text-[14.5px] text-mist">
-          Speedy&rsquo;s {friendlyTime(speedys.normal.sails)} sailing · {totals(todays)}
+          Speedy&rsquo;s {friendlyTime(run.sails)} sailing · {totals(todays)}
         </p>
       )}
 
+      {todays.length > 0 && (
+      <>
       <h2 className="mt-2 text-xl font-bold">1 · Spanish Town ferry dock</h2>
       <CountTask
-        heading={`Collect from Speedy's ${friendlyTime(speedys.normal.sails)} sailing`}
-        when={late(speedys.normal.spanishTown) ? "Now" : `Arrives ~${friendlyTime(speedys.normal.spanishTown)}`}
+        heading={`Collect from Speedy's ${friendlyTime(run.sails)} sailing`}
+        when={late(run.spanishTown) ? "Now" : `Arrives ~${friendlyTime(run.spanishTown)}`}
         items={toCollect.map((vo) => ({ vo, title: `${propName(vo.propertyId)}${cold(vo) ? " · cold" : ""}`, subtitle: `${vendorName(vo)} · ${vo.orderId}`, start: last(vo) }))}
         stage="collected"
         actor={actor}
@@ -85,7 +95,7 @@ export default function Driver() {
       {notDropped.length > 0 && (
         <Card className="mt-3">
           <p className="font-semibold">Not at Speedy&rsquo;s yet</p>
-          <p className="text-[14px] text-mist">Vendors drop by {friendlyTime(speedys.normal.dropBy)}. Coming today:</p>
+          <p className="text-[14px] text-mist">Vendors drop by {friendlyTime(run.dropBy)}. Coming today:</p>
           <ul className="mt-1 text-[14.5px]">
             {notDropped.map((v) => (
               <li key={v.id}>
@@ -103,7 +113,7 @@ export default function Driver() {
         </Card>
       )}
 
-      <h2 className="mt-6 text-xl font-bold">2 · Gun Creek hand-overs · {friendlyTime(speedys.normal.gunCreek)}</h2>
+      <h2 className="mt-6 text-xl font-bold">2 · Gun Creek hand-overs · {friendlyTime(run.gunCreek)}</h2>
       <p className="text-sm text-mist">
         Wait up to {deliverySettings.gunCreekWaitMinutes} min for each property&rsquo;s boat. Keep boxes marked cold in the van cooler. If no boat comes, tap &ldquo;No boat yet&rdquo;: the order desk calls the property and tells you what to do.
       </p>
@@ -114,7 +124,7 @@ export default function Driver() {
           <CountTask
             key={pid}
             heading={`${property.name} · ${totals(toHand.filter((v) => v.propertyId === pid)).replace(`${property.name} `, "")}`}
-            when={late(speedys.normal.gunCreek) ? "Now" : `~${friendlyTime(speedys.normal.gunCreek)}`}
+            when={late(run.gunCreek) ? "Now" : `~${friendlyTime(run.gunCreek)}`}
             items={toHand.filter((v) => v.propertyId === pid).map((vo) => ({ vo, title: `${vendorName(vo)}${cold(vo) ? " · cold" : ""}`, subtitle: vo.orderId, start: last(vo) }))}
             stage="handed_over"
             actor={actor}
@@ -166,6 +176,8 @@ export default function Driver() {
               </p>
             ))}
         </Card>
+      )}
+      </>
       )}
       <TourLink className="mt-6" />
       <ContactUs className="mt-3" context={`${session.userName} here, the driver`} />

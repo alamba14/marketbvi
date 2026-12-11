@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { headline, headlineTone } from "@/components/orderText";
 import { ButtonLink, Chevron, Empty, Pill, Screen, SectionLabel, Title } from "@/components/ui";
@@ -55,7 +56,7 @@ export default function Orders() {
     <Screen>
       <Title>Orders</Title>
       {!loading && !full.length && (
-        <Empty title="No orders yet">
+        <Empty title="No orders yet" icon={<Icon name="box" size={26} />}>
           <ButtonLink href="/buyer/shop" className="mt-3">
             Start an order
           </ButtonLink>

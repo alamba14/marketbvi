@@ -20,6 +20,7 @@ export function Credits({
   canAnswer?: boolean;
 }) {
   const [disputing, setDisputing] = useState<string | null>(null);
+  const [approving, setApproving] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const now = useNow();
@@ -38,6 +39,7 @@ export function Credits({
         decision === "disputed" ? reason : undefined,
       );
       setDisputing(null);
+      setApproving(null);
       setReason("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
@@ -85,10 +87,23 @@ export function Credits({
                   Your office answers credits.
                 </p>
               )}
-              {c.status === "requested" && open(c) && canAnswer && disputing !== c.id && (
+              {c.status === "requested" && open(c) && canAnswer && disputing !== c.id && approving === c.id && (
+                <div className="mt-2 rounded-xl bg-sea p-3">
+                  <p className="text-[14.5px] font-semibold">Approve a {usd(c.amount)} credit? It comes off this month&rsquo;s payment and can&rsquo;t be undone.</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button onClick={() => setApproving(null)} className="min-h-11 rounded-xl text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
+                      Not yet
+                    </button>
+                    <button onClick={() => answer(c.id, "approved")} className="min-h-11 rounded-xl bg-palm text-sm font-semibold text-white">
+                      Yes, approve {usd(c.amount)}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {c.status === "requested" && open(c) && canAnswer && disputing !== c.id && approving !== c.id && (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <button
-                    onClick={() => answer(c.id, "approved")}
+                    onClick={() => setApproving(c.id)}
                     className="min-h-11 rounded-xl bg-palm text-sm font-semibold text-white"
                   >
                     Approve credit
@@ -109,6 +124,9 @@ export function Credits({
                     placeholder="Why?"
                     className="h-11 flex-1 rounded-[14px] bg-sea px-3.5 outline-mango"
                   />
+                  <button onClick={() => { setDisputing(null); setReason(""); }} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-palm">
+                    Cancel
+                  </button>
                   <button
                     onClick={() => answer(c.id, "disputed")}
                     className="min-h-11 rounded-xl bg-coral px-3 text-sm font-semibold text-white"

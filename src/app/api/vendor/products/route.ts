@@ -91,6 +91,21 @@ export async function POST(req: NextRequest) {
             addSample: plan.add.slice(0, 8).map((p) => `${p.name}, ${p.pack} — $${p.price.toFixed(2)}`),
             priceSample: plan.change.filter((c) => c.before.price !== c.after.price).slice(0, 8).map((c) => ({ name: c.after.name, before: c.before.price, after: c.after.price, bigRise: c.bigRise })),
             bigRises: plan.change.filter((c) => c.bigRise).length,
+            // Everything else that changes (stock, pack, name, unit, type), so nothing flips unseen.
+            otherSample: plan.change
+              .map((c) => {
+                const what: string[] = [];
+                const stock = { in: "In stock", low: "Running low", out: "Out" } as const;
+                if (c.before.availability !== c.after.availability) what.push(`${stock[c.before.availability]} → ${stock[c.after.availability]}`);
+                if (c.before.pack !== c.after.pack) what.push(`pack ${c.before.pack || "—"} → ${c.after.pack}`);
+                if (c.before.name !== c.after.name) what.push(`name was “${c.before.name}”`);
+                if (c.before.unit !== c.after.unit) what.push(`sold by ${c.before.unit} → ${c.after.unit}`);
+                if (c.before.category !== c.after.category) what.push("type changed");
+                return what.length ? `${c.after.name}: ${what.join(", ")}` : null;
+              })
+              .filter(Boolean)
+              .slice(0, 10),
+            otherCount: plan.change.filter((c) => c.before.availability !== c.after.availability || c.before.pack !== c.after.pack || c.before.name !== c.after.name || c.before.unit !== c.after.unit || c.before.category !== c.after.category).length,
             missingSample: plan.missing.slice(0, 8).map((p) => p.name),
             problems: plan.problems.slice(0, 30), problemCount: plan.problems.length,
           });

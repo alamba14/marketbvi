@@ -182,7 +182,7 @@ describe("month statement and pay run", () => {
     expect(run.lines.find((l) => l.vendorId === "gourmet-foods")!.held).toEqual([{ creditId: expect.any(String), amount: 89 }]);
     await expect(mockRepo.approvePaymentRun("saba-rock", "2026-12", { who: "x" })).rejects.toThrow(/already approved/);
     const csv = bankFileCsv(run, saba, vendors);
-    expect(csv.split("\n")[1]).toMatch(/^"(RiteWay|Gourmet Foods)","[^"]+","•••• \d{4}","\d+\.\d\d","Saba Rock December 2026 MarketBVI PR-saba-rock-2026-12","2027-01-05"$/);
+    expect(csv.split("\n")[1]).toMatch(/^"(RiteWay|Gourmet Foods)","[^"]+","XXXX \d{4}","\d+\.\d\d","Saba Rock December 2026 MarketBVI PR-saba-rock-2026-12","2027-01-05"$/);
     await expect(mockRepo.markReceived("riteway", run.id, { who: "RW" })).rejects.toThrow(/hasn't sent/);
     await mockRepo.markRunSent("saba-rock", run.id, { who: "Kim, accounts" });
     await mockRepo.markReceived("riteway", run.id, { who: "RW" });

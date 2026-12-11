@@ -1,4 +1,5 @@
 // Design B vertical timeline for one order: follows the shipment that is furthest behind.
+import { friendlyTime } from "@/domain/dates";
 import type { VendorOrder } from "@/domain/types";
 import { mapLeg } from "./IslandMap";
 import { cx } from "./ui";
@@ -13,14 +14,14 @@ function steps(route: VendorOrder["shipment"]["route"], eta: string, sailing: st
       ["Dropped at Speedy's, Road Town", "dropped"],
       [`On the ${sailing ?? "10:40"} ferry to Spanish Town`, "departed"],
       ["With our driver to Gun Creek", "collected"],
-      [`Handed to your boat at Gun Creek, around ${eta}`, "handed_over"],
+      [`Handed to your boat at Gun Creek, around ${friendlyTime(eta)}`, "handed_over"],
       ["Checked in", "checked_in"],
     ] as const;
   if (route === "vendor_delivers")
     return [
       ["Sent to vendors", null],
       ["Confirmed and packed on Virgin Gorda", "packed"],
-      [`Delivered by the vendor, around ${eta}`, "dropped"],
+      [`Delivered by the vendor, around ${friendlyTime(eta)}`, "dropped"],
       ["Checked in", "checked_in"],
     ] as const;
   if (route === "speedys_spanish_town")
@@ -28,7 +29,7 @@ function steps(route: VendorOrder["shipment"]["route"], eta: string, sailing: st
       ["Sent to vendors", null],
       ["Confirmed and packed in Road Town", "packed"],
       ["Dropped at Speedy's, Road Town", "dropped"],
-      [`On the ferry. Collect it at Speedy's, Spanish Town, around ${eta}`, "departed"],
+      [`On the ferry. Collect it at Speedy's, Spanish Town, around ${friendlyTime(eta)}`, "departed"],
       ["Collected and checked in", "checked_in"],
     ] as const;
   return [

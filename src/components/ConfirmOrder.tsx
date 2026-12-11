@@ -190,8 +190,14 @@ export function ConfirmOrder({
       <Card className="mt-3">
         <h2 className="text-lg font-bold">Boxes packed</h2>
         <p className="text-sm text-mist">
-          Count every box and cooler. This number is checked again at the drop,
-          the ferry, Spanish Town and the kitchen.
+          Count every box and cooler. This number is checked again at{" "}
+          {vo.shipment.route === "barge"
+            ? "the barge dock and the kitchen."
+            : vo.shipment.route === "vendor_delivers"
+              ? "the hand-over and the kitchen."
+              : vo.shipment.route === "speedys_spanish_town"
+                ? "the drop, the ferry and Spanish Town."
+                : "the drop, the ferry, Spanish Town and the kitchen."}
           {vo.boxesPacked == null && ` Our estimate: ${vo.shipment.estBoxes} (${vo.shipment.estHeavyBoxes} heavy).`}
         </p>
         <div className="mt-3 flex items-center justify-between">
@@ -255,7 +261,7 @@ export function ConfirmOrder({
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-16 z-10 bg-gradient-to-t from-sea via-sea to-transparent px-4 pt-4 pb-3">
+      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-10 bg-gradient-to-t from-sea via-sea/95 to-transparent px-5 pt-5 pb-3">
         <div className="mx-auto max-w-md">
           <Button
             full
@@ -304,6 +310,7 @@ function LineRow({
 }) {
   const change = line.change;
   const kind = change?.kind;
+  const [swapQuery, setSwapQuery] = useState("");
   const setChange = (c: LineChange | null, qty = conf.qtyConfirmed) =>
     onChange({ qtyConfirmed: qty, change: c });
   const reason = conf.change?.reason ?? "";
@@ -467,7 +474,7 @@ function LineRow({
                       );
                   }}
                   className={cx(
-                    "min-h-10 rounded-full px-3 text-sm font-semibold",
+                    "min-h-11 rounded-full px-3 text-sm font-semibold",
                     kind === k ? "bg-ink text-white" : "bg-white",
                   )}
                 >
@@ -477,7 +484,7 @@ function LineRow({
             {change && (
               <button
                 onClick={() => setChange(null, line.qtyOrdered)}
-                className="min-h-10 px-2 text-sm font-semibold text-coral"
+                className="min-h-11 px-2 text-sm font-semibold text-coral"
               >
                 Undo
               </button>
@@ -507,8 +514,23 @@ function LineRow({
           {conf.change?.kind === "swap" &&
             (() => {
               const sw = conf.change;
+              // Long ranges (Gourmet Foods has ~3,200 products): search first, the same type of product first.
+              const words = swapQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+              const shown = swapChoices
+                .filter((p) => p.id === sw.productId || words.every((w) => `${p.name} ${p.pack}`.toLowerCase().includes(w)))
+                .sort((a, b) => Number(b.category === product?.category) - Number(a.category === product?.category) || a.name.localeCompare(b.name))
+                .slice(0, 200);
               return (
                 <div className="space-y-2 text-sm">
+                  {swapChoices.length > 12 && (
+                    <input
+                      value={swapQuery}
+                      onChange={(e) => setSwapQuery(e.target.value)}
+                      placeholder="Find the product to offer"
+                      aria-label="Find the product to offer"
+                      className="h-11 w-full rounded-lg bg-white px-3 text-[16px]"
+                    />
+                  )}
                   <select
                     value={sw.productId}
                     onChange={(e) => {
@@ -532,7 +554,7 @@ function LineRow({
                     <option value="" disabled>
                       Pick the product you&rsquo;re offering
                     </option>
-                    {swapChoices.map((p) => (
+                    {shown.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} · {p.pack} · {usd(p.price)}/{p.unit}
                       </option>

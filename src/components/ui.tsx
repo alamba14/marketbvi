@@ -207,7 +207,7 @@ export function InfoLabel({ children, info }: { children: ReactNode; info: strin
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         onBlur={() => setOpen(false)}
-        className="-my-3 grid h-11 w-8 place-items-center"
+        className="-my-3 -mr-2 grid h-11 w-11 place-items-center"
       >
         <span className="grid h-[18px] w-[18px] place-items-center rounded-full border-[1.5px] border-mist text-[11px] leading-none font-bold text-mist">i</span>
       </button>
@@ -250,9 +250,10 @@ export function StageBar({ steps, done, late }: { steps: number; done: number; l
   );
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+export function Empty({ title, children, icon }: { title: string; children?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="py-8 text-center">
+      {icon && <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-white text-palm">{icon}</div>}
       <p className="font-display text-xl font-bold">{title}</p>
       {children && <div className="mt-2 text-mist">{children}</div>}
     </div>

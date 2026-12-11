@@ -493,7 +493,7 @@ export default function CheckInPage() {
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-16 z-10 bg-gradient-to-t from-sea via-sea to-transparent px-4 pt-4 pb-3">
+      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-10 bg-gradient-to-t from-sea via-sea/95 to-transparent px-5 pt-5 pb-3">
         <div className="mx-auto max-w-md">
           <Button
             full

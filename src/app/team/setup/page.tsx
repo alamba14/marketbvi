@@ -232,7 +232,7 @@ function VendorForm({ start, counts, isNew, onSaved, onCancel }: { start: Vendor
       </label>
       <h3 className="mt-5 font-display text-[17px] font-bold">Ordering</h3>
       <p className="text-[13px] text-mist">
-        Every vendor gets its combined order by {friendlyTime(plannerSettings.orderCutoff)} the weekday before delivery and confirms by {friendlyTime(plannerSettings.vendorConfirmBy)}.
+        Every vendor gets its combined order by 10:30 am the weekday before delivery (kitchens order by {friendlyTime(plannerSettings.orderCutoff)}) and confirms by {friendlyTime(plannerSettings.vendorConfirmBy)}.
       </p>
       <label className="mt-3 flex min-h-11 items-center gap-2.5 font-semibold">
         <input type="checkbox" checked={v.lateOrders} onChange={(e) => set("lateOrders", e.target.checked)} className="size-5 accent-palm" />

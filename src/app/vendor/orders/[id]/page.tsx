@@ -9,8 +9,7 @@ import { DropOff } from "@/components/vendor/DropOff";
 import { Credits } from "@/components/vendor/Credits";
 import { vendorStatusLabel } from "@/components/status";
 import { Button, Card, Empty, Pill, Screen, Title } from "@/components/ui";
-import { countdown, formatDay, formatTimestamp } from "@/domain/dates";
-import { routeLabel } from "@/domain/planner";
+import { countdown, formatDay, formatTimestamp, friendlyTime } from "@/domain/dates";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 import { useCan } from "@/state/useCan";
@@ -46,8 +45,8 @@ export default function VendorOrderPage() {
       <Card className="mb-3">
         <p className="font-display text-lg font-bold">For {formatDay(vo.shipment.deliveryDate)}</p>
         <p className="text-mist">
-          {vo.shipment.route === "vendor_delivers" ? "Deliver to" : "Drop at"} {dropPlace(vo)} by {vo.shipment.dropBy}
-          {vo.shipment.sailing && ` for the ${vo.shipment.sailing} sailing`} · {routeLabel[vo.shipment.route]}
+          {vo.shipment.route === "vendor_delivers" ? "Deliver to" : "Drop at"} {dropPlace(vo)} by {friendlyTime(vo.shipment.dropBy)}
+          {vo.shipment.sailing && ` for the ${friendlyTime(vo.shipment.sailing)} sailing`}
         </p>
         {vo.status === "sent" && (
           <p className="mt-1 text-sm text-mist">

@@ -21,8 +21,10 @@ export function Logo() {
 export function TopBar({ who, extra }: { who?: string; extra?: ReactNode }) {
   return (
     <header className="mx-auto flex w-full max-w-md items-center justify-between px-5 pt-[calc(18px+env(safe-area-inset-top))] pb-1">
-      <Logo />
-      <div className="flex items-center gap-2">
+      <div className="shrink-0">
+        <Logo />
+      </div>
+      <div className="ml-2 flex min-w-0 items-center gap-2">
         {extra}
         <AccountMenu label={who} />
       </div>

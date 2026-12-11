@@ -168,3 +168,12 @@ describe("check-in and credits", () => {
     expect((await mockRepo.listProblems())[0]).toMatchObject({ kind: "no_boat", propertyId: "saba-rock" });
   });
 });
+
+describe("nothing to deliver (round 5)", () => {
+  it("a vendor order with every line out and 0 boxes has no next step", async () => {
+    const { nothingToDeliver, nextStage } = await import("./delivery");
+    const vo = { status: "confirmed_with_changes", boxesPacked: 0, checkpoints: [], lines: [{ id: "l", qtyOrdered: 2, qtyConfirmed: 0, change: { kind: "out" }, answer: { choice: "fine" } }], shipment: { route: "speedys_gun_creek" } } as never;
+    expect(nothingToDeliver(vo)).toBe(true);
+    expect(nextStage(vo)).toBeNull();
+  });
+});

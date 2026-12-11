@@ -29,7 +29,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
   if (pendingCount(vo) > 0) {
     return (
       <Card className="mt-3 text-[15px] text-mist">
-        Drop off opens once the kitchen has answered your changes (by {friendlyTime(plannerSettings.changesAnswerBy)}, then the {ruleName()}).
+        Drop off opens once the kitchen has answered your changes (by {friendlyTime(plannerSettings.changesAnswerBy)}, then the {ruleName()} if they don&rsquo;t answer).
       </Card>
     );
   }
@@ -40,6 +40,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
     try {
       if (!receiver.trim()) throw new Error(own ? "Name of the boat captain or receiver who took the boxes" : barge ? "Name of the barge receiver who countersigns" : "Name of the Speedy's clerk");
       if (!photo) throw new Error("Take a photo of the boxes at the drop");
+      if (count === 0) throw new Error(`Count the boxes as you hand them over (you packed ${packed}).`);
       await getRepo().recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count, receiver, photo }], actor, { vendorId: vo.vendorId });
       setOpen(false);
     } catch (e) {
@@ -53,11 +54,11 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
     <Card className="mt-3">
       <h2 className="text-lg font-bold">Drop off</h2>
       <p className="text-[15px]">
-        <span className="font-semibold">{dropPlace(vo)}</span> by <span className="font-semibold">{vo.shipment.dropBy}</span>, {formatDay(vo.shipment.deliveryDate)}
-        {vo.shipment.sailing && ` · ${vo.shipment.sailing} sailing`}
+        <span className="font-semibold">{dropPlace(vo)}</span> by <span className="font-semibold">{friendlyTime(vo.shipment.dropBy)}</span>, {formatDay(vo.shipment.deliveryDate)}
+        {vo.shipment.sailing && ` · ${friendlyTime(vo.shipment.sailing)} sailing`}
       </p>
       <p className="text-sm text-mist">
-        You packed {packed} box{packed === 1 ? "" : "es"}. Label: {vo.orderId} · {vo.shipment.arrivesAt} · 1 of {packed}…
+        You packed {packed} box{packed === 1 ? "" : "es"}. Label: {vo.orderId} · {vo.shipment.arrivesAt === "your dock" ? "the kitchen's dock" : vo.shipment.arrivesAt} · 1 of {packed}…
       </p>
       <BoxChain vo={vo} />
 

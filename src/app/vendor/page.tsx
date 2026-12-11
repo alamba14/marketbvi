@@ -1,4 +1,5 @@
 "use client";
+import { dropPlace as domainDropPlace } from "@/domain/delivery";
 import { TourLink } from "@/components/TourLink";
 import { ContactUs } from "@/components/ContactUs";
 // Vendor Today (design B): "N things to do" — confirm by 1 pm the weekday before, then pack and drop off.
@@ -8,7 +9,7 @@ import { ProductIcon } from "@/components/ProductIcon";
 import { DropOff } from "@/components/vendor/DropOff";
 import { Chevron, Empty, Pill, Screen, SectionLabel, Title, cx } from "@/components/ui";
 import { finalGoods, pendingCount } from "@/domain/answers";
-import { countdown, orderDay, formatDay, friendlyTime } from "@/domain/dates";
+import { countdown, orderDay, formatDay, formatTime, friendlyTime, todayISO } from "@/domain/dates";
 import { creditAnswerBy, nextStage } from "@/domain/delivery";
 import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
@@ -18,7 +19,9 @@ import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 import { useCan } from "@/state/useCan";
 
-const dropPlace = (vo: VendorOrder) => (vo.shipment.route === "barge" ? "Trellis Bay dock" : "Speedy's cargo, Road Town");
+// Where this vendor takes the boxes: Speedy's, the barge dock, or (vendors that deliver on Virgin Gorda) Gun Creek / the door.
+const dropPlace = (vo: VendorOrder) =>
+  vo.shipment.route === "vendor_delivers" ? domainDropPlace(vo).replace(/^the /, "The ") : vo.shipment.route === "barge" ? "Trellis Bay dock" : "Speedy's cargo, Road Town";
 
 export default function VendorToday() {
   const session = useSession((s) => s.session)!;
@@ -48,7 +51,10 @@ export default function VendorToday() {
 
       {conf.length > 0 && (
         <>
-          <SectionLabel>Pack and confirm by {friendlyTime(plannerSettings.vendorConfirmBy)}</SectionLabel>
+          <SectionLabel>
+            Pack and confirm by {formatTime(new Date([...conf].sort((a, b) => a.confirmBy.localeCompare(b.confirmBy))[0].confirmBy))}{" "}
+            {formatDay(todayISO(new Date([...conf].sort((a, b) => a.confirmBy.localeCompare(b.confirmBy))[0].confirmBy)))}
+          </SectionLabel>
           {conf.map((vo) => {
             const late = now > new Date(vo.confirmBy);
             return (
@@ -120,7 +126,7 @@ export default function VendorToday() {
               <div className="mt-2">
                 <span className="block font-display text-[24px] font-bold tracking-[-0.02em]">{dropPlace(vo)}</span>
                 <span className="text-mist">
-                  {formatDay(vo.shipment.deliveryDate)}, by {vo.shipment.dropBy}
+                  {formatDay(vo.shipment.deliveryDate)}, by {friendlyTime(vo.shipment.dropBy)}
                   {vo.shipment.sailing ? ` for the ${friendlyTime(vo.shipment.sailing)} sailing` : ""}
                 </span>
               </div>

@@ -64,7 +64,7 @@ export default function TeamDay() {
       {/* 1. Morning drops */}
       {toDrop.length > 0 && (
         <>
-          <h2 className="mt-5 text-xl font-bold">Morning drops · by {speedys.normal.dropBy}</h2>
+          <h2 className="mt-5 text-xl font-bold">Morning drops · by {friendlyTime(speedys.normal.dropBy)}</h2>
           <ul className="mt-2 space-y-2">
             {toDrop.map((vo) => (
               <li key={vo.id}>
@@ -78,7 +78,7 @@ export default function TeamDay() {
                         {dropPlace(vo)} · {qtyUnit(vo.boxesPacked ?? 0, "box")} packed
                       </p>
                     </div>
-                    {late(vo.shipment.dropBy) ? <Pill tone="coral">Late, was due {vo.shipment.dropBy}</Pill> : <Pill>Waiting</Pill>}
+                    {late(vo.shipment.dropBy) ? <Pill tone="coral">Late, was due {friendlyTime(vo.shipment.dropBy)}</Pill> : <Pill>Waiting</Pill>}
                   </div>
                   {vendorPhone(vo) && (
                     <a href={`tel:${vendorPhone(vo).replace(/\s/g, "")}`} className="mt-2 inline-flex min-h-10 items-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
@@ -174,7 +174,7 @@ export default function TeamDay() {
       {/* 4. Driver */}
       {driverOpen.length > 0 && (
         <>
-          <h2 className="mt-6 text-xl font-bold">Driver · Spanish Town {speedys.normal.spanishTown} → Gun Creek {speedys.normal.gunCreek}</h2>
+          <h2 className="mt-6 text-xl font-bold">Driver · Spanish Town {friendlyTime(speedys.normal.spanishTown)} → Gun Creek {friendlyTime(speedys.normal.gunCreek)}</h2>
           <Card className="mt-2">
             <ul className="divide-y divide-line">
               {driverOpen.map((vo) => (

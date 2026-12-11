@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/Icon";
 // Order desk: every box count that didn't match and every "no boat yet". Fix within 4 h.
 import { useState } from "react";
 import { Card, Empty, Pill, Screen, Title } from "@/components/ui";
@@ -49,7 +50,7 @@ export default function Problems() {
       <Title kicker="MarketBVI order desk">
         Problems
       </Title>
-      {!loading && open.length === 0 && <Empty title="No problems">Every box count matches.</Empty>}
+      {!loading && open.length === 0 && <Empty title="No problems" icon={<Icon name="check" size={26} />}>Every box count matches.</Empty>}
       <ul className="space-y-3">
         {open.map((p) => {
           const late = now >= new Date(p.dueBy);

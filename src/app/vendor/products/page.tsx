@@ -22,7 +22,7 @@ const PAGE = 40;
 
 interface SheetPreview {
   add: number; change: number; unchanged: number; missing: number; bigRises: number; problemCount: number;
-  addSample: string[]; missingSample: string[];
+  addSample: string[]; missingSample: string[]; otherSample: string[]; otherCount: number;
   priceSample: { name: string; before: number; after: number; bigRise: boolean }[];
   problems: { row: number; text: string }[];
 }
@@ -119,7 +119,7 @@ export default function VendorProducts() {
       </label>
       <div className="mt-3 flex gap-2">
         {([["all", "All"], ["low", `Running low (${counts.low})`], ["out", `Out (${counts.out})`]] as const).map(([k, label]) => (
-          <button key={k} onClick={() => { setFilter(k); setShown(PAGE); }} className={cx("min-h-10 rounded-full px-3.5 text-[14.5px] font-medium", filter === k ? "bg-ink text-white" : "bg-white")}>
+          <button key={k} onClick={() => { setFilter(k); setShown(PAGE); }} className={cx("min-h-11 rounded-full px-3.5 text-[14.5px] font-medium", filter === k ? "bg-ink text-white" : "bg-white")}>
             {label}
           </button>
         ))}
@@ -348,6 +348,17 @@ function Sheet({ vendorId, onDone }: { vendorId: string; onDone: (msg: string) =
                 </li>
               ))}
             </ul>
+          )}
+          {preview.otherSample.length > 0 && (
+            <div className="text-mist">
+              <p className="font-semibold text-ink">Other changes ({preview.otherCount}):</p>
+              <ul>
+                {preview.otherSample.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+                {preview.otherCount > preview.otherSample.length && <li>…</li>}
+              </ul>
+            </div>
           )}
           {preview.problemCount > 0 && (
             <div className="rounded-xl bg-sand p-2.5">

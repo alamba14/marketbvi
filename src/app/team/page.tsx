@@ -250,13 +250,13 @@ export default function TeamOrders() {
                       <p className="text-[12.5px] text-mist">
                         Stage {si + 1} of 7: <b className="font-semibold text-ink">{x.n}</b>
                       </p>
-                      <dl className="mt-3 grid grid-cols-3 border-y border-line">
+                      <dl className="mt-3 grid grid-cols-2 border-y border-line">
                         {[
                           ["Placed", `${dshort(todayISO(new Date(o.placedAt)))}, ${friendlyTimeOf(new Date(o.placedAt))}`],
                           ["Delivery", dshort(o.requestedDate)],
                           ["Route", routes.join(" + ")],
                         ].map(([a, b], j) => (
-                          <div key={a} className={cx("min-w-0 py-[9px] pr-2.5", j > 0 && "border-l border-line pl-2.5")}>
+                          <div key={a} className={cx("min-w-0 py-[9px] pr-2.5", j === 1 && "border-l border-line pl-2.5", j === 2 && "col-span-2 border-t border-line")}>
                             <dt className="text-[11.5px] font-semibold text-mist">{a}</dt>
                             <dd className="mt-0.5 text-[13.5px] leading-[1.25] font-semibold">{b}</dd>
                           </div>

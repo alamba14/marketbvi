@@ -42,9 +42,9 @@ export const PRI: Record<Kind, Priority> = {
 export const PRIN: Record<Priority, string> = { 1: "Urgent", 2: "Today", 3: "This week" };
 
 export const BLOCKS: [Block, string, string][] = [
-  ["confirm", "Tonight: vendor confirmations", `by ${friendlyTime(plannerSettings.vendorConfirmBy)}`],
-  ["answer", "Tonight: chefs answer changes", `by ${friendlyTime(plannerSettings.changesAnswerBy)}`],
-  ["drops", "Morning drops", `by ${speedys.normal.dropBy}`],
+  ["confirm", "Vendor confirmations", `by ${friendlyTime(plannerSettings.vendorConfirmBy)}`],
+  ["answer", "Chefs answer changes", `by ${friendlyTime(plannerSettings.changesAnswerBy)}`],
+  ["drops", "Morning drops", `by ${friendlyTime(speedys.normal.dropBy)}`],
   ["ferry", "Departures", `${speedys.normal.sails} ferry, barges`],
   ["spanish", "Spanish Town pickup", `about ${speedys.normal.spanishTown}`],
   ["gun", "Gun Creek hand-overs", `${speedys.normal.gunCreek}, wait ${deliverySettings.gunCreekWaitMinutes} min`],
@@ -162,7 +162,7 @@ export function buildTasks(d: TeamData): Task[] {
       k: `prob-${p.id}`, kind: p.kind === "no_boat" ? "noboat" : "count", block: "problems", problem: p, vos: vo ? [vo] : [], orderIds: [p.orderId], propertyId: p.propertyId, vendorId: vo?.vendorId,
       due: new Date(p.dueBy),
       title: p.kind === "no_boat" ? `No boat at Gun Creek for ${pName(p.propertyId)}` : `Box count off: ${p.text}`,
-      sub: `${p.orderId}, ${pName(p.propertyId)}. Fix within ${deliverySettings.problemFixHours} hours`,
+      sub: `${p.orderId}, ${pName(p.propertyId)}${p.kind === "no_boat" ? ". Call the property now" : ""}`,
     });
   }
   for (const [oid, xs] of group(live.filter(readyToCheckIn), (v) => v.orderId)) {
@@ -311,7 +311,7 @@ export function play(kind: Kind): Play {
         { w: ft(plannerSettings.changesAnswerBy), txt: "No answer: apply the rule. Available items go, swaps and price rises are declined, a new day is accepted.", b: `Apply the ${ruleName()}`, f: "rule" },
       ] };
     case "drops":
-      return { limit: `Drop at Speedy's, Road Town by ${s.dropBy} for the ${s.sails} sailing (Trellis Bay by ${barge.dropBy} for the barge)`, miss: `Boxes miss the sailing. The next one is ${ft(plannedSailings.backupRoadTown.sails)}, Gun Creek about 2:35.`, steps: [
+      return { limit: `Drop at Speedy's, Road Town by ${ft(s.dropBy)} for the ${ft(s.sails)} sailing (Trellis Bay by ${ft(barge.dropBy)} for the barge)`, miss: `Boxes miss the sailing. The next one is ${ft(plannedSailings.backupRoadTown.sails)}, Gun Creek about 2:35.`, steps: [
         { w: "9:45", txt: "Call every vendor who hasn't marked the drop (numbers above).", call: true },
         { w: "10:15", txt: `Vendor can't make the ${s.sails}: move their boxes to the ${ft(plannedSailings.backupRoadTown.sails)} sailing. Each property gets the new time.`, b: `Move to the ${ft(plannedSailings.backupRoadTown.sails)} sailing`, f: "viaRt2" },
         { w: "Later", txt: "Vendor can't come today: move their part to the next delivery day and tell the chef.", b: "Move to next day", f: "nextDay" },
@@ -394,9 +394,9 @@ export const SCENARIOS: [Kind, string][] = [
 // ── Orders by stage (design B v10) ──
 export type StageKey = "confirm" | "changes" | "pack" | "depart" | "arrive" | "checkin" | "settle";
 export const STAGES: { k: StageKey; n: string; sh: string; who: string; when: string; watch: string[] }[] = [
-  { k: "confirm", n: "Vendors confirm", sh: "Confirm", who: "Vendors", when: `by ${ft(plannerSettings.vendorConfirmBy)} the night before; we call at ${ft(plannerSettings.orderDeskCallAt)}`, watch: ["Every vendor said yes", "Shorts flagged to the chef", "Boxes packed stated"] },
+  { k: "confirm", n: "Vendors confirm", sh: "Confirm", who: "Vendors", when: `by ${ft(plannerSettings.vendorConfirmBy)} the weekday before; we call at ${ft(plannerSettings.orderDeskCallAt)}`, watch: ["Every vendor said yes", "Shorts flagged to the chef", "Boxes packed stated"] },
   { k: "changes", n: "Chef answers changes", sh: "Changes", who: "Chef", when: `by ${ft(plannerSettings.changesAnswerBy)}, then the ${ruleName()}`, watch: ["What's short, swapped or repriced", "Value at stake", "Only agreed items go"] },
-  { k: "pack", n: "Pack and drop", sh: "Pack, drop", who: "Vendors", when: `drop by ${speedys.normal.dropBy} at Speedy's or Trellis Bay`, watch: ["Drop place and time", "Boxes packed", "Chilled goods in coolers"] },
+  { k: "pack", n: "Pack and drop", sh: "Pack, drop", who: "Vendors", when: `drop by ${ft(speedys.normal.dropBy)} at Speedy's or Trellis Bay`, watch: ["Drop place and time", "Boxes packed", "Chilled goods in coolers"] },
   { k: "depart", n: "Ferry or barge out", sh: "Sailing", who: "Order desk", when: `${speedys.normal.sails} sailing; barge about ${barge.departs}`, watch: ["Receipt count matches the drop", "ETA sent to each property", "Backup sailing ready"] },
   { k: "arrive", n: "Last mile", sh: "Last mile", who: "Driver and property", when: `Spanish Town ${speedys.normal.spanishTown}; Gun Creek ${speedys.normal.gunCreek}, wait ${deliverySettings.gunCreekWaitMinutes} min`, watch: ["Count at each hand-over", "Name and photo of who took it", "Boxes in the cooler"] },
   { k: "checkin", n: "Kitchen checks in", sh: "Check-in", who: "Kitchen", when: `same day; reminder after ${deliverySettings.checkInReminderHours} h; accepted by itself after ${deliverySettings.autoAcceptHours} h`, watch: ["Counts and quality", "Credits with photos"] },

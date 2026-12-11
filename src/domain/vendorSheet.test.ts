@@ -45,3 +45,14 @@ describe("vendor products sheet (8/12)", () => {
     expect(checkFields({ name: "Limes", price: 58, unit: "case" })).toBeNull();
   });
 });
+
+describe("sheet details (round 5)", () => {
+  const live2 = [P("100", "Tanqueray London Dry Gin", 13.93, { availability: "out", pack: "1 L" })];
+  it("keeps the pack and stock when those cells are blank, and refuses comma decimals", () => {
+    const plan = planSheet("code,product,pack,price,stock\n100,Tanqueray London Dry Gin,,13.93,\n", live2, tico);
+    expect(plan).toMatchObject({ change: [], unchanged: 1 });
+    const bad = planSheet("code,product,price\n100,Tanqueray London Dry Gin,\"58,50\"\n", live2, tico);
+    expect(bad.problems[0].text).toMatch(/with a dot/);
+    expect(bad.change).toEqual([]);
+  });
+});

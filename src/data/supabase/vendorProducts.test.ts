@@ -55,3 +55,13 @@ describe("vendors keep their own products (8/12)", () => {
     await expect(changeOne(sql, "riteway", first.id, { price: 1 }, who)).rejects.toThrow(/isn't in your list/);
   });
 });
+
+describe("adding a product twice (round 5)", () => {
+  it("refuses to overwrite a live product with the same name and pack", async () => {
+    const { sql } = await freshDb({ seed: true });
+    const p = (price: number) => ({ id: "ti-house-bitters-200-ml", vendorId: "tico", sku: "house-bitters-200-ml", name: "House Bitters", category: "wine_spirits" as const, pack: "200 ml", unit: "bottle", price, catchWeight: false, heavy: false, availability: "in" as const });
+    await applyVendorPlan(sql, "tico", { add: [p(9.5)], change: [] }, who);
+    await expect(applyVendorPlan(sql, "tico", { add: [p(19)], change: [] }, who)).rejects.toThrow(/already have House Bitters/);
+    expect((await vendorProducts(sql, "tico")).find((x) => x.sku === "house-bitters-200-ml")!.price).toBe(9.5);
+  });
+});

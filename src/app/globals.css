@@ -6,7 +6,7 @@
   --color-sea2: #dceae6;
   --color-sand: #efe5cc;
   --color-ink: #12343b;
-  --color-mist: #5e7b7f;
+  --color-mist: #4d6a6e; /* 4.5:1+ on sea and sand (WCAG AA) */
   --color-palm: #1e4d3a;
   --color-palm-dark: #163a2c;
   --color-palm-soft: #dce9e3;

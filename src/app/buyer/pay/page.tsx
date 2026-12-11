@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/Icon";
 import { serviceInfo } from "@/components/labels";
 // Buyer Pay: what is owed to whom this month, one approval for the bank file,
 // and every MarketBVI card charge and refund. Goods money never goes through MarketBVI.
@@ -195,7 +196,7 @@ export default function Pay() {
       {!month ? (
         <>
           <Title>Pay</Title>
-          <Empty title="Nothing to pay yet">
+          <Empty title="Nothing to pay yet" icon={<Icon name="pay" size={26} />}>
             Each vendor&rsquo;s invoices collect here through the month.
           </Empty>
         </>

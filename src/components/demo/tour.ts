@@ -9,7 +9,7 @@
 import { draftConfirmation } from "@/domain/confirm";
 import { addDays, orderDay, todayISO, tortolaInstant, weekdayOf } from "@/domain/dates";
 import { autoAcceptInput } from "@/domain/delivery";
-import { deliveryDayOptions } from "@/domain/planner";
+import { earliestDeliveryDate } from "@/domain/planner";
 import { TOUR_STEPS } from "@/domain/tour";
 import type { Cart, Role, Session, VendorOrder } from "@/domain/types";
 import { TOUR_KEY } from "@/lib/supabase";
@@ -140,7 +140,7 @@ async function prepare(i: number, role: Role): Promise<{ session: Session; path:
   const sessions = { ...SESSIONS, vendor: { ...SESSIONS.vendor, roles: [role === "vendor_staff" ? "vendor_staff" : "vendor_admin"] as Role[] } };
   const id = TOUR_STEPS[i].id;
   await mockRepo.resetDemo();
-  const next = deliveryDayOptions(new Date())[0];
+  const next = earliestDeliveryDate(new Date());
   switch (id) {
     case "order": {
       useCart.setState((s) => ({ carts: { ...s.carts, [P]: { propertyId: P, deliveryDate: next, lines: LINES, notes: {} } as Cart } }));

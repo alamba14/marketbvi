@@ -6,6 +6,7 @@ import { answerDeadline, pendingCount } from "./answers";
 import { addDays, formatDay, formatTime, friendlyTime, todayISO, tortolaInstant, orderDay } from "./dates";
 import { checkInReminderDue, etaMessage, readyToCheckIn } from "./delivery";
 import { monthLabel, payDateFor, previewDateFor, statementsFor } from "./settle";
+import { usd } from "./money";
 import { alertSettings, plannerSettings, speedys } from "./settings";
 import type { Order, PaymentRun, Problem, Property, Role, Vendor, VendorOrder } from "./types";
 
@@ -122,7 +123,7 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
   for (const g of groupBy(credits, ({ v }) => v.vendorId)) {
     const total = g.reduce((n, { c }) => n + c.amount, 0);
     add("credit", g.map(({ c }) => `credit:${c.id}`), { kind: "vendor", vendorId: g[0].v.vendorId, roles: ["vendor_admin"] },
-      `MarketBVI: ${plural(g.length, "credit request")} ($${total.toFixed(2)}) from ${names([...new Set(g.map(({ v }) => pName(v.propertyId)))])}, with photos. Approve or dispute within 48 h: ${url}/vendor/payments`);
+      `MarketBVI: ${plural(g.length, "credit request")} (${usd(total)}) from ${names([...new Set(g.map(({ v }) => pName(v.propertyId)))])}, with photos. Approve or dispute within 48 h: ${url}/vendor/payments`);
   }
 
   // Order desk: every new problem (box count off, no boat).
@@ -155,8 +156,8 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
     if (toPay <= 0) continue;
     add("pay_day", [`pay_day:${property.id}:${month}:${stage}`], { kind: "property", propertyId: property.id, roles: MONEY },
       stage === "preview"
-        ? `MarketBVI: ${monthLabel(month)} statements for ${pName(property.id)} are ready — $${toPay.toFixed(2)} to ${plural(st.filter((x) => x.toPay > 0).length, "vendor")}. Approve by noon ${formatDay(pay)}: ${url}/buyer/pay`
-        : `MarketBVI: today is pay day for ${pName(property.id)} — $${toPay.toFixed(2)} for ${monthLabel(month)} waiting for approval by noon: ${url}/buyer/pay`);
+        ? `MarketBVI: ${monthLabel(month)} statements for ${pName(property.id)} are ready — ${usd(toPay)} to ${plural(st.filter((x) => x.toPay > 0).length, "vendor")}. Approve by noon ${formatDay(pay)}: ${url}/buyer/pay`
+        : `MarketBVI: today is pay day for ${pName(property.id)} — ${usd(toPay)} for ${monthLabel(month)} waiting for approval by noon: ${url}/buyer/pay`);
   }
   return out;
 }

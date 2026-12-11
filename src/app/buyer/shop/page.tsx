@@ -106,7 +106,7 @@ export default function Shop() {
               setGroupBy(g);
               setVendorFilter("all");
             }}
-            className={cx("min-h-9 rounded-full px-3 font-semibold", groupBy === g ? "bg-white text-ink shadow-[0_1px_2px_rgba(18,52,59,0.12)]" : "text-mist")}
+            className={cx("min-h-11 rounded-full px-3 font-semibold", groupBy === g ? "bg-white text-ink shadow-[0_1px_2px_rgba(18,52,59,0.12)]" : "text-mist")}
           >
             {g === "category" ? "Type" : "Vendor"}
           </button>
@@ -118,7 +118,7 @@ export default function Shop() {
           <button
             key={v.id}
             onClick={() => setVendorFilter(v.id)}
-            className={cx("min-h-10 shrink-0 rounded-full px-3.5 text-[14.5px] font-medium", vendorFilter === v.id ? "bg-ink text-white" : "bg-white")}
+            className={cx("min-h-11 shrink-0 rounded-full px-3.5 text-[14.5px] font-medium", vendorFilter === v.id ? "bg-ink text-white" : "bg-white")}
           >
             {v.name}
           </button>
@@ -136,26 +136,33 @@ export default function Shop() {
               {(expanded.has(group) || showMine ? items : items.slice(0, PER_GROUP)).map((p) => {
                 const out = p.availability === "out";
                 const usual = usualOf.get(p.id);
+                const inCart = qtyOf(p.id) > 0;
                 return (
-                  <li key={p.id} className={cx("flex items-center gap-3 border-b border-line py-3.5", out && "opacity-50")}>
+                  <li key={p.id} className={cx("-mx-2 flex items-center gap-3 border-b border-line px-2 py-3.5", out && "opacity-50", inCart && "rounded-xl border-transparent bg-palm-soft/50")}>
                     <ProductIcon category={p.category} name={p.name} size={42} product={p} />
                     <div className="min-w-0 flex-1">
                       <p className="leading-snug font-semibold">{p.name}</p>
                       <p className="text-[13.5px] text-mist">
                         {!byVendor && `${vendorById.get(p.vendorId)?.name}, `}
                         {p.pack}
-                        {p.availability === "low" && ", running low"}
+                        {p.availability === "low" && <span className="font-semibold text-mango-ink">, running low</span>}
                         {out && ", back soon"}
                         {p.catchWeight && ", by weight"}
+                        {inCart && (
+                          <span className="font-semibold text-ink tabular">
+                            {" "}
+                            · {usd(p.price)}/{p.unit}
+                          </span>
+                        )}
                       </p>
                       {usual && (
                         <p className="text-[13px] font-medium text-palm">
                           {usualText(usual, p.unit)}
-                          {showMine && (usual.lastDate > todayISO() ? ` · on order for ${formatDay(usual.lastDate)}` : ` · last ${formatDay(usual.lastDate)}`)}
+                          {showMine && (usual.lastDate >= todayISO() ? ` · on order for ${formatDay(usual.lastDate)}` : ` · last ${formatDay(usual.lastDate)}`)}
                         </p>
                       )}
                     </div>
-                    <div className="text-right">
+                    <div className={cx("text-right", inCart && "hidden")}>
                       <p className="font-semibold tabular">{usd(p.price)}</p>
                       <p className="text-[12px] text-mist">/{p.unit}</p>
                     </div>
@@ -197,12 +204,13 @@ export default function Shop() {
       {lines.length > 0 && (
         <Link
           href="/buyer/cart"
-          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[min(440px,calc(100%-24px))] -translate-x-1/2 items-center justify-between rounded-[18px] bg-ink px-[18px] py-4 text-[15px] text-white shadow-[0_10px_30px_rgba(18,52,59,0.3)]"
+          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[min(440px,calc(100%-24px))] -translate-x-1/2 items-center justify-between gap-3 rounded-[18px] bg-ink px-[18px] py-4 text-[15px] text-white shadow-[0_10px_30px_rgba(18,52,59,0.3)]"
         >
-          <span>
-            {lines.length} item{lines.length === 1 ? "" : "s"}, {vendorCount} vendor{vendorCount === 1 ? "" : "s"}
+          <span className="whitespace-nowrap">
+            {lines.length} item{lines.length === 1 ? "" : "s"}
+            <span className="max-[380px]:hidden">, {vendorCount} vendor{vendorCount === 1 ? "" : "s"}</span>
           </span>
-          <b className="text-[16px]">Review order</b>
+          <b className="text-[16px] whitespace-nowrap">Review order</b>
           <span className="tabular">{usd(goods)}</span>
         </Link>
       )}

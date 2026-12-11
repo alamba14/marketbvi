@@ -10,6 +10,9 @@ import { cents, computeCharges, usd } from "./money";
 import type { DayCharges, LineChange, OrderLine, Product, Vendor, VendorOrder } from "./types";
 
 /** Which lines are sold by weight (the vendor enters the real weight). */
+/** "3 boxes", "1 case", "2.5 lb". */
+const unitsWord = (unit: string, n: number) => (n === 1 || /^(lb|kg|oz|g|ml|l|each|dozen)$/i.test(unit) || /s$/.test(unit) ? unit : /(ch|sh|x)$/.test(unit) ? `${unit}es` : `${unit}s`);
+
 export const weighedLines = (products: Product[] = []) => (line: OrderLine) => !!products.find((p) => p.id === line.productId)?.catchWeight;
 type Weighed = (line: OrderLine) => boolean;
 const none: Weighed = () => false;
@@ -151,7 +154,7 @@ export function describeChange(line: OrderLine): string | null {
       return `${line.name}: out of stock${c.backOn ? `, back ${formatDay(c.backOn)}` : ""}${why}`;
     case "swap":
       if (!c.productId) return `${line.name}: swap — pick the product you're offering`;
-      return `${line.name} → ${c.qty} ${c.unit} ${c.name} at ${usd(c.price)}/${c.unit}${why}`;
+      return `${line.name} → ${c.qty} ${unitsWord(c.unit, c.qty)} ${c.name} at ${usd(c.price)}/${c.unit}${why}`;
     case "price":
       return `${line.name}: price ${usd(line.price)} → ${usd(c.newPrice)}/${line.unit}${why}`;
   }

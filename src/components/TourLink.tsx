@@ -16,7 +16,7 @@ export function TourLink({ className }: { className?: string }) {
       className={cx("flex min-h-12 items-center gap-2.5 rounded-2xl bg-white px-4 text-[15px] font-semibold text-palm", className)}
     >
       <Icon name="map" size={18} />
-      <span className="flex-1">See how an order moves, step by step</span>
+      <span className="flex-1">How an order moves</span>
       <Icon name="chev" size={16} />
     </Link>
   );

@@ -25,9 +25,9 @@ export function AccountMenu({ label }: { label?: string }) {
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex min-h-10 items-center gap-1.5 rounded-full bg-white py-2 pr-3 pl-3.5 text-[14px] font-semibold whitespace-nowrap shadow-[0_1px_0_var(--color-line)]"
+        className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-full bg-white py-2 pr-3 pl-3.5 text-[14px] font-semibold whitespace-nowrap shadow-[0_1px_0_var(--color-line)]"
       >
-        <span className="max-w-[180px] truncate">{label ?? session.userName}</span>
+        <span className="max-w-[36vw] truncate sm:max-w-[180px]">{label ?? session.userName}</span>
         <Icon name="down" size={16} />
       </button>
       {open && (
