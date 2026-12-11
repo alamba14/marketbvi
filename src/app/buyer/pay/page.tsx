@@ -354,7 +354,7 @@ export default function Pay() {
                 <span className="flex-1">
                   MarketBVI charges
                   <em className="block text-[13px] text-mist not-italic">
-                    {byTransfer ? "by bank transfer to MarketBVI, per order" : "already on your card, per order"}
+                    {byTransfer ? "bank transfer" : "already on your card, per order"}
                   </em>
                 </span>
                 <b className="font-semibold text-mist tabular">
@@ -516,13 +516,11 @@ export default function Pay() {
       <SectionLabel>MarketBVI charges</SectionLabel>
       {byTransfer ? (
         <Card>
-          <span className="block font-semibold">
-            {owed > 0 ? `${usd(owed)} to pay by bank transfer` : "Nothing owed to MarketBVI"}
-          </span>
-          <span className="text-[13.5px] text-mist">
-            During the trial nothing goes on a card. Each charge is recorded per order when the vendors confirm; pay MarketBVI by bank transfer and
-            the order desk marks it paid. Bank details come with your statement.
-          </span>
+          <div className="flex items-baseline justify-between">
+            <span className="font-semibold">Owed to MarketBVI</span>
+            <span className="font-display text-[22px] font-bold tabular">{usd(owed)}</span>
+          </div>
+          <span className="text-[13.5px] text-mist">By bank transfer</span>
         </Card>
       ) : (
       <Card>
@@ -580,7 +578,11 @@ function ChargeRow({ c, onRetry }: { c: CardCharge; onRetry: () => void }) {
           <div>
             <p className="font-semibold">{title}</p>
             <p className="text-sm text-mist">
-              {c.status === "paid" ? `Bank transfer ${c.paidRef} · paid ${c.paidAt && formatTimestamp(c.paidAt)}` : `${c.card} · ${formatTimestamp(c.lastAttemptAt)}`}
+              {c.status === "paid"
+                ? `Paid ${c.paidAt && formatDay(todayISO(new Date(c.paidAt)))} · ref ${c.paidRef}`
+                : c.status === "owed"
+                  ? `Bank transfer · ${formatDay(todayISO(new Date(c.lastAttemptAt)))}`
+                  : `${c.card} · ${formatTimestamp(c.lastAttemptAt)}`}
             </p>
           </div>
           <span className="text-right">

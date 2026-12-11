@@ -452,13 +452,14 @@ export default function CartPage() {
           <Row label={`Card fee, ${(feeSettings.cardFeeRate * 100).toFixed(1)}%`} value={usd(totals.cardFee)} />
         )}
         <Row strong label={byTransfer ? "To MarketBVI" : "On your card"} value={usd(totals.total)} />
-        <p className="mt-1.5 text-[13.5px] text-mist">
-          You pay the vendors {usd(totals.goods)} from your bank on pay day.{" "}
-          {byTransfer
-            ? `${usd(totals.total)} is recorded when the vendors confirm, using their confirmed boxes and quantities, and you pay it to MarketBVI by bank transfer (no card during the trial).`
-            : `${usd(totals.total)} goes on your card when the vendors confirm, using their confirmed boxes and quantities.`}{" "}
-          Vendors pay no commission.
-        </p>
+        {byTransfer ? (
+          <p className="mt-1.5 text-[13.5px] text-mist">Bank transfer. Final amount set when vendors confirm.</p>
+        ) : (
+          <p className="mt-1.5 text-[13.5px] text-mist">
+            You pay the vendors {usd(totals.goods)} from your bank on pay day. {usd(totals.total)} goes on your card when the vendors confirm,
+            using their confirmed boxes and quantities. Vendors pay no commission.
+          </p>
+        )}
       </section>
 
       {error && (

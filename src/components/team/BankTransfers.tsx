@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Card, cx } from "@/components/ui";
 import { getRepo } from "@/data/repo";
-import { formatDay, formatTimestamp } from "@/domain/dates";
+import { formatDay } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import type { CardCharge, Property } from "@/domain/types";
 
@@ -34,7 +34,7 @@ export function BankTransfers({ charges, props, actor, onDone }: { charges: Card
   return (
     <section>
       <h2 className="mt-8 text-xl font-bold">Bank transfers</h2>
-      <p className="text-sm text-mist">Trial: no cards. Each MarketBVI charge is recorded here as owed; mark it paid when the kitchen&apos;s transfer arrives.</p>
+      <p className="text-sm text-mist">Tick what a transfer covers, add its reference, mark paid.</p>
       {err && <p className="mt-2 text-sm font-semibold text-coral">{err}</p>}
       {byProp.length === 0 && <p className="mt-1 text-mist">Nothing owed.</p>}
       <ul className="mt-2 space-y-2">
@@ -55,7 +55,7 @@ export function BankTransfers({ charges, props, actor, onDone }: { charges: Card
                         <input type="checkbox" checked={!!picked[c.id]} onChange={(e) => setPicked((s) => ({ ...s, [c.id]: e.target.checked }))} className="size-5 accent-palm" />
                         <span className="min-w-0 flex-1">
                           {label(c)}
-                          <span className="block text-[12.5px] text-mist">recorded {formatTimestamp(c.lastAttemptAt)}</span>
+
                         </span>
                         <span className={cx("tabular-nums", c.amount < 0 && "text-palm")}>{c.amount < 0 ? `− ${usd(-c.amount)}` : usd(c.amount)}</span>
                       </label>
