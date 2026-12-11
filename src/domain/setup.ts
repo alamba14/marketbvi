@@ -41,6 +41,8 @@ export interface VendorSetup {
   lateOrders: boolean;
   closedOnHolidays: boolean;
   orderEmail: string;
+  /** Vendors that deliver on Virgin Gorda themselves: when they arrive ("13:30"), "" = the usual time. */
+  ownDeliveryEta: string;
   /** Copied on every order, comma-separated in the form. */
   orderCc: string[];
 }
@@ -88,8 +90,10 @@ export function checkVendor(v: VendorSetup): VendorSetup {
   if (name.length < 2) throw new Error("Give the vendor a name");
   const short = v.short.trim().toUpperCase();
   if (!/^[A-Z0-9]{2,4}$/.test(short)) throw new Error("The short code is 2–4 letters or numbers, used in order numbers (MB-3001-RW)");
-  const dropPoints = [...new Set(v.dropPoints)].filter((d) => d === "speedys_road_town" || d === "trellis_bay_barge");
-  if (!dropPoints.length) throw new Error("Pick where they drop: Speedy's Road Town and/or the Trellis Bay barge");
+  const dropPoints = [...new Set(v.dropPoints)].filter((d) => d === "speedys_road_town" || d === "trellis_bay_barge" || d === "vendor_virgin_gorda");
+  if (!dropPoints.length) throw new Error("Pick where they drop: Speedy's Road Town, the Trellis Bay barge, or they deliver on Virgin Gorda");
+  const ownDeliveryEta = (v.ownDeliveryEta ?? "").trim();
+  if (ownDeliveryEta && !/^([01]\d|2[0-3]):[0-5]\d$/.test(ownDeliveryEta)) throw new Error("Their arrival time is a time like 13:30");
   const deliveryDays = days(v.deliveryDays);
   if (!deliveryDays.length) throw new Error("Pick at least one delivery day");
   if (deliveryDays.includes(0)) throw new Error("No deliveries on Sunday: pick Monday to Saturday");
@@ -100,7 +104,7 @@ export function checkVendor(v: VendorSetup): VendorSetup {
   const phone = normalizePhone(v.phone);
   if (phone === null) throw new Error("That phone number doesn't look right. Try 340 1234");
   const rule = checkOrderRule(v);
-  return { ...v, ...rule, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
+  return { ...v, ...rule, ownDeliveryEta, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
 }
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
@@ -123,5 +127,5 @@ export const fromVendor = (v: Vendor): VendorSetup => ({
   id: v.id, name: v.name, short: v.short, dropPoints: v.dropPoints, deliveryDays: v.deliveryDays, minimumOrder: v.minimumOrder, phone: v.phone, bankName: v.bankName,
   accountLast4: v.accountMasked.replace(/\D/g, "").slice(-4),
   lateOrders: !!v.lateOrders,
-  closedOnHolidays: !!v.closedOnHolidays, orderEmail: v.orderEmail ?? "", orderCc: v.orderCc ?? [],
+  closedOnHolidays: !!v.closedOnHolidays, orderEmail: v.orderEmail ?? "", orderCc: v.orderCc ?? [], ownDeliveryEta: v.ownDeliveryEta ?? "",
 });

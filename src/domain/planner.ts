@@ -3,7 +3,7 @@
 // Rules: docs/SCOPE.md and the developer brief §2.4.
 import { addDays, formatDay, formatTime, todayISO, tortolaInstant, weekdayOf, orderDay } from "./dates";
 import { computeCharges, cents } from "./money";
-import { barge, plannerSettings, publicHolidays, speedys } from "./settings";
+import { barge, plannerSettings, publicHolidays, speedys, vendorOwnDelivery } from "./settings";
 import type { CartLine, DayCharges, PlannedShipment, Product, Property, Vendor, VendorOrder } from "./types";
 
 type Settings = typeof plannerSettings;
@@ -104,10 +104,11 @@ export function planOrder({ property, vendors, products, lines, requestedDate, s
     const estHeavyBoxes = Math.min(estBoxes, v.heavyLines);
     const canSpeedys = vendor.dropPoints.includes("speedys_road_town");
     const canBarge = vendor.dropPoints.includes("trellis_bay_barge");
+    const canOwn = vendor.dropPoints.includes("vendor_virgin_gorda");
 
     const base = { vendorId: vendor.id, estBoxes, estHeavyBoxes, goods: v.goods };
 
-    if (!canSpeedys && (!canBarge || property.bargeDays.length === 0)) {
+    if (!canOwn && !canSpeedys && (!canBarge || property.bargeDays.length === 0)) {
       shipments.push({
         ...base,
         deliveryDate: requestedDate,
@@ -151,8 +152,9 @@ export function planOrder({ property, vendors, products, lines, requestedDate, s
       const day = addDays(requestedDate, i);
       if (weekdayOf(day) === 0 || !vendorDelivers(vendor, day) || (now && now >= vendorCutoff(vendor, day, settings))) continue;
 
-      let route: "barge" | "speedys" | null = null;
-      if (i === 0 && useBarge && canBarge) route = "barge";
+      let route: "barge" | "speedys" | "own" | null = null;
+      if (canOwn) route = "own"; // on Virgin Gorda already: the vendor brings it, no ferry, no car
+      else if (i === 0 && useBarge && canBarge) route = "barge";
       else if (canSpeedys) route = "speedys";
       else if (canBarge && isBargeDay(day)) route = "barge";
       if (!route) continue;
@@ -166,7 +168,21 @@ export function planOrder({ property, vendors, products, lines, requestedDate, s
             : `${vendor.name} doesn't deliver on ${formatDay(requestedDate).split(" ")[0]} — arrives ${formatDay(day)}.`;
       }
 
-      if (route === "barge") {
+      if (route === "own") {
+        const gc = property.deliveryPoint === "gun_creek";
+        shipments.push({
+          ...base,
+          deliveryDate: day,
+          route: "vendor_delivers",
+          dropPoint: "vendor_virgin_gorda",
+          dropBy: vendor.ownDeliveryEta ?? vendorOwnDelivery.defaultEta,
+          sailing: null,
+          eta: vendor.ownDeliveryEta ?? vendorOwnDelivery.defaultEta,
+          arrivesAt: gc ? "Gun Creek" : "your door",
+          note,
+          excluded: false,
+        });
+      } else if (route === "barge") {
         shipments.push({ ...base, deliveryDate: day, route: "barge", dropPoint: "trellis_bay_barge", dropBy: barge.dropBy, sailing: null, eta: barge.arrives, arrivesAt: "your dock", note, excluded: false });
       } else {
         const gc = property.deliveryPoint === "gun_creek";
@@ -210,7 +226,7 @@ export function chargesByDay(shipments: PlannedShipment[], earlier: VendorOrder[
   const days = [...new Set(shipments.filter((s) => !s.excluded).map((s) => s.deliveryDate))].sort();
   return days.map((deliveryDate) => {
     const sh = shipments.filter((s) => !s.excluded && s.deliveryDate === deliveryDate);
-    const speedysSh = sh.filter((s) => s.route !== "barge");
+    const speedysSh = sh.filter((s) => s.route === "speedys_gun_creek" || s.route === "speedys_spanish_town");
     return {
       deliveryDate,
       charges: computeCharges({
@@ -233,6 +249,7 @@ export const routeLabel: Record<PlannedShipment["route"], string> = {
   speedys_gun_creek: "Speedy's → Gun Creek",
   speedys_spanish_town: "Speedy's → Spanish Town",
   barge: "Trellis Bay barge",
+  vendor_delivers: "Vendor delivers on Virgin Gorda",
 };
 
 export interface MinimumShortfall {

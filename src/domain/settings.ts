@@ -37,6 +37,9 @@ export const plannerSettings = {
   lookaheadDays: 7,
 } as const;
 
+/** Vendors that deliver on Virgin Gorda themselves (Supa Valu, RTW): their usual arrival when they haven't given one. */
+export const vendorOwnDelivery = { defaultEta: "13:30" } as const;
+
 /**
  * BVI public holidays (gov.vg/bvi-public-holidays for 2026; Cabinet's approved 2027 list via bvi.org.uk, read 9/12/2026;
  * Sovereign's Birthday 11/06/2027 "to be confirmed"; Christmas 2027 not published yet). Vendors marked closedOnHolidays

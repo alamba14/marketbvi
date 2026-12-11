@@ -4,7 +4,7 @@ import { useState } from "react";
 import { getRepo, type Actor } from "@/data/repo";
 import { pendingCount, ruleName } from "@/domain/answers";
 import { orderDay, formatDay, friendlyTime } from "@/domain/dates";
-import { canDrop, dropOpensAt, nextStage } from "@/domain/delivery";
+import { canDrop, dropOpensAt, dropPlace, nextStage } from "@/domain/delivery";
 import { plannerSettings } from "@/domain/settings";
 import type { VendorOrder } from "@/domain/types";
 import { BigCounter } from "../BigCounter";
@@ -12,7 +12,6 @@ import { BoxChain } from "../BoxChain";
 import { PhotoInput } from "../PhotoInput";
 import { Button, Card } from "../ui";
 
-const dropPlace = { speedys_road_town: "Speedy's Road Town", trellis_bay_barge: "Trellis Bay barge dock" } as const;
 
 export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
   const [open, setOpen] = useState(false);
@@ -23,6 +22,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
   const [saving, setSaving] = useState(false);
   const packed = vo.boxesPacked ?? 0;
   const barge = vo.shipment.route === "barge";
+  const own = vo.shipment.route === "vendor_delivers";
   const dropped = vo.checkpoints.some((c) => c.stage === "dropped");
 
   if (vo.status === "removed" || vo.status === "sent") return null;
@@ -38,7 +38,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
     setSaving(true);
     setError(null);
     try {
-      if (!receiver.trim()) throw new Error(barge ? "Name of the barge receiver who countersigns" : "Name of the Speedy's clerk");
+      if (!receiver.trim()) throw new Error(own ? "Name of the boat captain or receiver who took the boxes" : barge ? "Name of the barge receiver who countersigns" : "Name of the Speedy's clerk");
       if (!photo) throw new Error("Take a photo of the boxes at the drop");
       await getRepo().recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count, receiver, photo }], actor, { vendorId: vo.vendorId });
       setOpen(false);
@@ -53,7 +53,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
     <Card className="mt-3">
       <h2 className="text-lg font-bold">Drop off</h2>
       <p className="text-[15px]">
-        <span className="font-semibold">{dropPlace[vo.shipment.dropPoint]}</span> by <span className="font-semibold">{vo.shipment.dropBy}</span>, {formatDay(vo.shipment.deliveryDate)}
+        <span className="font-semibold">{dropPlace(vo)}</span> by <span className="font-semibold">{vo.shipment.dropBy}</span>, {formatDay(vo.shipment.deliveryDate)}
         {vo.shipment.sailing && ` · ${vo.shipment.sailing} sailing`}
       </p>
       <p className="text-sm text-mist">
@@ -71,7 +71,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
         </p>
       ) : !open ? (
         <Button full className="mt-4" disabled={!canDrop(vo)} onClick={() => setOpen(true)}>
-          Mark as dropped
+          {own ? "Mark as delivered" : "Mark as dropped"}
         </Button>
       ) : (
         <div className="mt-4 space-y-4">
@@ -83,13 +83,13 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
           <input
             value={receiver}
             onChange={(e) => setReceiver(e.target.value)}
-            placeholder={barge ? "Barge receiver's name" : "Speedy's clerk's name"}
+            placeholder={own ? "Boat captain or receiver's name" : barge ? "Barge receiver's name" : "Speedy's clerk's name"}
             className="h-12 w-full rounded-[14px] bg-sea px-3.5 outline-mango text-[16px] outline-none outline-mango"
           />
           <PhotoInput value={photo} onChange={setPhoto} label="Photo of the boxes" />
           {error && <p className="text-sm font-semibold text-coral">{error}</p>}
           <Button full disabled={saving || nextStage(vo) !== "dropped"} onClick={save}>
-            {saving ? "Saving…" : `Save: ${count} box${count === 1 ? "" : "es"} dropped`}
+            {saving ? "Saving…" : `Save: ${count} box${count === 1 ? "" : "es"} ${own ? "delivered" : "dropped"}`}
           </Button>
         </div>
       )}

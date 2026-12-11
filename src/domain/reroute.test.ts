@@ -102,3 +102,38 @@ describe("moving never charges the buyer twice", () => {
     expect(after.reduce((n, c) => n + c.amount, 0)).toBe(charged[0].amount);
   });
 });
+
+describe("every car run to Gun Creek is charged (founder 11/12)", () => {
+  const transport = async (orderId: string) => (await mockRepo.listCardCharges("saba-rock")).filter((c) => c.kind === "transport" && c.orderId === orderId);
+
+  it("a vendor moved to another day while the car still runs today: the extra run is charged", async () => {
+    const { orderId, vos } = await placed(true);
+    for (const v of vos) await confirm(v);
+    await mockRepo.moveShipment(vos[1].id, { kind: "next_day" }, desk);
+    const [t] = await transport(orderId);
+    expect(t).toMatchObject({ deliveryDate: "2026-12-02", gunCreek: 35, freight: 0, service: 0, amount: 35, status: "charged" });
+    const order = (await mockRepo.getOrder("saba-rock", orderId))!.order;
+    expect(order.events.at(-1)!.text).toMatch(/Extra run to Gun Creek for .*\$35\.00 charged/);
+  });
+
+  it("a later sailing the same day is another run too", async () => {
+    const { orderId, vos } = await placed(true);
+    for (const v of vos) await confirm(v);
+    await mockRepo.moveShipment(vos[1].id, { kind: "sailing", to: "backupRoadTown" }, desk);
+    expect((await transport(orderId)).map((c) => c.deliveryDate)).toEqual(["2026-12-01"]);
+  });
+
+  it("the whole order moves: one run, no extra charge", async () => {
+    const { orderId, vos } = await placed();
+    await confirm(vos[0]);
+    await mockRepo.moveShipment(vos[0].id, { kind: "next_day" }, desk);
+    expect(await transport(orderId)).toEqual([]);
+  });
+
+  it("an order split across two days at planning pays for both runs", async () => {
+    // Steakation delivers Tue/Thu/Sat: asked for Wednesday, it comes Thursday — two Gun Creek runs.
+    vi.setSystemTime(new Date("2026-11-30T13:00:00Z"));
+    const { order } = await mockRepo.placeOrder({ propertyId: "saba-rock", deliveryDate: "2026-12-02", lines: [{ productId: "rw-limes", qty: 2 }, { productId: "st-ribeye", qty: 12 }], notes: {} }, "Chef Marco");
+    expect(order.estimatedCharges.map((d) => [d.deliveryDate, d.charges.gunCreek])).toEqual([["2026-12-02", 35], ["2026-12-03", 35]]);
+  });
+});

@@ -108,12 +108,13 @@ export function buildTasks(d: TeamData): Task[] {
   for (const [key, xs] of group(live.filter((v) => v.status !== "sent" && nextStage(v) === "dropped" && soon(v)), (v) => `${v.shipment.deliveryDate}|${v.shipment.route === "barge" ? "barge" : "speedys"}|${v.shipment.dropBy ?? ""}|${v.shipment.sailing ?? ""}|${v.shipment.dropPoint}`)) {
     const [date, where, dropBy, sailing, dropPoint] = key.split("|");
     const isBarge = where === "barge";
-    const at = isBarge || dropPoint === "trellis_bay_barge" ? "Trellis Bay" : "Speedy's, Road Town";
+    const own = dropPoint === "vendor_virgin_gorda";
+    const at = own ? "Virgin Gorda (vendor delivers)" : isBarge || dropPoint === "trellis_bay_barge" ? "Trellis Bay" : "Speedy's, Road Town";
     T.push({
       k: `drop-${key}`, kind: "drops", block: "drops", vos: xs, orderIds: orderIds(xs), deliveryDate: date,
       due: tortolaInstant(date, dropBy || (isBarge ? barge.dropBy : speedys.normal.dropBy)),
       title: `Waiting for ${plural(xs.length, "drop")} at ${at}`,
-      sub: `${isBarge ? "For the barge" : `For the ${friendlyTime(sailing || speedys.normal.sails)} sailing`}. Clears by itself as each vendor marks the drop`,
+      sub: `${own ? `The vendor brings it around ${friendlyTime(dropBy)}` : isBarge ? "For the barge" : `For the ${friendlyTime(sailing || speedys.normal.sails)} sailing`}. Clears by itself as each vendor marks the drop`,
     });
   }
   // 4. Departures: Speedy's sailing per day, barge per property
@@ -432,5 +433,6 @@ export const ROUTE_SHORT: Record<VendorOrder["shipment"]["route"], string> = {
   speedys_gun_creek: "Speedy's to Gun Creek",
   speedys_spanish_town: "Speedy's, they collect",
   barge: "Barge",
+  vendor_delivers: "Vendor delivers",
 };
 export { routeLabel };

@@ -12,7 +12,8 @@ export type Area = "north_sound" | "valley";
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 = Sunday
 
 /** Where a vendor can leave boxes. */
-export type DropPoint = "speedys_road_town" | "trellis_bay_barge";
+/** vendor_virgin_gorda = the vendor delivers on Virgin Gorda itself (Gun Creek, or the Valley): no ferry, no MarketBVI car. */
+export type DropPoint = "speedys_road_town" | "trellis_bay_barge" | "vendor_virgin_gorda";
 
 /** How a property receives Speedy's boxes. */
 export type DeliveryPoint = "gun_creek" | "spanish_town_collect";
@@ -62,6 +63,8 @@ export interface Vendor {
   /** Where the order desk sends this vendor's combined order, as it would any customer's. */
   orderEmail?: string;
   orderCc?: string[];
+  /** For vendors that deliver on Virgin Gorda themselves: when they arrive ("13:30"). Absent = vendorOwnDelivery.defaultEta. */
+  ownDeliveryEta?: string;
 }
 
 export interface Product {
@@ -98,7 +101,8 @@ export interface Cart {
   notes: Record<string, string>; // vendorId → note
 }
 
-export type RouteKind = "speedys_gun_creek" | "speedys_spanish_town" | "barge";
+/** vendor_delivers: the vendor brings the boxes to Gun Creek (or the Valley) itself — no freight, no Gun Creek car run. */
+export type RouteKind = "speedys_gun_creek" | "speedys_spanish_town" | "barge" | "vendor_delivers";
 
 export interface PlannedShipment {
   vendorId: string;
@@ -256,7 +260,8 @@ export interface CardOnFile {
 export interface CardCharge {
   id: string;
   propertyId: string;
-  kind: "order" | "adjustment";
+  /** transport = an extra car run to Gun Creek after a shipment moved to another day or sailing (founder 11/12: every run is charged). */
+  kind: "order" | "adjustment" | "transport";
   /** For kind "order": the order and delivery day it covers. */
   orderId?: string;
   deliveryDate?: string;

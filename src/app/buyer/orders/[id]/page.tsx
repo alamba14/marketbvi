@@ -233,6 +233,15 @@ function OrderDetail() {
               </div>
             );
           })}
+          {charges
+            .filter((c) => c.kind === "transport" && c.orderId === order.id)
+            .map((c) => (
+              <Row
+                key={c.id}
+                label={`Extra run to Gun Creek, ${c.deliveryDate ? formatDay(c.deliveryDate) : ""}${c.status === "failed" ? " (card failed)" : ""}`}
+                value={usd(c.amount)}
+              />
+            ))}
           <p className="text-[13.5px] text-mist">
             {charges.some((c) => c.orderId === order.id)
               ? ""

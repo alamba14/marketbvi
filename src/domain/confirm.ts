@@ -218,7 +218,7 @@ export function chargesForVendorOrders(all: VendorOrder[], others: VendorOrder[]
     const sh = vos.filter((v) => v.shipment.deliveryDate === deliveryDate);
     const boxes = (v: VendorOrder) => v.boxesPacked ?? v.shipment.estBoxes;
     const heavy = (v: VendorOrder) => v.heavyBoxesPacked ?? v.shipment.estHeavyBoxes;
-    const speedys = sh.filter((v) => v.shipment.route !== "barge");
+    const speedys = sh.filter((v) => v.shipment.route === "speedys_gun_creek" || v.shipment.route === "speedys_spanish_town");
     return {
       deliveryDate,
       charges: computeCharges({

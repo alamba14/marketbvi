@@ -21,7 +21,7 @@ describe("kitchens and vendors setup on the real database", () => {
   it("adds a vendor and updates its days and minimum; short codes stay unique", async () => {
     const { sql } = await freshDb();
     const v = { name: "Island Fish Co", short: "IFC", dropPoints: ["speedys_road_town" as const], deliveryDays: [1, 3, 5] as (0 | 1 | 2 | 3 | 4 | 5 | 6)[], minimumOrder: 150, phone: "340 5555", bankName: "CIBC", accountLast4: "1234",
-      lateOrders: false, closedOnHolidays: false, orderEmail: "", orderCc: [] as string[] };
+      lateOrders: false, closedOnHolidays: false, orderEmail: "", orderCc: [] as string[], ownDeliveryEta: "" };
     await saveVendor(sql, v, true);
     expect((await loadCatalog(sql)).vendors.find((x) => x.id === "island-fish-co")!.lateOrders).toBeUndefined();
     await saveVendor(sql, { ...v, id: "island-fish-co", deliveryDays: [2, 4], minimumOrder: 200, lateOrders: true, closedOnHolidays: true, orderEmail: "orders@ifc.vg", orderCc: ["boss@ifc.vg"] }, false);

@@ -4,7 +4,7 @@
 // and src/data/supabase (Postgres). Behaviour is covered by src/domain/*.test.ts.
 import { answerSettings } from "@/domain/settings";
 import { lastCallFor, minimumShortfalls, planOrder, vendorConfirmBy } from "@/domain/planner";
-import { usd } from "@/domain/money";
+import { gunCreekShare, usd } from "@/domain/money";
 import { applyConfirmation, changeCount, weighedLines, weighedNote, chargesForVendorOrders, describeChange } from "@/domain/confirm";
 import { answerDeadline, answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder, ruleName } from "@/domain/answers";
 import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types";
@@ -71,7 +71,7 @@ function attemptCharge(db: DB, ch: CardCharge, at: string): CardCharge {
 }
 
 function chargeText(c: CardCharge): string {
-  const parts = [`service ${usd(c.service)}`, c.gunCreek ? `transport ${usd(c.gunCreek)}` : "", c.freight ? `freight ${usd(c.freight)}` : "", c.cardFee ? `card fee ${usd(c.cardFee)}` : ""].filter(Boolean).join(", ");
+  const parts = [c.kind === "transport" ? "" : `service ${usd(c.service)}`, c.gunCreek ? `transport ${usd(c.gunCreek)}` : "", c.freight ? `freight ${usd(c.freight)}` : "", c.cardFee ? `card fee ${usd(c.cardFee)}` : ""].filter(Boolean).join(", ");
   if (c.status === "failed") return `Card charge of ${usd(c.amount)} failed (${c.failReason}). The order still goes out; we retry tomorrow and tell your approver.`;
   return `${usd(c.amount)} charged to ${c.card} for ${c.deliveryDate ? formatDay(c.deliveryDate) : "this order"}: ${parts}`;
 }
@@ -677,10 +677,29 @@ const service: MarketService = {
     const moved: VendorOrder = { ...vo, shipment };
     const vendorOrders = db.vendorOrders.map((v) => (v.id === vo.id ? moved : v));
 
-    // Money: a move never charges the buyer twice. If the old day was already charged, the new day
+    // Money: the goods and service are never charged twice. If the old day was already charged, the new day
     // is marked as covered by it (the old charge moves with it when nothing else is left on that day);
     // the weekly adjustment then settles the service charge on what was actually delivered.
+    // Transport (founder 11/12): every car run to Gun Creek is charged. If the car still runs the old trip for
+    // this property and the moved boxes need another run (another day or sailing), that run is charged too.
     let cardCharges = db.cardCharges;
+    const tripOf = (s: VendorOrder["shipment"]) => `${s.deliveryDate}|${s.sailing ?? ""}`;
+    const onTrip = (trip: string) =>
+      vendorOrders.filter((v) => v.id !== vo.id && v.propertyId === vo.propertyId && v.status !== "removed" && v.shipment.route === "speedys_gun_creek" && tripOf(v.shipment) === trip);
+    const alreadyCharged = db.cardCharges.some((c) => c.kind === "order" && c.orderId === vo.orderId && c.deliveryDate === vo.shipment.deliveryDate && c.status === "charged");
+    const extraRun =
+      alreadyCharged && shipment.route === "speedys_gun_creek" && tripOf(shipment) !== tripOf(vo.shipment) && onTrip(tripOf(vo.shipment)).length > 0;
+    let transportEvent: string | null = null;
+    if (extraRun) {
+      const boxes = vo.boxesPacked ?? vo.shipment.estBoxes;
+      const before = onTrip(tripOf(shipment)).reduce((n, v) => n + (v.boxesPacked ?? v.shipment.estBoxes), 0);
+      const fee = gunCreekShare(boxes, before);
+      if (fee > 0) {
+        const ch = attemptCharge(db, { id: `TR-${vo.id}-${shipment.deliveryDate}-${(shipment.sailing ?? "").replace(":", "")}-${db.cardCharges.length}`, propertyId: vo.propertyId, kind: "transport", orderId: vo.orderId, deliveryDate: shipment.deliveryDate, service: 0, gunCreek: fee, freight: 0, cardFee: 0, amount: fee, status: "pending", attempts: 0, lastAttemptAt: at }, at);
+        cardCharges = [ch, ...cardCharges];
+        transportEvent = `Extra run to Gun Creek for ${vendor.name}: ${chargeText(ch)}`;
+      }
+    }
     const oldDay = vo.shipment.deliveryDate;
     const newDay = shipment.deliveryDate;
     if (oldDay !== newDay) {
@@ -697,7 +716,8 @@ const service: MarketService = {
       }
     }
     const order = db.orders.find((o) => o.id === vo.orderId)!;
-    const orders = db.orders.map((o) => (o.id === order.id ? refreshOrder(o, vendorOrders, [{ at, ...actorFields(actor), text }]) : o));
+    const events = [{ at, ...actorFields(actor), text }, ...(transportEvent ? [{ at, who: "MarketBVI · card", text: transportEvent }] : [])];
+    const orders = db.orders.map((o) => (o.id === order.id ? refreshOrder(o, vendorOrders, events) : o));
     await store.commit(db, { ...db, vendorOrders, orders, cardCharges });
     return moved;
   },
