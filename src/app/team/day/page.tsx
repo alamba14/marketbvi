@@ -9,7 +9,7 @@ import { DayChips, deliveryDaysOf } from "@/components/DayChips";
 import { Card, Pill, Screen, Title } from "@/components/ui";
 import { getRepo } from "@/data/repo";
 import { formatDay, friendlyTime, formatTime, todayISO, tortolaInstant } from "@/domain/dates";
-import { arrivedAt, checkInReminderDue, etaMessage, nextStage } from "@/domain/delivery";
+import { arrivedAt, checkInReminderDue, dropPlace, etaMessage, nextStage } from "@/domain/delivery";
 import { barge, speedys, plannerSettings } from "@/domain/settings";
 import type { VendorOrder } from "@/domain/types";
 import { useNow } from "@/state/useNow";
@@ -75,7 +75,7 @@ export default function TeamDay() {
                         {vendorName(vo)} → {propName(vo)}
                       </p>
                       <p className="text-sm text-mist">
-                        {vo.shipment.route === "barge" ? "Trellis Bay barge dock" : "Speedy's Road Town"} · {qtyUnit(vo.boxesPacked ?? 0, "box")} packed
+                        {dropPlace(vo)} · {qtyUnit(vo.boxesPacked ?? 0, "box")} packed
                       </p>
                     </div>
                     {late(vo.shipment.dropBy) ? <Pill tone="coral">Late, was due {vo.shipment.dropBy}</Pill> : <Pill>Waiting</Pill>}

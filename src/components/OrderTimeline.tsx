@@ -16,6 +16,13 @@ function steps(route: VendorOrder["shipment"]["route"], eta: string, sailing: st
       [`Handed to your boat at Gun Creek, around ${eta}`, "handed_over"],
       ["Checked in", "checked_in"],
     ] as const;
+  if (route === "vendor_delivers")
+    return [
+      ["Sent to vendors", null],
+      ["Confirmed and packed on Virgin Gorda", "packed"],
+      [`Delivered by the vendor, around ${eta}`, "dropped"],
+      ["Checked in", "checked_in"],
+    ] as const;
   if (route === "speedys_spanish_town")
     return [
       ["Sent to vendors", null],

@@ -22,6 +22,7 @@ export function cannotMove(vo: VendorOrder, move: Move): string | null {
   const s = vo.shipment;
   if (move.kind === "sailing") {
     if (s.route === "barge") return "This goes by barge, not Speedy's";
+    if (s.route === "vendor_delivers") return "The vendor brings this itself on Virgin Gorda, not by ferry";
     if (s.sailing === plannedSailings[move.to].sails) return "Already on that sailing";
   }
   if (move.kind === "barge_to_speedys") {
@@ -54,8 +55,8 @@ export function moveShipment(vo: VendorOrder, move: Move, property: Property, ve
       const day = nextTravelDay(s, property);
       // Back to the normal sailing on the new day.
       const shipment: PlannedShipment =
-        s.route === "barge"
-          ? { ...s, deliveryDate: day }
+        s.route === "barge" || s.route === "vendor_delivers"
+          ? { ...s, deliveryDate: day, note: null }
           : { ...s, deliveryDate: day, dropBy: speedys.normal.dropBy, sailing: speedys.normal.sails, eta: s.route === "speedys_gun_creek" ? speedys.normal.gunCreek : speedys.normal.spanishTown, note: null };
       return { shipment, text: `${vendorName} moved to ${formatDay(day)}. It arrives ${shipment.arrivesAt === "your dock" ? "at your dock" : `at ${shipment.arrivesAt}`} around ${friendlyTime(shipment.eta)}. Everything else comes as planned.` };
     }

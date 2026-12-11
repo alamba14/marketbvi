@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Pill, Screen, Title, cx } from "@/components/ui";
 import { usd } from "@/domain/money";
-import { plannerSettings } from "@/domain/settings";
+import { plannerSettings, vendorOwnDelivery } from "@/domain/settings";
 import { friendlyTime } from "@/domain/dates";
 import { vendorChecklist, type PlaceStatus, type PropertySetup, type VendorSetup } from "@/domain/setup";
 import type { VendorSetupRow } from "@/data/supabase/setup";
@@ -42,7 +42,7 @@ function DayPicker({ value, onChange, withSunday }: { value: Weekday[]; onChange
 const NEW_PROPERTY: PropertySetup = { name: "", kind: "restaurant", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [], payDayOfMonth: 5, approver: "", backupApprover: "", bank: "", phone: "", status: "pending" };
 const NEW_VENDOR: VendorSetup = {
   name: "", short: "", dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "", bankName: "", accountLast4: "",
-  lateOrders: false, closedOnHolidays: false, orderEmail: "", orderCc: [],
+  lateOrders: false, closedOnHolidays: false, orderEmail: "", orderCc: [], ownDeliveryEta: "",
 };
 
 function PropertyForm({ start, isNew, onSaved, onCancel }: { start: PropertySetup; isNew: boolean; onSaved: () => void; onCancel: () => void }) {
@@ -207,6 +207,7 @@ function VendorForm({ start, counts, isNew, onSaved, onCancel }: { start: Vendor
             [
               ["speedys_road_town", "Speedy's, Road Town"],
               ["trellis_bay_barge", "Trellis Bay barge"],
+              ["vendor_virgin_gorda", "They deliver on Virgin Gorda"],
             ] as const
           ).map(([d, label]) => (
             <button key={d} type="button" aria-pressed={v.dropPoints.includes(d)} onClick={() => toggleDrop(d)} className={cx("min-h-11 rounded-xl px-3 text-[14px] font-semibold", v.dropPoints.includes(d) ? "bg-palm text-white" : "bg-sea text-palm")}>
@@ -215,6 +216,12 @@ function VendorForm({ start, counts, isNew, onSaved, onCancel }: { start: Vendor
           ))}
         </div>
       </div>
+      {v.dropPoints.includes("vendor_virgin_gorda") && (
+        <label className={lbl}>
+          When they arrive at Gun Creek (no ferry, no MarketBVI car)
+          <input type="time" value={v.ownDeliveryEta} onChange={(e) => set("ownDeliveryEta", e.target.value)} className={input} placeholder={vendorOwnDelivery.defaultEta} />
+        </label>
+      )}
       <div className={lbl}>
         Delivery days
         <DayPicker value={v.deliveryDays} onChange={(d) => set("deliveryDays", d)} />
@@ -382,7 +389,7 @@ export default function Setup() {
                     </span>
                   </span>
                   <span className="mt-1 block text-[13.5px] text-mist">
-                    {v.dropPoints.map((d) => (d === "trellis_bay_barge" ? "Trellis Bay barge" : "Speedy's")).join(" + ")} ·{" "}
+                    {v.dropPoints.map((d) => (d === "trellis_bay_barge" ? "Trellis Bay barge" : d === "vendor_virgin_gorda" ? "Delivers on Virgin Gorda" : "Speedy's")).join(" + ")} ·{" "}
                     {DAYS.filter(({ d }) => v.deliveryDays.includes(d)).map((x) => x.label).join(" ")} · minimum {v.minimumOrder ? usd(v.minimumOrder) : "none"}
                     {v.lateOrders ? ` · late additions until ${friendlyTime(plannerSettings.lateOrdersUntil)}` : ""}
                     {v.closedOnHolidays ? " · closed on holidays" : ""}

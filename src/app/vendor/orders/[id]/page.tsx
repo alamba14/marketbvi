@@ -14,8 +14,8 @@ import { routeLabel } from "@/domain/planner";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 import { useCan } from "@/state/useCan";
+import { dropPlace } from "@/domain/delivery";
 
-const dropLabel = { speedys_road_town: "Speedy's Road Town", trellis_bay_barge: "Trellis Bay barge dock" } as const;
 
 export default function VendorOrderPage() {
   const { id } = useParams<{ id: string }>();
@@ -46,7 +46,7 @@ export default function VendorOrderPage() {
       <Card className="mb-3">
         <p className="font-display text-lg font-bold">For {formatDay(vo.shipment.deliveryDate)}</p>
         <p className="text-mist">
-          Drop at {dropLabel[vo.shipment.dropPoint]} by {vo.shipment.dropBy}
+          {vo.shipment.route === "vendor_delivers" ? "Deliver to" : "Drop at"} {dropPlace(vo)} by {vo.shipment.dropBy}
           {vo.shipment.sailing && ` for the ${vo.shipment.sailing} sailing`} · {routeLabel[vo.shipment.route]}
         </p>
         {vo.status === "sent" && (

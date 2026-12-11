@@ -19,9 +19,9 @@ export function legWords(vo: VendorOrder): string {
   switch (l.at) {
     case null:
     case "packed":
-      return vo.status === "sent" ? "Sent to the vendor" : "Being packed in Road Town";
+      return vo.status === "sent" ? "Sent to the vendor" : l.route === "vendor_delivers" ? "Being packed on Virgin Gorda" : "Being packed in Road Town";
     case "dropped":
-      return barge ? "Dropped at Trellis Bay" : "Dropped at Speedy's, Road Town";
+      return l.route === "vendor_delivers" ? `Delivered by the vendor at ${vo.shipment.arrivesAt === "Gun Creek" ? "Gun Creek" : "your door"}` : barge ? "Dropped at Trellis Bay" : "Dropped at Speedy's, Road Town";
     case "departed":
       return barge ? "On the barge" : l.route === "speedys_gun_creek" ? "On the ferry to Spanish Town" : "On the ferry. Collect it at Speedy's, Spanish Town";
     case "collected":
@@ -62,6 +62,7 @@ export function placeWords(vendorOrders: VendorOrder[]): string {
   if (routes.has("speedys_gun_creek") && routes.has("barge")) return "by ferry and barge";
   if (routes.has("speedys_gun_creek")) return `at Gun Creek, around ${live(vendorOrders).find((v) => v.shipment.route === "speedys_gun_creek")?.shipment.eta ?? "11:45"}`;
   if (routes.has("speedys_spanish_town")) return "at Speedy's, Spanish Town";
+  if (routes.has("vendor_delivers")) return `from the vendor on Virgin Gorda, around ${live(vendorOrders).find((v) => v.shipment.route === "vendor_delivers")?.shipment.eta}`;
   return "at your dock by barge";
 }
 

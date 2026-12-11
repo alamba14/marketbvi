@@ -13,6 +13,7 @@ type Route = PlannedShipment["route"];
 /** The checkpoints each route goes through, in order. */
 export function stagesFor(route: Route): Stage[] {
   if (route === "speedys_gun_creek") return ["packed", "dropped", "departed", "collected", "handed_over", "checked_in"];
+  if (route === "vendor_delivers") return ["packed", "dropped", "checked_in"]; // the vendor hands over on Virgin Gorda itself
   return ["packed", "dropped", "departed", "checked_in"]; // Spanish Town collect, or barge to the property's dock
 }
 
@@ -21,7 +22,7 @@ export function stageLabel(stage: Stage, route: Route): string {
     case "packed":
       return "Packed";
     case "dropped":
-      return route === "barge" ? "At Trellis Bay" : "At Speedy's";
+      return route === "barge" ? "At Trellis Bay" : route === "vendor_delivers" ? "Delivered by the vendor" : "At Speedy's";
     case "departed":
       return route === "barge" ? "Barge left" : "On the ferry";
     case "collected":
@@ -35,7 +36,13 @@ export function stageLabel(stage: Stage, route: Route): string {
 
 /** Short labels for the chain on a phone (6 cells across). */
 export function stageShort(stage: Stage, route: Route): string {
-  return { packed: "Packed", dropped: "Dropped", departed: route === "barge" ? "Barge" : "Ferry", collected: "Sp. Town", handed_over: "Gun Creek", checked_in: "Kitchen" }[stage];
+  return { packed: "Packed", dropped: route === "vendor_delivers" ? "Delivered" : "Dropped", departed: route === "barge" ? "Barge" : "Ferry", collected: "Sp. Town", handed_over: "Gun Creek", checked_in: "Kitchen" }[stage];
+}
+
+/** Where the vendor leaves the boxes, in the vendor's words. */
+export function dropPlace(vo: VendorOrder): string {
+  if (vo.shipment.dropPoint === "vendor_virgin_gorda") return vo.shipment.arrivesAt === "Gun Creek" ? "Gun Creek (to the kitchen's boat)" : "the kitchen's door";
+  return vo.shipment.dropPoint === "trellis_bay_barge" ? "Trellis Bay barge dock" : "Speedy's Road Town";
 }
 
 /** Who records each stage. */
@@ -148,6 +155,10 @@ export function recordCheckpoint(vo: VendorOrder, cp: BoxCheckpoint): { vo: Vend
 export function arrivedAt(vo: VendorOrder): Date | null {
   const ho = checkpoint(vo, "handed_over");
   if (ho) return new Date(ho.at);
+  if (vo.shipment.route === "vendor_delivers") {
+    const d = checkpoint(vo, "dropped");
+    return d ? new Date(d.at) : null;
+  }
   if (vo.shipment.route !== "speedys_gun_creek" && checkpoint(vo, "departed")) return tortolaInstant(vo.shipment.deliveryDate, vo.shipment.eta);
   return null;
 }

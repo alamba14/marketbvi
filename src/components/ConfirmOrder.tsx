@@ -209,7 +209,7 @@ export function ConfirmOrder({
             }
           />
         </div>
-        {vo.shipment.route !== "barge" && (
+        {(vo.shipment.route === "speedys_gun_creek" || vo.shipment.route === "speedys_spanish_town") && (
           <div className="mt-2 flex items-center justify-between">
             <span>
               <span className="font-semibold">Of which heavy</span>

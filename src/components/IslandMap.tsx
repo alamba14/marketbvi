@@ -79,6 +79,9 @@ function legRoute(l: MapLeg) {
   if (l.route === "speedys_gun_creek") {
     segs.push({ p: ROUTE.ferry, sea: true }, { p: ROUTE.road }, { p: [PL.gc, [-64.37, 18.5], dest], sea: true });
     if (s <= 0) here = PL.rt; else if (s === 1) here = PL.srt; else if (s === 2) moving = 0; else if (s === 3) moving = 1; else if (s === 4) moving = 2; else here = dest;
+  } else if (l.route === "vendor_delivers") {
+    // Already on Virgin Gorda: no ferry, no barge. Shown at its destination once delivered.
+    here = s >= 1 ? dest : PL.st;
   } else if (l.route === "speedys_spanish_town") {
     segs.push({ p: ROUTE.ferry, sea: true });
     if (s <= 0) here = PL.rt; else if (s === 1) here = PL.srt; else if (s === 2) moving = 0; else here = PL.st;

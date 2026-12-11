@@ -31,7 +31,7 @@ const voState = (vo: VendorOrder): ["" | "wait" | "bad", string] => {
   if (last && vo.boxesPacked !== null && last.count !== vo.boxesPacked) return ["bad", "Count off"];
   const short = vo.lines.filter((l) => l.qtyConfirmed !== null && l.qtyConfirmed < l.qtyOrdered).length;
   const label: Record<VendorOrder["status"], string> = {
-    sent: "Not confirmed", confirmed: "Confirmed", confirmed_with_changes: "Confirmed", dropped: vo.shipment.route === "barge" ? "At Trellis Bay" : "At Speedy's RT",
+    sent: "Not confirmed", confirmed: "Confirmed", confirmed_with_changes: "Confirmed", dropped: vo.shipment.route === "barge" ? "At Trellis Bay" : vo.shipment.route === "vendor_delivers" ? "Delivered by vendor" : "At Speedy's RT",
     in_transit: vo.checkpoints.some((c) => c.stage === "collected") ? "With our driver" : vo.shipment.route === "barge" ? "On the barge" : "On the ferry",
     handed_over: "Handed over", checked_in: "Checked in", removed: "Removed",
   };
@@ -71,6 +71,7 @@ export default function TeamOrders() {
       case "changes":
         return { who: "Chef", what: "Answer the vendor changes", due: tortolaInstant(orderDay(d), plannerSettings.changesAnswerBy) };
       case "pack":
+        if (v0?.shipment.route === "vendor_delivers") return { who: "Vendors", what: "Deliver on Virgin Gorda", due: tortolaInstant(d, v0.shipment.dropBy) };
         return { who: "Vendors", what: `Drop at ${isBarge ? "Trellis Bay" : "Speedy's, Road Town"}`, due: tortolaInstant(d, isBarge ? barge.dropBy : speedys.normal.dropBy) };
       case "depart":
         return { who: "Order desk", what: isBarge ? "Barge leaves Trellis Bay" : `Speedy's ${speedys.normal.sails} from Road Town`, due: tortolaInstant(d, isBarge ? barge.departs : speedys.normal.sails) };

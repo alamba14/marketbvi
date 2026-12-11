@@ -548,7 +548,9 @@ function ChargeRow({ c, onRetry }: { c: CardCharge; onRetry: () => void }) {
   const title =
     c.kind === "order"
       ? `${c.orderId} · ${c.deliveryDate && formatDay(c.deliveryDate)}`
-      : `Weekly adjustment · week of ${c.weekOf && formatDay(c.weekOf)}`;
+      : c.kind === "transport"
+        ? `${c.orderId} · extra run to Gun Creek · ${c.deliveryDate && formatDay(c.deliveryDate)}`
+        : `Weekly adjustment · week of ${c.weekOf && formatDay(c.weekOf)}`;
   return (
     <li>
       <Card
@@ -592,10 +594,12 @@ function ChargeRow({ c, onRetry }: { c: CardCharge; onRetry: () => void }) {
           </span>
         </div>
         <div className="mt-2 text-sm">
-          <Row
-            label={<InfoLabel info={serviceInfo()}>{c.kind === "order" ? "Service charge" : "Service charge recalculated"}</InfoLabel>}
-            value={usd(c.service)}
-          />
+          {c.kind !== "transport" && (
+            <Row
+              label={<InfoLabel info={serviceInfo()}>{c.kind === "order" ? "Service charge" : "Service charge recalculated"}</InfoLabel>}
+              value={usd(c.service)}
+            />
+          )}
           {c.gunCreek > 0 && (
             <Row label="Transport" value={usd(c.gunCreek)} />
           )}

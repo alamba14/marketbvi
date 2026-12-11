@@ -172,6 +172,7 @@ export const rowToVendor = (r: Row): Vendor => ({
   minimumOrder: num(r.minimum_order) ?? 0, phone: String(r.phone ?? ""), bankName: String(r.bank_name ?? ""), accountMasked: r.account_last4 ? `•••• ${r.account_last4}` : "",
   ...(r.is_test ? { test: true } : {}),
   ...(r.late_orders ? { lateOrders: true } : {}),
+  ...(r.own_delivery_eta ? { ownDeliveryEta: String(r.own_delivery_eta) } : {}),
   ...(r.closed_on_holidays ? { closedOnHolidays: true } : {}),
   ...(r.order_email ? { orderEmail: String(r.order_email) } : {}),
   ...(arr(r.order_cc).length ? { orderCc: arr(r.order_cc).map(String) } : {}),
