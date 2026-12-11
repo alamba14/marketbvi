@@ -46,7 +46,7 @@ export default function Shop() {
   const mine = useMemo(() => usuals(pastVos, products), [pastVos, products]);
   const usualOf = useMemo(() => new Map<string, Usual>(mine.map((u) => [u.productId, u])), [mine]);
   const [tab, setTab] = useState<"mine" | "all" | null>(null);
-  const showMine = mine.length > 0 && (tab ?? "mine") === "mine";
+  const showMine = mine.length > 0 && tab === "mine"; // founder 11/12: All products is the default tab
   const qtyOf = (id: string) => cart?.lines.find((l) => l.productId === id)?.qty ?? 0;
 
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -83,7 +83,7 @@ export default function Shop() {
 
       {mine.length > 0 && (
         <div className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-white p-1" role="tablist">
-          {(["mine", "all"] as const).map((t) => {
+          {(["all", "mine"] as const).map((t) => {
             const on = (t === "mine") === showMine;
             return (
               <button key={t} role="tab" aria-selected={on} onClick={() => setTab(t)} className={cx("min-h-11 rounded-xl text-[15px] font-semibold", on ? "bg-palm text-white" : "text-palm")}>
