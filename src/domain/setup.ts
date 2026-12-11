@@ -37,6 +37,12 @@ export interface VendorSetup {
   phone: string;
   bankName: string;
   accountLast4: string;
+  /** Takes additions after the 10 am cutoff, until 2 pm, on the same delivery. */
+  lateOrders: boolean;
+  closedOnHolidays: boolean;
+  orderEmail: string;
+  /** Copied on every order, comma-separated in the form. */
+  orderCc: string[];
 }
 
 /** What a vendor needs before orders can flow through consolidation, pay day and the order desk.
@@ -93,7 +99,20 @@ export function checkVendor(v: VendorSetup): VendorSetup {
   if (!v.phone.trim()) throw new Error("Add their phone: the order desk and kitchens call it");
   const phone = normalizePhone(v.phone);
   if (phone === null) throw new Error("That phone number doesn't look right. Try 340 1234");
-  return { ...v, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
+  const rule = checkOrderRule(v);
+  return { ...v, ...rule, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
+}
+
+const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+/** Late additions, holidays and order email; throws the first problem in plain words. */
+export function checkOrderRule(v: Pick<VendorSetup, "lateOrders" | "closedOnHolidays" | "orderEmail" | "orderCc">) {
+  const orderEmail = (v.orderEmail ?? "").trim().toLowerCase();
+  if (orderEmail && !EMAIL.test(orderEmail)) throw new Error("Their order email doesn't look right");
+  const orderCc = [...new Set((v.orderCc ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  const bad = orderCc.find((e) => !EMAIL.test(e));
+  if (bad) throw new Error(`${bad} doesn't look like an email`);
+  return { lateOrders: !!v.lateOrders, closedOnHolidays: !!v.closedOnHolidays, orderEmail, orderCc: orderCc.filter((e) => e !== orderEmail) };
 }
 
 export const fromProperty = (p: Property, status: PlaceStatus): PropertySetup => ({
@@ -103,4 +122,6 @@ export const fromProperty = (p: Property, status: PlaceStatus): PropertySetup =>
 export const fromVendor = (v: Vendor): VendorSetup => ({
   id: v.id, name: v.name, short: v.short, dropPoints: v.dropPoints, deliveryDays: v.deliveryDays, minimumOrder: v.minimumOrder, phone: v.phone, bankName: v.bankName,
   accountLast4: v.accountMasked.replace(/\D/g, "").slice(-4),
+  lateOrders: !!v.lateOrders,
+  closedOnHolidays: !!v.closedOnHolidays, orderEmail: v.orderEmail ?? "", orderCc: v.orderCc ?? [],
 });

@@ -15,10 +15,9 @@ import {
   lineToSend,
   missingQty,
   pendingCount,
-  sameDayVendorOrder,
-} from "@/domain/answers";
+  sameDayVendorOrder, ruleName} from "@/domain/answers";
 import { possessive, qtyUnit } from "@/domain/words";
-import { contactSettings } from "@/domain/settings";
+import { contactSettings, plannerSettings } from "@/domain/settings";
 import { describeChange, weighed } from "@/domain/confirm";
 import { formatDay, friendlyTime } from "@/domain/dates";
 import { usd } from "@/domain/money";
@@ -356,7 +355,7 @@ function LineView({
               </div>
               {late && (
                 <p className="mt-1 text-xs text-coral">
-                  Past 9:30 pm — the 9:30 rule will answer this.
+                  Past {friendlyTime(plannerSettings.changesAnswerBy)} — the {ruleName()} will answer this.
                 </p>
               )}
               {finding && (

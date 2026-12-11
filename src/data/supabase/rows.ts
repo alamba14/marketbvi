@@ -171,6 +171,10 @@ export const rowToVendor = (r: Row): Vendor => ({
   id: String(r.id), name: String(r.name), short: String(r.short), dropPoints: arr(r.drop_points).map(String) as Vendor["dropPoints"], deliveryDays: arr(r.delivery_days).map(Number) as Vendor["deliveryDays"],
   minimumOrder: num(r.minimum_order) ?? 0, phone: String(r.phone ?? ""), bankName: String(r.bank_name ?? ""), accountMasked: r.account_last4 ? `•••• ${r.account_last4}` : "",
   ...(r.is_test ? { test: true } : {}),
+  ...(r.late_orders ? { lateOrders: true } : {}),
+  ...(r.closed_on_holidays ? { closedOnHolidays: true } : {}),
+  ...(r.order_email ? { orderEmail: String(r.order_email) } : {}),
+  ...(arr(r.order_cc).length ? { orderCc: arr(r.order_cc).map(String) } : {}),
 });
 export const rowToProduct = (r: Row): Product => ({
   id: String(r.id), vendorId: String(r.vendor_id), name: String(r.name), sku: String(r.sku), category: r.category as Product["category"], pack: String(r.pack), unit: String(r.unit),

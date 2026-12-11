@@ -11,8 +11,9 @@ import { CountTask } from "../CountTask";
 import { Icon } from "../Icon";
 import { cx } from "../ui";
 import { friendlyTime } from "@/domain/dates";
-import { speedys } from "@/domain/settings";
+import { speedys, plannerSettings } from "@/domain/settings";
 import { dueInfo, friendlyTimeOf, play, PRI, PRIN, priOf, type FixAction, type Kind, type Priority, type Task } from "./tasks";
+import { ruleName } from "@/domain/answers";
 
 const priTone = { 1: "bg-coral text-white", 2: "bg-mango-soft text-mango-ink", 3: "bg-sea text-mist" } as const;
 const dueTone = { late: "bg-coral-soft text-coral", now: "bg-mango-soft text-mango-ink", later: "bg-sea text-mist" } as const;
@@ -144,7 +145,7 @@ export function TaskCard({ t, first, ctx, expanded = true, onToggle }: { t: Task
         router.push(`/team/answer/${t.orderIds[0]}`);
         return;
       case "riskChef":
-        return each((v) => `${vName(v.vendorId)} hasn't confirmed yet. These items may not come. We'll update you by 9 pm.`, "The chef knows the items are at risk");
+        return each((v) => `${vName(v.vendorId)} hasn't confirmed yet. These items may not come. We'll update you by ${friendlyTime(plannerSettings.chefCallAt)}.`, "The chef knows the items are at risk");
       case "remindChef":
         return act(() => repo.remindBuyer(t.orderIds[0], ctx.actor), "Reminder sent to the chef");
       case "rule":
@@ -228,7 +229,7 @@ export function TaskCard({ t, first, ctx, expanded = true, onToggle }: { t: Task
             Answer with the chef
           </Link>
           <button className={ghost} onClick={() => run("rule")}>
-            Apply the 9:30 rule
+            Apply the {ruleName()}
           </button>
         </>
       );

@@ -23,7 +23,7 @@ import {
 import {
   countdown,
   dayWord,
-  eveningBefore,
+  orderDay,
   formatDay,
   friendlyTime,
   greeting,
@@ -184,9 +184,9 @@ export default function Home() {
           <span className="text-[15px] text-mist">
             <b className="block text-[16px] text-ink">
               Order by {friendlyTime(plannerSettings.orderCutoff)}{" "}
-              {["Today", "Tomorrow"].includes(dayWord(eveningBefore(next), now))
-                ? dayWord(eveningBefore(next), now).toLowerCase()
-                : dayWord(eveningBefore(next), now)}
+              {["Today", "Tomorrow"].includes(dayWord(orderDay(next), now))
+                ? dayWord(orderDay(next), now).toLowerCase()
+                : dayWord(orderDay(next), now)}
             </b>
             for{" "}
             {dayWord(next, now).toLowerCase() === "tomorrow"

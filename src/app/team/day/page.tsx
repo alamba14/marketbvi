@@ -10,7 +10,7 @@ import { Card, Pill, Screen, Title } from "@/components/ui";
 import { getRepo } from "@/data/repo";
 import { formatDay, friendlyTime, formatTime, todayISO, tortolaInstant } from "@/domain/dates";
 import { arrivedAt, checkInReminderDue, etaMessage, nextStage } from "@/domain/delivery";
-import { barge, speedys } from "@/domain/settings";
+import { barge, speedys, plannerSettings } from "@/domain/settings";
 import type { VendorOrder } from "@/domain/types";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
@@ -54,7 +54,7 @@ export default function TeamDay() {
       </Title>
       <DayChips days={days} value={day} onChange={setPicked} />
       {todays.length === 0 ? (
-        <Card className="text-mist">No confirmed deliveries yet. Vendors confirm the evening before.</Card>
+        <Card className="text-mist">No confirmed deliveries yet. Vendors confirm by {friendlyTime(plannerSettings.vendorConfirmBy)} the weekday before.</Card>
       ) : (
         <p className="-mt-1 mb-2 text-mist">
           {formatDay(day)} · {todays.length} vendor drop{todays.length === 1 ? "" : "s"} for {new Set(todays.map((v) => v.propertyId)).size} propert{new Set(todays.map((v) => v.propertyId)).size === 1 ? "y" : "ies"}

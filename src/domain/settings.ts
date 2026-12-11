@@ -23,15 +23,41 @@ export const answerSettings: { findElsewhere: boolean } = { findElsewhere: false
 export const plannerSettings = {
   boxValue: 175, // est. boxes = goods ÷ this, before the vendor counts
   bargeThresholdBoxes: 8, // whole order above this on a barge day → barge vendors go on the barge
-  orderCutoff: "18:00", // evening before delivery
-  vendorConfirmBy: "20:00",
-  orderDeskCallAt: "20:15", // unconfirmed vendors become "Late — call now"
-  changesAnswerBy: "21:30",
+  // One standard day for every vendor (founder, 11/12), Monday to Friday, on the weekday before delivery:
+  orderCutoff: "10:00", // chefs send by 10 am; the order desk passes each vendor its combined order at 10:30
+  vendorConfirmBy: "13:00",
+  orderDeskCallAt: "13:15", // unconfirmed vendors become "Late — call now"
+  changesAnswerBy: "15:00", // no answer → the no-answer rule
   /** A vendor that confirms late (after the answer deadline) still gives the kitchen this long to answer its changes. */
   lateChangesAnswerMinutes: 60,
-  chefCallAt: "21:00", // chefs with unanswered changes get a call
+  chefCallAt: "14:30", // chefs with unanswered changes get a call
+  /** Vendors marked lateOrders take additions until this time (same delivery), and confirm them by lateConfirmBy. */
+  lateOrdersUntil: "14:00",
+  lateConfirmBy: "14:30",
   lookaheadDays: 7,
 } as const;
+
+/**
+ * BVI public holidays (gov.vg/bvi-public-holidays for 2026; Cabinet's approved 2027 list via bvi.org.uk, read 9/12/2026;
+ * Sovereign's Birthday 11/06/2027 "to be confirmed"; Christmas 2027 not published yet). Vendors marked closedOnHolidays
+ * don't deliver on these days. Add each year's list when Cabinet approves it.
+ */
+export const publicHolidays: Record<string, string> = {
+  "2026-12-25": "Christmas Day",
+  "2026-12-28": "Boxing Day",
+  "2027-01-01": "New Year's Day",
+  "2027-03-08": "Lavity Stoutt's Birthday",
+  "2027-03-26": "Good Friday",
+  "2027-03-29": "Easter Monday",
+  "2027-05-17": "Whit Monday",
+  "2027-06-11": "Sovereign's Birthday",
+  "2027-07-05": "Virgin Islands Day",
+  "2027-08-02": "Emancipation Monday",
+  "2027-08-03": "Emancipation Tuesday",
+  "2027-08-04": "Emancipation Wednesday",
+  "2027-10-18": "Heroes and Foreparents Day",
+  "2027-11-22": "Great March of 1949",
+};
 
 export const speedys = {
   normal: { dropBy: "10:00", sails: "10:40", spanishTown: "11:15", gunCreek: "11:45" },
@@ -100,8 +126,8 @@ export type FeeSettings = typeof feeSettings;
 export const alertSettings = {
   awakeFrom: "06:30",
   awakeTo: "21:45",
-  vendorReminderBeforeMin: 60, // "confirm by 8 pm" reminder at 7 pm
-  chefReminderBeforeMin: 30, // "answer by 9:30 pm" reminder at 9 pm
+  vendorReminderBeforeMin: 60, // "confirm by 1 pm" reminder at 12 pm
+  chefReminderBeforeMin: 30, // "answer by 3 pm" reminder at 2:30 pm
   freshHours: 24, // a new order / problem / credit older than this is not texted any more
   movingFreshHours: 6, // "on the way" / "at Gun Creek" texts only while it's happening
   maxPerPersonPerDay: 25, // safety cap on cost

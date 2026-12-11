@@ -3,10 +3,10 @@
 // commit what changed. Stores: src/data/mock/localStore (browser, dummy data)
 // and src/data/supabase (Postgres). Behaviour is covered by src/domain/*.test.ts.
 import { answerSettings } from "@/domain/settings";
-import { minimumShortfalls, orderCutoff, planOrder, vendorConfirmBy } from "@/domain/planner";
+import { lastCallFor, minimumShortfalls, planOrder, vendorConfirmBy } from "@/domain/planner";
 import { usd } from "@/domain/money";
 import { applyConfirmation, changeCount, weighedLines, weighedNote, chargesForVendorOrders, describeChange } from "@/domain/confirm";
-import { answerDeadline, answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder } from "@/domain/answers";
+import { answerDeadline, answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder, ruleName } from "@/domain/answers";
 import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types";
 import { adjustmentsDue, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
 import { paySettings, plannerSettings } from "@/domain/settings";
@@ -27,7 +27,7 @@ export type MarketService = Omit<MarketRepo, "resetDemo" | "subscribe">;
 export function createMarketService(store: Store, catalog: Catalog, processor: CardProcessor): MarketService {
 const { properties, vendors, products } = catalog;
 
-const NINE_THIRTY = "MarketBVI · 9:30 rule";
+const NINE_THIRTY = `MarketBVI · ${ruleName()}`;
 
 function orderStatus(live: VendorOrder[]): Order["status"] {
   if (live.length === 0) return "ordered";
@@ -76,7 +76,7 @@ function chargeText(c: CardCharge): string {
   return `${usd(c.amount)} charged to ${c.card} for ${c.deliveryDate ? formatDay(c.deliveryDate) : "this order"}: ${parts}`;
 }
 
-/** Charge every order-day that is due (all vendors confirmed, or 9:30 pm passed). Mutates and returns db. */
+/** Charge every order-day that is due (all vendors confirmed, or the 3 pm answer deadline passed). Mutates and returns db. */
 function chargeDueOrderDays(db: DB, now: Date): { db: DB; n: number } {
   const at = now.toISOString();
   let n = 0;
@@ -116,7 +116,7 @@ const service: MarketService = {
     if (!property) throw new Error("Unknown property");
     if (property.hold) throw new Error(holdText(property));
     if (!cart.deliveryDate) throw new Error("Pick a delivery day");
-    if (new Date() >= orderCutoff(cart.deliveryDate)) throw new Error(`Orders for ${formatDay(cart.deliveryDate)} have closed — pick another day`);
+    if (new Date() >= lastCallFor(cart.deliveryDate)) throw new Error(`Orders for ${formatDay(cart.deliveryDate)} have closed — pick another day`);
     const lines = cart.lines.filter((l) => l.qty > 0);
     if (lines.length === 0) throw new Error("Your order is empty");
     const gone = lines.map((l) => products.find((p) => p.id === l.productId)).find((p) => !p || p.removed);
@@ -131,7 +131,11 @@ const service: MarketService = {
     );
     if (failedLong) throw new Error("New orders are paused: a card charge has failed for 3 days. Update your card in Pay.");
 
-    const plan = planOrder({ property, vendors, products, lines, requestedDate: cart.deliveryDate });
+    const placedAt = new Date();
+    const plan = planOrder({ property, vendors, products, lines, requestedDate: cart.deliveryDate, now: placedAt });
+    // Never send part of an order silently: a vendor whose orders have closed is removed or moved by the chef.
+    const tooLate = plan.shipments.filter((s) => s.tooLate);
+    if (tooLate.length) throw new Error(tooLate.map((s) => s.note).join(" "));
     const shipments = plan.shipments.filter((s) => !s.excluded);
     if (shipments.length === 0) throw new Error("None of these vendors can deliver to you — ask the order desk");
 
@@ -157,7 +161,7 @@ const service: MarketService = {
         shipment,
         lines: vLines,
         note: cart.notes[shipment.vendorId] ?? "",
-        confirmBy: vendorConfirmBy(shipment.deliveryDate).toISOString(),
+        confirmBy: vendorConfirmBy(shipment.deliveryDate, plannerSettings, placedAt).toISOString(),
         confirmedAt: null,
         confirmedBy: null,
         boxesPacked: null,
@@ -217,7 +221,7 @@ const service: MarketService = {
     // Late confirmations and changes are allowed until the boxes are dropped (founder, 4/12) — and said so.
     if (vo.checkpoints.length) throw new Error("The boxes are already dropped — call the order desk to change this order");
     const now = new Date().toISOString();
-    const late = Date.parse(now) > vendorConfirmBy(vo.shipment.deliveryDate).getTime();
+    const late = Date.parse(now) > Date.parse(vo.confirmBy);
     const next = applyConfirmation(vo, input, vendor, actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : actor.who, now, weighedLines(products));
     const vendorOrders = db.vendorOrders.map((v) => (v.id === next.id ? next : v));
 
@@ -226,7 +230,7 @@ const service: MarketService = {
     const changes = next.lines.map(describeChange).filter(Boolean) as string[];
     if (next.newDayOffer) changes.push(`Can't make ${formatDay(next.shipment.deliveryDate)} — offers ${formatDay(next.newDayOffer)}`);
     const text =
-      (late ? `Late (after ${friendlyTime(plannerSettings.vendorConfirmBy)}): ` : "") +
+      (late ? `Late (after ${formatTime(new Date(vo.confirmBy))}): ` : "") +
       `${vendor.name} ${vo.confirmedAt ? "changed its confirmation" : "confirmed"}` +
       (n ? ` with ${n} change${n === 1 ? "" : "s"}: ${changes.join("; ")}` : "") +
       (next.lines.map(weighedNote).filter(Boolean).length ? ` · ${next.lines.map(weighedNote).filter(Boolean).join("; ")}` : "") +
@@ -311,7 +315,7 @@ const service: MarketService = {
       text = `${vendor.name} · ${describeChange(l)} → ${describeAnswer(l)}`;
     }
 
-    // Answered after 9:30 pm (allowed until the drop, founder 4/12): said so, so the vendor packs the new answer.
+    // Answered after 3 pm (allowed until the drop, founder 4/12): said so, so the vendor packs the new answer.
     if (Date.parse(at) > answerDeadline(vo).getTime()) text = `Late (after ${friendlyTime(plannerSettings.changesAnswerBy)}): ${text}`;
     const event: OrderEvent = { at, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text };
     await store.commit(db, { ...db, vendorOrders, orders: db.orders.map((o) => (o.id === order.id ? refreshOrder(o, vendorOrders, [event]) : o)) });
@@ -330,7 +334,7 @@ const service: MarketService = {
       const vendor = vendors.find((x) => x.id === v.vendorId)!;
       const lines = next.lines.filter((l, i) => l.answer && !v.lines[i].answer).map((l) => `${describeChange(l)} → ${describeAnswer(l)}`);
       if (next.newDayAnswer && !v.newDayAnswer) lines.push(describeDayAnswer(next)!);
-      events.push({ at, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text: `9:30 rule for ${vendor.name}: ${lines.join("; ")}` });
+      events.push({ at, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text: `${ruleName()} for ${vendor.name}: ${lines.join("; ")}` });
       return next;
     });
     if (!changed) return 0;
@@ -343,7 +347,7 @@ const service: MarketService = {
     const due = [...new Set(db.vendorOrders.filter((v) => nineThirtyDue(v, now)).map((v) => v.orderId))];
     let n = 0;
     for (const orderId of due) n += await service.applyNineThirtyRule(orderId, { who: NINE_THIRTY });
-    // Card charges due at 9:30 pm for order-days where a vendor never confirmed; retry failed charges after 24 h.
+    // Card charges due at 3 pm for order-days where a vendor never confirmed; retry failed charges after 24 h.
     {
       const before = await store.load();
       let db2 = before;

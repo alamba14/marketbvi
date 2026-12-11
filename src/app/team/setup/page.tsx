@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Pill, Screen, Title, cx } from "@/components/ui";
 import { usd } from "@/domain/money";
+import { plannerSettings } from "@/domain/settings";
+import { friendlyTime } from "@/domain/dates";
 import { vendorChecklist, type PlaceStatus, type PropertySetup, type VendorSetup } from "@/domain/setup";
 import type { VendorSetupRow } from "@/data/supabase/setup";
 import type { Weekday } from "@/domain/types";
@@ -22,10 +24,10 @@ const STATUS: Record<PlaceStatus, { label: string; tone: "palm" | "mango" | "gre
 const input = "mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal";
 const lbl = "mt-3 block text-[14px] font-semibold";
 
-function DayPicker({ value, onChange }: { value: Weekday[]; onChange: (d: Weekday[]) => void }) {
+function DayPicker({ value, onChange, withSunday }: { value: Weekday[]; onChange: (d: Weekday[]) => void; withSunday?: boolean }) {
   return (
     <div className="mt-1 flex flex-wrap gap-1.5">
-      {DAYS.map(({ d, label }) => {
+      {(withSunday ? [...DAYS, { d: 0 as Weekday, label: "Sun" }] : DAYS).map(({ d, label }) => {
         const on = value.includes(d);
         return (
           <button key={d} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== d) : [...value, d])} className={cx("min-h-11 min-w-12 rounded-xl px-2 text-[14px] font-semibold", on ? "bg-palm text-white" : "bg-sea text-palm")}>
@@ -38,7 +40,10 @@ function DayPicker({ value, onChange }: { value: Weekday[]; onChange: (d: Weekda
 }
 
 const NEW_PROPERTY: PropertySetup = { name: "", kind: "restaurant", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [], payDayOfMonth: 5, approver: "", backupApprover: "", bank: "", phone: "", status: "pending" };
-const NEW_VENDOR: VendorSetup = { name: "", short: "", dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "", bankName: "", accountLast4: "" };
+const NEW_VENDOR: VendorSetup = {
+  name: "", short: "", dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "", bankName: "", accountLast4: "",
+  lateOrders: false, closedOnHolidays: false, orderEmail: "", orderCc: [],
+};
 
 function PropertyForm({ start, isNew, onSaved, onCancel }: { start: PropertySetup; isNew: boolean; onSaved: () => void; onCancel: () => void }) {
   const [p, setP] = useState(start);
@@ -218,6 +223,26 @@ function VendorForm({ start, counts, isNew, onSaved, onCancel }: { start: Vendor
         Minimum order, $ (0 for none)
         <input type="number" min={0} step="1" value={v.minimumOrder} onChange={(e) => set("minimumOrder", Number(e.target.value))} className={input} />
       </label>
+      <h3 className="mt-5 font-display text-[17px] font-bold">Ordering</h3>
+      <p className="text-[13px] text-mist">
+        Every vendor gets its combined order by {friendlyTime(plannerSettings.orderCutoff)} the weekday before delivery and confirms by {friendlyTime(plannerSettings.vendorConfirmBy)}.
+      </p>
+      <label className="mt-3 flex min-h-11 items-center gap-2.5 font-semibold">
+        <input type="checkbox" checked={v.lateOrders} onChange={(e) => set("lateOrders", e.target.checked)} className="size-5 accent-palm" />
+        Takes late additions until {friendlyTime(plannerSettings.lateOrdersUntil)}
+      </label>
+      <label className="mt-3 flex min-h-11 items-center gap-2.5 font-semibold">
+        <input type="checkbox" checked={v.closedOnHolidays} onChange={(e) => set("closedOnHolidays", e.target.checked)} className="size-5 accent-palm" />
+        Closed on public holidays
+      </label>
+      <label className={lbl}>
+        Order email (where the order desk sends their orders)
+        <input value={v.orderEmail} onChange={(e) => set("orderEmail", e.target.value)} inputMode="email" className={input} placeholder="orders@vendor.com" />
+      </label>
+      <label className={lbl}>
+        Copy to (comma-separated)
+        <input value={v.orderCc.join(", ")} onChange={(e) => set("orderCc", e.target.value.split(","))} inputMode="email" className={input} />
+      </label>
       <label className={lbl}>
         Phone (the order desk calls it)
         <input value={v.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" className={input} placeholder="340 1234" />
@@ -359,6 +384,8 @@ export default function Setup() {
                   <span className="mt-1 block text-[13.5px] text-mist">
                     {v.dropPoints.map((d) => (d === "trellis_bay_barge" ? "Trellis Bay barge" : "Speedy's")).join(" + ")} ·{" "}
                     {DAYS.filter(({ d }) => v.deliveryDays.includes(d)).map((x) => x.label).join(" ")} · minimum {v.minimumOrder ? usd(v.minimumOrder) : "none"}
+                    {v.lateOrders ? ` · late additions until ${friendlyTime(plannerSettings.lateOrdersUntil)}` : ""}
+                    {v.closedOnHolidays ? " · closed on holidays" : ""}
                   </span>
                   {!vendorChecklist(v, v).ready && (
                     <span className="block text-[13.5px] font-semibold text-coral">

@@ -40,7 +40,7 @@ function memoryStore(): Store {
 
 async function scenario(svc: MarketService) {
   const actor = { who: "Chef Marco" };
-  vi.setSystemTime(new Date("2026-11-30T16:00:00Z"));
+  vi.setSystemTime(new Date("2026-11-30T13:00:00Z"));
   const { vendorOrders } = await svc.placeOrder(
     { propertyId: "saba-rock", deliveryDate: "2026-12-01", lines: [{ productId: "rw-limes", qty: 2 }, { productId: "gf-mahi-frozen", qty: 2 }, { productId: "gf-lamb", qty: 6 }, { productId: "fd-croissant", qty: 3 }], notes: { riteway: "Ripe please" } },
     "Chef Marco",

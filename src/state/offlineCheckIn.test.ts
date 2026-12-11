@@ -8,7 +8,7 @@ afterAll(() => vi.useRealTimers());
 
 async function deliveredToSabaRock() {
   await mockRepo.resetDemo();
-  vi.setSystemTime(new Date("2026-11-30T16:00:00Z"));
+  vi.setSystemTime(new Date("2026-11-30T13:00:00Z"));
   const { order, vendorOrders } = await mockRepo.placeOrder({ propertyId: "saba-rock", deliveryDate: "2026-12-01", lines: [{ productId: "rw-limes", qty: 2 }], notes: {} }, "Chef Marco");
   const input = draftConfirmation(vendorOrders[0]);
   input.boxesPacked = 2;

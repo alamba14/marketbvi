@@ -3,7 +3,7 @@
 // kitchen checks in line by line; problems become credit requests.
 // Pure rules — no I/O.
 import { pendingCount, lineToSend } from "./answers";
-import { eveningBefore, formatDay, friendlyTime, tortolaInstant } from "./dates";
+import { orderDay, formatDay, friendlyTime, tortolaInstant } from "./dates";
 import { cents } from "./money";
 import { paySettings, deliverySettings, plannerSettings } from "./settings";
 import type { BoxCheckpoint, CheckIn, CheckInLine, CheckInReason, CreditRequest, PlannedShipment, Product, Stage, VendorOrder, VendorOrderStatus } from "./types";
@@ -72,10 +72,10 @@ export function canDrop(vo: VendorOrder): boolean {
   return (vo.status === "confirmed" || vo.status === "confirmed_with_changes") && pendingCount(vo) === 0 && nextStage(vo) === "dropped" && packedCount(vo) > 0;
 }
 
-/** A drop can be recorded from the evening before the delivery (orders close at 6 pm), never days early. */
-export const dropOpensAt = (vo: VendorOrder) => tortolaInstant(eveningBefore(vo.shipment.deliveryDate), plannerSettings.orderCutoff);
+/** A drop can be recorded from the order day (the weekday before delivery), never days early. */
+export const dropOpensAt = (vo: VendorOrder) => tortolaInstant(orderDay(vo.shipment.deliveryDate), plannerSettings.orderCutoff);
 /** What the server enforces: never before the day before delivery (the vendor's screen keeps the 6 pm rule above). */
-export const earliestDrop = (vo: VendorOrder) => tortolaInstant(eveningBefore(vo.shipment.deliveryDate), "00:00");
+export const earliestDrop = (vo: VendorOrder) => tortolaInstant(orderDay(vo.shipment.deliveryDate), "00:00");
 
 export interface ChainStep {
   stage: Stage;

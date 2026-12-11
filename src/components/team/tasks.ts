@@ -1,8 +1,8 @@
 // Order desk tasks (design B v8–v10): one list of everything the team has to do,
 // with a priority, a time limit and the steps to fix it when something doesn't work.
 // Built from the same data as every other screen; actions call MarketRepo.
-import { answerDeadline, pendingCount } from "@/domain/answers";
-import { addDays, eveningBefore, formatDay, friendlyTime, todayISO, tortolaInstant } from "@/domain/dates";
+import { answerDeadline, pendingCount, ruleName } from "@/domain/answers";
+import { addDays, formatDay, friendlyTime, todayISO, tortolaInstant } from "@/domain/dates";
 import { arrivedAt, nextStage, readyToCheckIn } from "@/domain/delivery";
 import { usd } from "@/domain/money";
 import { routeLabel } from "@/domain/planner";
@@ -87,7 +87,7 @@ export function buildTasks(d: TeamData): Task[] {
     const first = [...xs].sort((a, b) => a.shipment.deliveryDate.localeCompare(b.shipment.deliveryDate))[0];
     T.push({
       k: `conf-${vid}`, kind: "confirm", block: "confirm", vendorId: vid, vos: xs, orderIds: orderIds(xs),
-      due: tortolaInstant(eveningBefore(first.shipment.deliveryDate), plannerSettings.vendorConfirmBy),
+      due: new Date(first.confirmBy),
       title: `${vName(vid)} hasn't confirmed`,
       sub: xs.map((v) => `${v.orderId} for ${pName(v.propertyId)}`).join(", "),
     });
@@ -301,13 +301,13 @@ export function play(kind: Kind): Play {
       return { limit: `Vendor confirms by ${ft(plannerSettings.vendorConfirmBy)}`, miss: "The vendor may not pack, and the chef only finds out at delivery.", steps: [
         { w: ft(plannerSettings.orderDeskCallAt), txt: "Call the vendor. If they confirm on the phone, tap Confirmed by phone.", b: "Confirmed by phone", f: "confirmByPhone", call: true },
         { w: "8:45 pm", txt: "Still nothing: tell the chef these items are at risk, so the kitchen can plan around them.", b: "Tell the chef", f: "riskChef" },
-        { w: "9:00 pm", txt: "No answer by 9: move this vendor's part to the day after. The chef can still buy it from another vendor tonight.", b: "Move to the day after", f: "nextDay" },
+        { w: ft(plannerSettings.chefCallAt), txt: `No answer by ${ft(plannerSettings.chefCallAt)}: move this vendor's part to the day after. The chef can still buy it from a vendor that takes late additions until ${ft(plannerSettings.lateOrdersUntil)}.`, b: "Move to the day after", f: "nextDay" },
       ] };
     case "answer":
       return { limit: `Chef answers by ${ft(plannerSettings.changesAnswerBy)}`, miss: "Vendors start packing in the morning without an answer.", steps: [
         { w: "Now", txt: "Send the chef a reminder in the app.", b: "Remind the chef", f: "remindChef" },
         { w: ft(plannerSettings.chefCallAt), txt: "Call the kitchen and go through the changes together.", b: "Answer with the chef", f: "answerWithChef" },
-        { w: ft(plannerSettings.changesAnswerBy), txt: "No answer: apply the rule. Available items go, swaps and price rises are declined, a new day is accepted.", b: "Apply the 9:30 rule", f: "rule" },
+        { w: ft(plannerSettings.changesAnswerBy), txt: "No answer: apply the rule. Available items go, swaps and price rises are declined, a new day is accepted.", b: `Apply the ${ruleName()}`, f: "rule" },
       ] };
     case "drops":
       return { limit: `Drop at Speedy's, Road Town by ${s.dropBy} for the ${s.sails} sailing (Trellis Bay by ${barge.dropBy} for the barge)`, miss: `Boxes miss the sailing. The next one is ${ft(plannedSailings.backupRoadTown.sails)}, Gun Creek about 2:35.`, steps: [
@@ -394,7 +394,7 @@ export const SCENARIOS: [Kind, string][] = [
 export type StageKey = "confirm" | "changes" | "pack" | "depart" | "arrive" | "checkin" | "settle";
 export const STAGES: { k: StageKey; n: string; sh: string; who: string; when: string; watch: string[] }[] = [
   { k: "confirm", n: "Vendors confirm", sh: "Confirm", who: "Vendors", when: `by ${ft(plannerSettings.vendorConfirmBy)} the night before; we call at ${ft(plannerSettings.orderDeskCallAt)}`, watch: ["Every vendor said yes", "Shorts flagged to the chef", "Boxes packed stated"] },
-  { k: "changes", n: "Chef answers changes", sh: "Changes", who: "Chef", when: `by ${ft(plannerSettings.changesAnswerBy)}, then the 9:30 rule`, watch: ["What's short, swapped or repriced", "Value at stake", "Only agreed items go"] },
+  { k: "changes", n: "Chef answers changes", sh: "Changes", who: "Chef", when: `by ${ft(plannerSettings.changesAnswerBy)}, then the ${ruleName()}`, watch: ["What's short, swapped or repriced", "Value at stake", "Only agreed items go"] },
   { k: "pack", n: "Pack and drop", sh: "Pack, drop", who: "Vendors", when: `drop by ${speedys.normal.dropBy} at Speedy's or Trellis Bay`, watch: ["Drop place and time", "Boxes packed", "Chilled goods in coolers"] },
   { k: "depart", n: "Ferry or barge out", sh: "Sailing", who: "Order desk", when: `${speedys.normal.sails} sailing; barge about ${barge.departs}`, watch: ["Receipt count matches the drop", "ETA sent to each property", "Backup sailing ready"] },
   { k: "arrive", n: "Last mile", sh: "Last mile", who: "Driver and property", when: `Spanish Town ${speedys.normal.spanishTown}; Gun Creek ${speedys.normal.gunCreek}, wait ${deliverySettings.gunCreekWaitMinutes} min`, watch: ["Count at each hand-over", "Name and photo of who took it", "Boxes in the cooler"] },

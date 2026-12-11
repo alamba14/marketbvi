@@ -617,6 +617,108 @@ create table if not exists product_images (
 );
 alter table product_images enable row level security; -- read only through the app's server
 
+-- ════════ 0016_photo_suggestions.sql ════════
+-- 0016 Photos by name (founder, 8/12). For products with no barcode (or none found by barcode), the 5-minute job
+-- searches Open Food Facts by name and keeps its best match here; a MarketBVI admin says "right photo" or "wrong"
+-- before anything shows in the app. One row per product, so a product is searched once.
+create table if not exists photo_suggestions (
+  product_id    text primary key references products (id) on delete cascade,
+  status        text not null check (status in ('open', 'yes', 'no', 'nomatch')),
+  code          text,             -- Open Food Facts product code of the suggestion
+  off_name      text,
+  off_brand     text,
+  off_quantity  text,
+  image_url     text,             -- https://images.openfoodfacts.org/... (preview while reviewing)
+  score         real,
+  searched_at   timestamptz not null default now(),
+  answered_at   timestamptz,
+  answered_by   text
+);
+create index if not exists photo_suggestions_open on photo_suggestions (status, score desc);
+alter table photo_suggestions enable row level security; -- read only through the app's server
+
+-- ════════ 0017_vendor_products.sql ════════
+-- 0017 Vendors keep their own products (founder, 8/12). A removed product is hidden from kitchens but kept,
+-- so past orders, statements and My list still read; adding the same code again brings it back.
+-- Every change a vendor (or the order desk) makes is logged; price rises over 20% are flagged for the order desk.
+alter table products add column if not exists removed_at timestamptz;
+
+create table if not exists product_changes (
+  id          bigserial primary key,
+  product_id  text not null references products (id) on delete cascade,
+  vendor_id   text not null references vendors (id),
+  kind        text not null check (kind in ('added', 'changed', 'removed', 'back')),
+  before      jsonb,
+  after       jsonb,
+  big_rise    boolean not null default false,
+  by_user     text,
+  by_name     text,
+  at          timestamptz not null default now()
+);
+create index if not exists product_changes_rises on product_changes (big_rise, at desc);
+create index if not exists product_changes_vendor on product_changes (vendor_id, at desc);
+alter table product_changes enable row level security; -- read only through the app's server
+
+-- ════════ 0018_whatsapp_templates.sql ════════
+-- 0018 WhatsApp templates (founder, 9/12). One Meta "utility" template per alert kind, created at Twilio from the
+-- Texts sent screen. Its Twilio id (HX…) and Meta's answer are kept here; an approved template is used for
+-- WhatsApp alerts, and until then WhatsApp alerts are tried as plain messages, then sent by text if refused.
+create table if not exists whatsapp_templates (
+  kind        text primary key,
+  content_sid text not null,
+  status      text not null default 'created', -- created | pending | approved | rejected | paused | error
+  reason      text,
+  updated_at  timestamptz not null default now()
+);
+alter table whatsapp_templates enable row level security; -- read only through the app's server
+
+-- ════════ 0019_vendor_order_rules.sql ════════
+-- 0019 · One standard ordering day for every vendor (founder, 11/12/2026), from the vendors' answers of 9/12.
+-- Kitchens order by 10 am the weekday before delivery; the order desk sends each vendor its combined order at 10:30;
+-- vendors confirm by 1 pm; chefs answer changes by 3 pm (times in settings.ts). Vendors that take late additions
+-- accept them until 2 pm on the same delivery. Vendors closed on public holidays don't deliver on them.
+
+alter table vendors add column late_orders boolean not null default false;
+alter table vendors add column closed_on_holidays boolean not null default false;
+alter table vendors add column order_email text;                       -- where the order desk sends orders
+alter table vendors add column order_cc text[] not null default '{}';
+
+-- ── Live vendors: their answers (no-op where a vendor doesn't exist, e.g. in tests) ──────────────────────
+update vendors set delivery_days = '{1,2,3,4,5}', drop_points = '{speedys_road_town,trellis_bay_barge}', minimum_order = 0,
+  order_email = 'wholesale.kmarks@gmail.com'
+  where id = 'k-marks';
+
+update vendors set delivery_days = '{1,2,3,4,5,6}', drop_points = '{speedys_road_town,trellis_bay_barge}', minimum_order = 0,
+  closed_on_holidays = true, order_email = 'provisioning@caribbeancellars.com',
+  order_cc = '{odalis.hogan@caribbeancellars.com,celicha.stoddard@caribbeancellars.com,corders@caribbeancellars.com}'
+  where id = 'caribbean-cellars';
+
+update vendors set delivery_days = '{1,2,3,4,5,6}', drop_points = '{speedys_road_town}', minimum_order = 150, late_orders = true,
+  order_email = 'provisioning@gourmetfoodsbvi.com'
+  where id = 'gourmet-foods';
+
+update vendors set delivery_days = '{1,2,3,4,5,6}', minimum_order = 0, closed_on_holidays = true,
+  order_email = 'tamara@supavalufoodservice.com', order_cc = '{vgsales@supavalufoodservice.com}'
+  where id = 'supa-valu';
+
+update vendors set delivery_days = '{1,2,3,4,5,6}', drop_points = '{speedys_road_town,trellis_bay_barge}', minimum_order = 0,
+  late_orders = true, phone = '+12843403615', order_email = 'menna@bvigin.com', order_cc = '{contact@botellabvi.com}'
+  where id = 'botella';
+
+update vendors set delivery_days = '{1,2,3,4,5,6}', drop_points = '{speedys_road_town}', minimum_order = 150, late_orders = true,
+  order_email = 'orders@ticobvi.com', order_cc = '{anne@ticobvi.com}'
+  where id = 'tico';
+
+-- French Deli asked for 2 days' notice; founder 11/12: it moves to the standard day like everyone else (to confirm with them).
+update vendors set minimum_order = 0, order_email = 'wholesale@frenchdelibvi.com',
+  order_cc = '{remi.craquelin@frenchdelibvi.com,sebastien.craquelin@frenchdelibvi.com}'
+  where id = 'french-deli';
+
+-- "Mr Fish" is Sea World. No answers yet: contacts only.
+update vendors set name = 'Sea World (Mr Fish)', phone = '+12845429196',
+  order_email = 'jr.nobles@seaworldpr.com', order_cc = '{anthony.bridgewater@seaworldpr.com}'
+  where id = 'mr-fish';
+
 -- ════════ seed.sql ════════
 -- Generated by scripts/gen-seed-sql.mts from src/data/mock/seed.ts — do not edit by hand.
 -- DEMO data: prices are public retail, properties are pilot targets (not signed), bank accounts are fake and masked.

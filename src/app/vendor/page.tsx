@@ -1,14 +1,14 @@
 "use client";
 import { TourLink } from "@/components/TourLink";
 import { ContactUs } from "@/components/ContactUs";
-// Vendor Today (design B): "N things to do" — pack and confirm by 8 pm, then drop off.
+// Vendor Today (design B): "N things to do" — confirm by 1 pm the weekday before, then pack and drop off.
 import { qtyUnit } from "@/domain/words";
 import Link from "next/link";
 import { ProductIcon } from "@/components/ProductIcon";
 import { DropOff } from "@/components/vendor/DropOff";
 import { Chevron, Empty, Pill, Screen, SectionLabel, Title, cx } from "@/components/ui";
 import { finalGoods, pendingCount } from "@/domain/answers";
-import { countdown, eveningBefore, formatDay, friendlyTime } from "@/domain/dates";
+import { countdown, orderDay, formatDay, friendlyTime } from "@/domain/dates";
 import { creditAnswerBy, nextStage } from "@/domain/delivery";
 import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
@@ -101,7 +101,7 @@ export default function VendorToday() {
                 <Pill tone="mango">Answering {pendingCount(vo)}</Pill>
               </div>
               <p className="mt-0.5 text-[14.5px] text-mist">
-                The kitchen answers by {friendlyTime(plannerSettings.changesAnswerBy)} {formatDay(eveningBefore(vo.shipment.deliveryDate))}, then pack what they agreed and drop for {formatDay(vo.shipment.deliveryDate)}.
+                The kitchen answers by {friendlyTime(plannerSettings.changesAnswerBy)} {formatDay(orderDay(vo.shipment.deliveryDate))}, then pack what they agreed and drop for {formatDay(vo.shipment.deliveryDate)}.
               </p>
             </Link>
           ))}

@@ -55,6 +55,13 @@ export interface Vendor {
   accountMasked: string;
   /** Rehearsal vendor: sells only to test kitchens, hidden from real users. */
   test?: boolean;
+  /** Takes additions after the 10 am cutoff, until plannerSettings.lateOrdersUntil, on the same delivery (founder, 11/12). */
+  lateOrders?: boolean;
+  /** Closed on BVI public holidays: no deliveries those days. */
+  closedOnHolidays?: boolean;
+  /** Where the order desk sends this vendor's combined order, as it would any customer's. */
+  orderEmail?: string;
+  orderCc?: string[];
 }
 
 export interface Product {
@@ -110,6 +117,8 @@ export interface PlannedShipment {
   note: string | null;
   /** True when this vendor can't serve this property at all. */
   excluded: boolean;
+  /** Excluded because this vendor's orders for the day have closed: the chef removes it or picks another day. */
+  tooLate?: boolean;
 }
 
 export interface Charges {
@@ -147,7 +156,7 @@ export type LineChange =
 
 export type AnswerChoice = "fine" | "find_elsewhere" | "accept" | "decline" | "dont_send";
 
-/** The chef's answer to one change (flow 3). auto = applied by the 9:30 rule. */
+/** The chef's answer to one change (flow 3). auto = applied by the no-answer rule. */
 export interface LineAnswer {
   choice: AnswerChoice;
   by: string;
@@ -325,7 +334,7 @@ export interface VendorOrder {
   shipment: PlannedShipment;
   lines: OrderLine[];
   note: string;
-  confirmBy: string; // ISO timestamp (8 pm the evening before delivery)
+  confirmBy: string; // ISO timestamp (1 pm the weekday before delivery; 2:30 pm for a late addition)
   confirmedAt: string | null;
   confirmedBy: string | null;
   boxesPacked: number | null;

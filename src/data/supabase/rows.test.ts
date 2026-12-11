@@ -24,7 +24,7 @@ function asFromPg(row: Record<string, unknown>): Record<string, unknown> {
 let db: DB;
 beforeAll(async () => {
   // A month in the life of one order: changes, answers, a new day, delivery, check-in, credits, charges, pay run.
-  vi.setSystemTime(new Date("2026-11-30T16:00:00Z"));
+  vi.setSystemTime(new Date("2026-11-30T13:00:00Z"));
   await mockRepo.resetDemo();
   const { vendorOrders } = await mockRepo.placeOrder(
     { propertyId: "saba-rock", deliveryDate: "2026-12-01", lines: [{ productId: "rw-limes", qty: 2 }, { productId: "gf-mahi-frozen", qty: 2 }, { productId: "gf-lamb", qty: 6 }, { productId: "fd-croissant", qty: 3 }], notes: { riteway: "Ripe please" } },

@@ -26,7 +26,7 @@ import {
   dayWord,
   formatDay,
   friendlyTime,
-  eveningBefore,
+  orderDay,
 } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import {
@@ -35,6 +35,8 @@ import {
   orderCutoff,
   planOrder,
   routeLabel,
+  lastCallFor,
+  earliestDeliveryDate,
 } from "@/domain/planner";
 import { feeSettings, plannerSettings } from "@/domain/settings";
 import { useCart, useSession } from "@/state/stores";
@@ -81,14 +83,15 @@ export default function CartPage() {
   }, []);
 
   const days = useMemo(() => deliveryDayOptions(now), [now]);
-  // The day the buyer picked stays picked. If its orders close (6 pm the evening before) while the cart is
+  // The day the buyer picked stays picked. If its orders close (10 am, or 2 pm for late additions) while the cart is
   // open, say so and block Send until they pick another day — never switch days silently.
   const picked = cart?.deliveryDate ?? null;
   const closedDay = picked && !days.includes(picked) ? picked : null;
-  const day = picked && !closedDay ? picked : (closedDay ?? days[0]);
+  const standardDay = earliestDeliveryDate(now);
+  const day = picked && !closedDay ? picked : (closedDay ?? standardDay);
   useEffect(() => {
-    if (cart && !cart.deliveryDate) setDay(propertyId, days[0]);
-  }, [cart, days, propertyId, setDay]);
+    if (cart && !cart.deliveryDate) setDay(propertyId, standardDay);
+  }, [cart, standardDay, propertyId, setDay]);
 
   // A product the vendor removed since it went in the cart: taken out, and said so once.
   const known = useMemo(() => new Set(products.map((p) => p.id)), [products]);
@@ -104,9 +107,9 @@ export default function CartPage() {
   const plan = useMemo(
     () =>
       property && products.length
-        ? planOrder({ property, vendors, products, lines, requestedDate: day, earlier })
+        ? planOrder({ property, vendors, products, lines, requestedDate: day, earlier, now })
         : null,
-    [property, vendors, products, lines, day, earlier],
+    [property, vendors, products, lines, day, earlier, now],
   );
 
   const sharesTrip = !!plan?.shipments.some(
@@ -158,7 +161,10 @@ export default function CartPage() {
   ];
   // Days whose service charge is the minimum, not the percentage: say so in the label.
   const minimumDays = plan.charges.filter((d) => d.charges.goods > 0 && d.charges.serviceCharge === feeSettings.serviceMinimum && d.charges.goods * d.charges.serviceRate < feeSettings.serviceMinimum);
-  const cutoff = orderCutoff(day);
+  // After 10 am a day can still be open for late additions (only vendors that take them, until 2 pm).
+  const lateWindow = !closedDay && now >= orderCutoff(day);
+  const cutoff = lateWindow ? lastCallFor(day) : orderCutoff(day);
+  const lateNames = vendors.filter((v) => v.lateOrders && !v.test).map((v) => v.name);
   const shortfalls = minimumShortfalls(plan.shipments, vendors);
 
   async function send() {
@@ -232,15 +238,22 @@ export default function CartPage() {
       <p className="mt-2.5 text-[14px] text-mist">
         {closedDay ? (
           <b className="font-semibold text-coral">
-            Orders for {formatDay(closedDay)} closed at{" "}
-            {friendlyTime(plannerSettings.orderCutoff)}. Pick another day.
+            Orders for {formatDay(closedDay)} have closed. Pick another day.
           </b>
         ) : (
-          <>
-            Order by {friendlyTime(plannerSettings.orderCutoff)}{" "}
-            {formatDay(eveningBefore(day))},{" "}
-            <b className="font-semibold text-ink">{countdown(cutoff, now)}</b>
-          </>
+          lateWindow ? (
+            <>
+              Late additions only, until {friendlyTime(plannerSettings.lateOrdersUntil)}
+              {lateNames.length ? ` (${lateNames.join(", ")})` : ""},{" "}
+              <b className="font-semibold text-ink">{countdown(cutoff, now)}</b>
+            </>
+          ) : (
+            <>
+              Order by {friendlyTime(plannerSettings.orderCutoff)}{" "}
+              {formatDay(orderDay(day))},{" "}
+              <b className="font-semibold text-ink">{countdown(cutoff, now)}</b>
+            </>
+          )
         )}
       </p>
 

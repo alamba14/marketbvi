@@ -1,6 +1,6 @@
 "use client";
 // Stand-in for server scheduled jobs while we run on dummy data: every 30 s,
-// apply anything that is due (today: the 9:30 rule). With Supabase this moves
+// apply anything that is due (today: the no-answer rule). With Supabase this moves
 // to a scheduled function and this component is deleted.
 import { useEffect } from "react";
 import { getRepo } from "@/data/repo";
