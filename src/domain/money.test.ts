@@ -25,9 +25,17 @@ describe("money (developer brief §3.4 worked example)", () => {
     expect(c.total).toBe(505.08);
   });
 
-  it("orders over $3,000 pay 12% on the whole order", () => {
-    expect(serviceCharge(4000)).toBe(480);
-    expect(serviceCharge(3000)).toBe(450); // exactly $3,000 is not "over"
+  it("15% on every order (founder 13/12: no 12% for large orders), so a short never raises the rate", () => {
+    expect(serviceCharge(4000)).toBe(600);
+    expect(serviceCharge(3000)).toBe(450);
+    expect(serviceCharge(3192)).toBe(478.8);
+    expect(serviceCharge(2856)).toBe(428.4); // after a short: lower, never higher
+  });
+
+  it("a large-order rate still works if it comes back as a setting", () => {
+    const withLarge = { ...feeSettings, serviceRateLarge: 0.12 };
+    expect(serviceCharge(4000, withLarge)).toBe(480);
+    expect(serviceCharge(3000, withLarge)).toBe(450); // exactly $3,000 is not "over"
   });
 
   it("$10 minimum service charge", () => {

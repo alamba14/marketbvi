@@ -4,7 +4,9 @@
 
 export const feeSettings = {
   serviceRate: 0.15,
-  serviceRateLarge: 0.12,
+  // Founder 13/12: 15% on every order for now — no lower rate for large orders (was 12% over $3,000). Kept as a
+  // setting so a large-order rate can come back without code changes.
+  serviceRateLarge: 0.15 as number,
   largeOrderThreshold: 3000, // goods over this → serviceRateLarge on the whole order
   serviceMinimum: 10,
   gunCreekBase: 35,
@@ -60,6 +62,15 @@ export const publicHolidays: Record<string, string> = {
   "2027-08-04": "Emancipation Wednesday",
   "2027-10-18": "Heroes and Foreparents Day",
   "2027-11-22": "Great March of 1949",
+};
+
+/**
+ * Days the order desk and Speedy's don't work (founder, 13/12): no deliveries, and no ordering, confirming or
+ * answering on them — the order day moves to the working day before. Add more as the founder decides.
+ */
+export const marketClosedDays: Record<string, string> = {
+  "2026-12-25": "Christmas Day",
+  "2026-12-26": "the day after Christmas",
 };
 
 export const speedys = {

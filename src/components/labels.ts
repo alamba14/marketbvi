@@ -18,6 +18,7 @@ export const categoryLabel: Record<Category, string> = {
 /** Shown on the "i" next to Service charge (founder, 8/12: the rate isn't in the label). From the fee settings. */
 export function serviceInfo(extra?: string): string {
   const f = feeSettings;
-  const base = `MarketBVI's service charge: ${Math.round(f.serviceRate * 100)}% of the goods (${Math.round(f.serviceRateLarge * 100)}% on orders over ${usd(f.largeOrderThreshold).replace(".00", "")}), at least ${usd(f.serviceMinimum).replace(".00", "")} per delivery day. Vendors pay no commission.`;
+  const large = f.serviceRateLarge !== f.serviceRate ? ` (${Math.round(f.serviceRateLarge * 100)}% on orders over ${usd(f.largeOrderThreshold).replace(".00", "")})` : "";
+  const base = `MarketBVI's service charge: ${Math.round(f.serviceRate * 100)}% of the goods${large}, at least ${usd(f.serviceMinimum).replace(".00", "")} per delivery day. Vendors pay no commission.`;
   return extra ? `${base} ${extra}` : base;
 }

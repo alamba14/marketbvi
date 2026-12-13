@@ -20,6 +20,10 @@ export const vendors: Vendor[] = [
   { id: "tico", name: "TICO", short: "TI", dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [1, 2, 3, 4, 5], minimumOrder: 150, phone: "+1 284 494 2211", bankName: "CIBC FirstCaribbean", accountMasked: "•••• 5520" },
   { id: "french-deli", name: "The French Deli", short: "FD", dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "+1 284 346 2195", bankName: "FirstBank", accountMasked: "•••• 7719" },
   { id: "steakation", name: "Steakation", short: "ST", dropPoints: ["speedys_road_town", "trellis_bay_barge"], deliveryDays: [2, 4, 6], minimumOrder: 100, phone: "+1 284 394 1130", bankName: "Republic Bank", accountMasked: "•••• 2290" },
+  // Vendors that deliver on Virgin Gorda themselves (founder 13/12: in the demo so the desk can rehearse the route).
+  // No late additions for now.
+  { id: "supa-valu", name: "Supa Valu", short: "SV", dropPoints: ["vendor_virgin_gorda"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "+1 284 494 3600", bankName: "FirstBank", accountMasked: "•••• 4416", closedOnHolidays: true },
+  { id: "rtw", name: "RTW (Rite Way Virgin Gorda)", short: "RV", dropPoints: ["vendor_virgin_gorda"], deliveryDays: [3, 5], minimumOrder: 0, phone: "+1 284 495 5555", bankName: "Republic Bank", accountMasked: "•••• 6602", ownDeliveryEta: "13:30" },
 ];
 
 const p = (
@@ -65,6 +69,15 @@ export const products: Product[] = [
   p("st-filet", "steakation", "Beef filet, centre cut", "meat", "per lb", "lb", 38, { catchWeight: true }),
   p("st-burgers", "steakation", "Burger patties 6 oz", "meat", "Case 40", "case", 96),
   p("st-pork", "steakation", "Pork belly", "meat", "per lb", "lb", 9.5, { catchWeight: true, availability: "low" }),
+  // Supa Valu (delivers on Virgin Gorda itself)
+  p("sv-rice", "supa-valu", "Parboiled rice", "dry", "Bag 50 lb", "bag", 38, { heavy: true }),
+  p("sv-oil", "supa-valu", "Vegetable oil", "dry", "Jug 35 lb", "jug", 52, { heavy: true }),
+  p("sv-water", "supa-valu", "Bottled water 16.9 oz", "beverage", "Case of 24", "case", 9.5),
+  p("sv-foil", "supa-valu", "Aluminium foil 18 in", "supplies", "Roll 500 ft", "roll", 34),
+  // RTW (Rite Way Virgin Gorda, delivers itself on Wednesdays and Fridays)
+  p("rv-milk", "rtw", "Whole milk", "dairy", "Gallon", "gallon", 9.25),
+  p("rv-bananas", "rtw", "Bananas", "produce", "per lb", "lb", 1.29, { catchWeight: true }),
+  p("rv-coke", "rtw", "Coca-Cola 12 oz cans", "beverage", "Case of 24", "case", 24),
 ];
 
 

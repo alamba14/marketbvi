@@ -112,24 +112,23 @@ describe("moving never charges the buyer twice", () => {
   });
 });
 
-describe("every car run to Gun Creek is charged (founder 11/12)", () => {
+describe("extra runs from a move are covered by MarketBVI (founder 13/12)", () => {
   const transport = async (orderId: string) => (await mockRepo.listCardCharges("saba-rock")).filter((c) => c.kind === "transport" && c.orderId === orderId);
 
-  it("a vendor moved to another day while the car still runs today: the extra run is charged", async () => {
+  it("a vendor moved to another day while the car still runs today: the kitchen isn't charged, the cost is logged", async () => {
     const { orderId, vos } = await placed(true);
     for (const v of vos) await confirm(v);
     await mockRepo.moveShipment(vos[1].id, { kind: "next_day" }, desk);
-    const [t] = await transport(orderId);
-    expect(t).toMatchObject({ deliveryDate: "2026-12-02", gunCreek: 35, freight: 0, service: 0, amount: 35, status: "charged" });
+    expect(await transport(orderId)).toEqual([]);
     const order = (await mockRepo.getOrder("saba-rock", orderId))!.order;
-    expect(order.events.at(-1)!.text).toMatch(/Extra run to Gun Creek for .*\$35\.00 charged/);
+    expect(order.events.at(-1)!.text).toMatch(/Extra run to Gun Creek for .*\$35\.00, covered by MarketBVI/);
   });
 
-  it("a later sailing the same day is another run too", async () => {
+  it("a later sailing the same day: also covered by MarketBVI", async () => {
     const { orderId, vos } = await placed(true);
     for (const v of vos) await confirm(v);
     await mockRepo.moveShipment(vos[1].id, { kind: "sailing", to: "backupRoadTown" }, desk);
-    expect((await transport(orderId)).map((c) => c.deliveryDate)).toEqual(["2026-12-01"]);
+    expect(await transport(orderId)).toEqual([]);
   });
 
   it("the whole order moves: one run, no extra charge", async () => {

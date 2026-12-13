@@ -1,7 +1,7 @@
 // The delivery planner. The buyer picks a day; this decides, per vendor,
 // which day it really arrives, how it travels and what it costs.
 // Rules: docs/SCOPE.md and the developer brief §2.4.
-import { addDays, formatDay, formatTime, todayISO, tortolaInstant, weekdayOf, orderDay } from "./dates";
+import { addDays, formatDay, formatTime, todayISO, tortolaInstant, weekdayOf, orderDay, marketClosedOn } from "./dates";
 import { computeCharges, cents } from "./money";
 import { barge, plannerSettings, publicHolidays, speedys, vendorOwnDelivery } from "./settings";
 import type { CartLine, DayCharges, PlannedShipment, Product, Property, Vendor, VendorOrder } from "./types";
@@ -11,19 +11,22 @@ type Settings = typeof plannerSettings;
 /** First delivery day (never Sunday) whose 6 pm cutoff hasn't passed. Monday's cutoff is Saturday. */
 export function earliestDeliveryDate(now: Date = new Date(), s: Settings = plannerSettings): string {
   let d = addDays(todayISO(now), 1);
-  while (weekdayOf(d) === 0 || now >= orderCutoff(d, s)) d = addDays(d, 1);
+  while (!isDeliveryDay(d) || now >= orderCutoff(d, s)) d = addDays(d, 1);
   return d;
 }
+
+/** Monday to Saturday, except days MarketBVI doesn't work (settings.marketClosedDays). */
+export const isDeliveryDay = (iso: string): boolean => weekdayOf(iso) !== 0 && !marketClosedOn(iso);
 
 /** Delivery days offered as chips: Mon–Sat (Speedy's cargo days), from the earliest open date — plus any day still in its late window. */
 export function deliveryDayOptions(now: Date = new Date(), count = 6): string[] {
   const out: string[] = [];
   // Days still open only for late additions (after 10 am, until 2 pm on their order day) come first.
   for (let d = addDays(todayISO(now), 1); d < earliestDeliveryDate(now); d = addDays(d, 1))
-    if (weekdayOf(d) !== 0 && now < lastCallFor(d)) out.push(d);
+    if (isDeliveryDay(d) && now < lastCallFor(d)) out.push(d);
   let d = earliestDeliveryDate(now);
   while (out.length < count) {
-    if (weekdayOf(d) !== 0) out.push(d);
+    if (isDeliveryDay(d)) out.push(d);
     d = addDays(d, 1);
   }
   return out;

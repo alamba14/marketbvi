@@ -1,6 +1,10 @@
 // America/Tortola is UTC−4 all year (no daylight saving). We use a fixed
 // offset so the logic is identical on the server, in tests and in any browser.
 import type { Weekday } from "./types";
+import { marketClosedDays } from "./settings";
+
+/** A day MarketBVI doesn't work ("Christmas Day"), or null. */
+export const marketClosedOn = (iso: string): string | null => marketClosedDays[iso] ?? null;
 
 const OFFSET_MS = -4 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -80,8 +84,9 @@ export function formatTimestamp(isoTs: string): string {
 export function orderDay(deliveryDate: string): string {
   // The weekday before delivery: orders, confirmations and answers happen Monday to Friday (founder, 11/12).
   // Saturday's and Monday's deliveries are both ordered on Friday.
+  // Days MarketBVI doesn't work (e.g. Christmas) are skipped too: Monday 28/12 is ordered on Thursday 24/12.
   let d = addDays(deliveryDate, -1);
-  while (weekdayOf(d) === 0 || weekdayOf(d) === 6) d = addDays(d, -1);
+  while (weekdayOf(d) === 0 || weekdayOf(d) === 6 || marketClosedOn(d)) d = addDays(d, -1);
   return d;
 }
 

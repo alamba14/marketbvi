@@ -7,6 +7,11 @@
 - Founder: Supabase sign-ups ON; Twilio keys in Vercel; enter each pilot kitchen and vendor (Kitchens and vendors), boat phones, approvers; import trade price lists (Catalog import); QR-invite each person; run the rehearsal before ~10/12.
 - Payments for the pilot (until a processor is chosen): MarketBVI's own charges are recorded in the app and invoiced by hand; vendors are paid by each kitchen's bank from the pay-day file (CSV, accounts masked: the kitchen's accounts person adds them in their bank). Bank-specific file formats once each bank sends a sample.
 
+- [x] (13/12) **Founder decisions on round 5:**
+  1. **15% on every order** — no 12% for orders over $3,000 (`feeSettings.serviceRateLarge` = 15%, kept as a setting); the "i" tip no longer mentions 12%. A short or credit can only lower the service charge now.
+  2. **A move by MarketBVI never charges the kitchen.** The extra Gun Creek run is written in the order's history ("…$35.00, covered by MarketBVI (not charged to the kitchen)"); when a vendor caused it, the founder decides afterwards whether the vendor pays.
+  3. **No work on 25 and 26 December** (`marketClosedDays`): no deliveries those days, and the order day skips them (Monday 28/12 is ordered by 10 am Thursday 24/12). Open: Boxing Day's public holiday is Monday 28/12 and New Year's Day Friday 1/1 — does the desk work those?
+  4. **Supa Valu and RTW in the demo** (deliver on Virgin Gorda themselves; RTW Wednesdays and Fridays, 1:30 pm), no late additions. Shown with no Freight or Transport.
 - [x] (11/12) **Round 5: five testers on every role** (kitchen, vendor, desk/driver/delivery chain, money/pay day/walkthrough, design). Fixed:
   - Never drops items silently: lines a vendor can't deliver (no barge, too late) block Send, with "Remove <vendor>'s items"; the server refuses them too.
   - Home "Order by" uses the first day still open at 10 am; walkthrough cart likewise (was broken 10 am–2 pm).

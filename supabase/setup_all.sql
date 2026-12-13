@@ -785,7 +785,9 @@ insert into vendors (id, name, short, drop_points, delivery_days, minimum_order,
   ('caribbean-cellars', 'Caribbean Cellars', 'CC', '{trellis_bay_barge}', '{1,2,3,4,5,6}', 150, '+1 284 393 4470', 'FirstBank', '3307'),
   ('tico', 'TICO', 'TI', '{speedys_road_town,trellis_bay_barge}', '{1,2,3,4,5}', 150, '+1 284 494 2211', 'CIBC FirstCaribbean', '5520'),
   ('french-deli', 'The French Deli', 'FD', '{speedys_road_town}', '{1,2,3,4,5,6}', 0, '+1 284 346 2195', 'FirstBank', '7719'),
-  ('steakation', 'Steakation', 'ST', '{speedys_road_town,trellis_bay_barge}', '{2,4,6}', 100, '+1 284 394 1130', 'Republic Bank', '2290')
+  ('steakation', 'Steakation', 'ST', '{speedys_road_town,trellis_bay_barge}', '{2,4,6}', 100, '+1 284 394 1130', 'Republic Bank', '2290'),
+  ('supa-valu', 'Supa Valu', 'SV', '{vendor_virgin_gorda}', '{1,2,3,4,5,6}', 0, '+1 284 494 3600', 'FirstBank', '4416'),
+  ('rtw', 'RTW (Rite Way Virgin Gorda)', 'RV', '{vendor_virgin_gorda}', '{3,5}', 0, '+1 284 495 5555', 'Republic Bank', '6602')
 on conflict (id) do nothing;
 
 insert into products (id, vendor_id, name, sku, category, pack, unit, price, catch_weight, heavy, availability) values
@@ -819,5 +821,12 @@ insert into products (id, vendor_id, name, sku, category, pack, unit, price, cat
   ('st-ribeye', 'steakation', 'Ribeye, Angus', 'ST-RIBEYE', 'meat', 'per lb', 'lb', 24.95, true, false, 'in'),
   ('st-filet', 'steakation', 'Beef filet, centre cut', 'ST-FILET', 'meat', 'per lb', 'lb', 38, true, false, 'in'),
   ('st-burgers', 'steakation', 'Burger patties 6 oz', 'ST-BURGERS', 'meat', 'Case 40', 'case', 96, false, false, 'in'),
-  ('st-pork', 'steakation', 'Pork belly', 'ST-PORK', 'meat', 'per lb', 'lb', 9.5, true, false, 'low')
+  ('st-pork', 'steakation', 'Pork belly', 'ST-PORK', 'meat', 'per lb', 'lb', 9.5, true, false, 'low'),
+  ('sv-rice', 'supa-valu', 'Parboiled rice', 'SV-RICE', 'dry', 'Bag 50 lb', 'bag', 38, false, true, 'in'),
+  ('sv-oil', 'supa-valu', 'Vegetable oil', 'SV-OIL', 'dry', 'Jug 35 lb', 'jug', 52, false, true, 'in'),
+  ('sv-water', 'supa-valu', 'Bottled water 16.9 oz', 'SV-WATER', 'beverage', 'Case of 24', 'case', 9.5, false, false, 'in'),
+  ('sv-foil', 'supa-valu', 'Aluminium foil 18 in', 'SV-FOIL', 'supplies', 'Roll 500 ft', 'roll', 34, false, false, 'in'),
+  ('rv-milk', 'rtw', 'Whole milk', 'RV-MILK', 'dairy', 'Gallon', 'gallon', 9.25, false, false, 'in'),
+  ('rv-bananas', 'rtw', 'Bananas', 'RV-BANANAS', 'produce', 'per lb', 'lb', 1.29, true, false, 'in'),
+  ('rv-coke', 'rtw', 'Coca-Cola 12 oz cans', 'RV-COKE', 'beverage', 'Case of 24', 'case', 24, false, false, 'in')
 on conflict (id) do nothing;

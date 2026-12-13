@@ -93,3 +93,17 @@ describe("Speedy's published timetable", () => {
     expect(speedysTimetable.filter((s) => s.from === "Road Town").some((s) => (s.days as readonly number[]).includes(0))).toBe(false); // no Sunday
   });
 });
+
+describe("days MarketBVI doesn't work (founder, 13/12)", () => {
+  it("no deliveries on 25 or 26 December; Monday 28/12 is ordered on Thursday 24/12", async () => {
+    const { orderDay } = await import("./dates");
+    const { deliveryDayOptions, isDeliveryDay } = await import("./planner");
+    expect(isDeliveryDay("2026-12-25")).toBe(false);
+    expect(isDeliveryDay("2026-12-26")).toBe(false);
+    expect(orderDay("2026-12-28")).toBe("2026-12-24");
+    const opts = deliveryDayOptions(new Date("2026-12-23T12:00:00Z"));
+    expect(opts).not.toContain("2026-12-25");
+    expect(opts).not.toContain("2026-12-26");
+    expect(opts[0]).toBe("2026-12-24");
+  });
+});

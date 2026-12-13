@@ -13,7 +13,7 @@ import { paySettings, plannerSettings } from "@/domain/settings";
 import type { CardProcessor } from "./cardProcessor";
 import { nextStage, earliestDrop, answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel, nothingToDeliver } from "@/domain/delivery";
 import { deliverySettings } from "@/domain/settings";
-import { formatDay, formatTime, friendlyTime, todayISO } from "@/domain/dates";
+import { formatDay, formatTime, friendlyTime, todayISO, marketClosedOn } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
 import { moveShipment as planMove } from "@/domain/reroute";
 import { productsFor, worldMismatch } from "@/domain/rehearsal";
@@ -126,6 +126,8 @@ const service: MarketService = {
     if (!property) throw new Error("Unknown property");
     if (property.hold) throw new Error(holdText(property));
     if (!cart.deliveryDate) throw new Error("Pick a delivery day");
+    const shut = marketClosedOn(cart.deliveryDate);
+    if (shut) throw new Error(`MarketBVI doesn't deliver on ${formatDay(cart.deliveryDate)} (${shut}). Pick another day.`);
     if (new Date() >= lastCallFor(cart.deliveryDate)) throw new Error(`Orders for ${formatDay(cart.deliveryDate)} have closed — pick another day`);
     const lines = cart.lines.filter((l) => l.qty > 0);
     if (lines.length === 0) throw new Error("Your order is empty");
@@ -736,9 +738,11 @@ const service: MarketService = {
     // Money: the goods and service are never charged twice. If the old day was already charged, the new day
     // is marked as covered by it (the old charge moves with it when nothing else is left on that day);
     // the weekly adjustment then settles the service charge on what was actually delivered.
-    // Transport (founder 11/12): every car run to Gun Creek is charged. If the car still runs the old trip for
-    // this property and the moved boxes need another run (another day or sailing), that run is charged too.
-    let cardCharges = db.cardCharges;
+    // Transport for the extra run (founder 13/12): a move is made by MarketBVI, so the kitchen is never charged for it.
+    // MarketBVI covers the run; when a vendor caused it, the founder decides afterwards whether that vendor pays.
+    // The cost is written in the order's history so it can be reviewed.
+    const cardCharges0 = db.cardCharges;
+    let cardCharges = cardCharges0;
     const tripOf = (s: VendorOrder["shipment"]) => `${s.deliveryDate}|${s.sailing ?? ""}`;
     const onTrip = (trip: string) =>
       vendorOrders.filter((v) => v.id !== vo.id && v.propertyId === vo.propertyId && v.status !== "removed" && v.shipment.route === "speedys_gun_creek" && tripOf(v.shipment) === trip);
@@ -750,11 +754,7 @@ const service: MarketService = {
       const boxes = vo.boxesPacked ?? vo.shipment.estBoxes;
       const before = onTrip(tripOf(shipment)).reduce((n, v) => n + (v.boxesPacked ?? v.shipment.estBoxes), 0);
       const fee = gunCreekShare(boxes, before);
-      if (fee > 0) {
-        const ch = attemptCharge(db, { id: `TR-${vo.id}-${shipment.deliveryDate}-${(shipment.sailing ?? "").replace(":", "")}-${db.cardCharges.length}`, propertyId: vo.propertyId, kind: "transport", orderId: vo.orderId, deliveryDate: shipment.deliveryDate, service: 0, gunCreek: fee, freight: 0, cardFee: 0, amount: fee, status: "pending", attempts: 0, lastAttemptAt: at }, at);
-        cardCharges = [ch, ...cardCharges];
-        transportEvent = `Extra run to Gun Creek for ${vendor.name}: ${chargeText(ch)}`;
-      }
+      if (fee > 0) transportEvent = `Extra run to Gun Creek for ${vendor.name}: ${usd(fee)}, covered by MarketBVI (not charged to the kitchen)`;
     }
     const oldDay = vo.shipment.deliveryDate;
     const newDay = shipment.deliveryDate;
