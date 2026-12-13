@@ -74,6 +74,7 @@ export const rules: Record<Method, Rule> = {
   getCard: buyerOr(BUYER_MONEY),
   setCard: buyerOr(BUYER_MONEY),
   listCardCharges: (c, a) => (a[0] === undefined ? isTeam(c) : isTeam(c) || atProperty(c, a[0], BUYER_MONEY)),
+  markChargesPaid: team,
   retryCharge: team, // buyers retry through the property-scoped route below (checks the charge's property)
   listPaymentRuns: (c, a) => (a[0] === undefined ? isTeam(c) : isTeam(c) || atProperty(c, a[0], BUYER_MONEY)),
   approvePaymentRun: (c, a) => atProperty(c, a[0], BUYER_MONEY),
@@ -120,6 +121,7 @@ export const actorArg: Partial<Record<Method, number>> = {
   logOrderEvent: 2,
   setCard: 2,
   retryCharge: 1,
+  markChargesPaid: 2,
   runAdjustments: 0,
   decideCredit: 3,
   approvePaymentRun: 2,

@@ -9,12 +9,12 @@ import { Icon } from "@/components/Icon";
 import { IslandMap, mapLeg } from "@/components/IslandMap";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { headline, placeWords } from "@/components/orderText";
-import { Empty, Row, Screen, SectionLabel, Title, InfoLabel } from "@/components/ui";
+import { Empty, Pill, Row, Screen, SectionLabel, Title, InfoLabel } from "@/components/ui";
 import { orderPendingCount, ruleName } from "@/domain/answers";
 import { changeCount } from "@/domain/confirm";
 import { formatDay, friendlyTime, orderDay } from "@/domain/dates";
 import { usd } from "@/domain/money";
-import { plannerSettings } from "@/domain/settings";
+import { paySettings, plannerSettings } from "@/domain/settings";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
@@ -212,9 +212,20 @@ function OrderDetail() {
                 )}
                 {rows.cardFee !== 0 && <Row label="Card fee" value={usd(rows.cardFee)} />}
                 {!ch && (
-                  <Row strong label="On your card" value={usd(rows.total)} />
+                  <Row strong label={paySettings.collectBy === "bank_transfer" ? "To MarketBVI" : "On your card"} value={usd(rows.total)} />
                 )}
-                {ch && ch.status !== "failed" && (
+                {ch && (ch.status === "owed" || ch.status === "paid") && (
+                  <Row
+                    strong
+                    label={
+                      <span className="flex items-center gap-2">
+                        To MarketBVI <Pill tone={ch.status === "paid" ? "palm" : "mango"}>{ch.status === "paid" ? "Paid" : "To pay"}</Pill>
+                      </span>
+                    }
+                    value={usd(rows.total)}
+                  />
+                )}
+                {ch && ch.status !== "failed" && ch.status !== "owed" && ch.status !== "paid" && (
                   <Row
                     strong
                     label={`Charged to ${ch.card}`}

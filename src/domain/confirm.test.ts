@@ -1,9 +1,18 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { paySettings } from "./settings";
 import { mockRepo } from "../data/mock/mockRepo";
 import { vendors } from "../data/mock/seed";
 import { applyConfirmation, confirmUrgency, changeCount, chargesForVendorOrders, confirmedGoods, describeChange, draftConfirmation, newDayOptions, validateConfirmation, weighed } from "./confirm";
 import { gunCreekFee, gunCreekShare } from "./money";
 import type { VendorOrder } from "./types";
+
+// These tests cover card charging; the trial records charges for bank transfer instead (bankTransfer.test.ts).
+beforeAll(() => {
+  paySettings.collectBy = "card";
+});
+afterAll(() => {
+  paySettings.collectBy = "bank_transfer";
+});
 
 const gf = vendors.find((v) => v.id === "gourmet-foods")!;
 const st = vendors.find((v) => v.id === "steakation")!;

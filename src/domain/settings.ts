@@ -115,6 +115,12 @@ export const deliverySettings = {
 };
 
 export const paySettings = {
+  /**
+   * How kitchens pay MarketBVI's charges (founder 11/12): "bank_transfer" for the trial — nothing goes on a card;
+   * every charge is still worked out and recorded the same way (status "owed"), and the order desk marks it paid when
+   * the wire arrives. Switch to "card" when the card processor is connected.
+   */
+  collectBy: "bank_transfer" as "card" | "bank_transfer",
   retryFailedChargeHours: 24,
   pauseOrdersAfterFailedDays: 3, // new orders pause when a card charge has failed this long
   vendorCreditAnswerHours: 48, // after this the order desk decides from the photos

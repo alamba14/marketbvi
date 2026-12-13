@@ -38,7 +38,7 @@ import {
   lastCallFor,
   earliestDeliveryDate,
 } from "@/domain/planner";
-import { feeSettings, plannerSettings } from "@/domain/settings";
+import { feeSettings, paySettings, plannerSettings } from "@/domain/settings";
 import { useCart, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 import type { VendorOrder } from "@/domain/types";
@@ -49,6 +49,7 @@ const lowerRel = (w: string) =>
 const NONE: VendorOrder[] = [];
 
 export default function CartPage() {
+  const byTransfer = paySettings.collectBy === "bank_transfer"; // trial: no card charges (founder 11/12)
   const router = useRouter();
   const session = useSession((s) => s.session)!;
   const propertyId = session.propertyId!;
@@ -450,12 +451,15 @@ export default function CartPage() {
         {feeSettings.cardFeeRate > 0 && (
           <Row label={`Card fee, ${(feeSettings.cardFeeRate * 100).toFixed(1)}%`} value={usd(totals.cardFee)} />
         )}
-        <Row strong label="On your card" value={usd(totals.total)} />
-        <p className="mt-1.5 text-[13.5px] text-mist">
-          You pay the vendors {usd(totals.goods)} from your bank on pay day.{" "}
-          {usd(totals.total)} goes on your card when the vendors confirm, using
-          their confirmed boxes and quantities. Vendors pay no commission.
-        </p>
+        <Row strong label={byTransfer ? "To MarketBVI" : "On your card"} value={usd(totals.total)} />
+        {byTransfer ? (
+          <p className="mt-1.5 text-[13.5px] text-mist">Bank transfer. Final amount set when vendors confirm.</p>
+        ) : (
+          <p className="mt-1.5 text-[13.5px] text-mist">
+            You pay the vendors {usd(totals.goods)} from your bank on pay day. {usd(totals.total)} goes on your card when the vendors confirm,
+            using their confirmed boxes and quantities. Vendors pay no commission.
+          </p>
+        )}
       </section>
 
       {error && (

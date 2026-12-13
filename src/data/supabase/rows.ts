@@ -126,6 +126,7 @@ export const chargeToRow = (c: CardCharge): Row => ({
   id: c.id, property_id: c.propertyId, kind: c.kind, order_id: c.orderId ?? null, delivery_date: c.deliveryDate ?? null, week_of: c.weekOf ?? null,
   covers: c.covers ? JSON.stringify(c.covers) : null, service: c.service, gun_creek: c.gunCreek, freight: c.freight, card_fee: c.cardFee, amount: c.amount, status: c.status,
   attempts: c.attempts, last_attempt_at: c.lastAttemptAt, first_failed_at: c.firstFailedAt ?? null, card: c.card ?? null, processor_ref: c.processorRef ?? null, fail_reason: c.failReason ?? null,
+  paid_at: c.paidAt ?? null, paid_ref: c.paidRef ?? null, paid_by: c.paidBy ?? null,
 });
 export const rowToCharge = (r: Row): CardCharge =>
   clean({
@@ -133,6 +134,7 @@ export const rowToCharge = (r: Row): CardCharge =>
     weekOf: opt(day(r.week_of)), covers: r.covers ? json(r.covers) : undefined, service: num(r.service)!, gunCreek: num(r.gun_creek)!, freight: num(r.freight)!, cardFee: num(r.card_fee)!,
     amount: num(r.amount)!, status: r.status as CardCharge["status"], attempts: num(r.attempts)!, lastAttemptAt: ts(r.last_attempt_at)!, firstFailedAt: opt(ts(r.first_failed_at)),
     card: opt(r.card as string | null), processorRef: opt(r.processor_ref as string | null), failReason: opt(r.fail_reason as string | null),
+    paidAt: opt(ts(r.paid_at)), paidRef: opt(r.paid_ref as string | null), paidBy: opt(r.paid_by as string | null),
   });
 
 export const cardToRow = (propertyId: string, c: CardOnFile): Row => ({ property_id: propertyId, brand: c.brand, last4: c.last4, token: c.token });

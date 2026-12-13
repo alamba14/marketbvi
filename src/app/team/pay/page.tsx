@@ -14,6 +14,7 @@ import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 import { CardsOnFile } from "@/components/team/CardsOnFile";
+import { BankTransfers } from "@/components/team/BankTransfers";
 
 export default function TeamPay() {
   const session = useSession((s) => s.session)!;
@@ -108,10 +109,14 @@ export default function TeamPay() {
         })}
       </ul>
 
-      <CardsOnFile actor={actor} />
+      {paySettings.collectBy === "bank_transfer" ? (
+        <BankTransfers charges={charges} props={props} actor={actor} onDone={setMsg} />
+      ) : (
+        <CardsOnFile actor={actor} />
+      )}
 
-      <h2 className="mt-8 text-xl font-bold">Failed card charges</h2>
-      {failed.length === 0 ? (
+      {paySettings.collectBy === "card" && <h2 className="mt-8 text-xl font-bold">Failed card charges</h2>}
+      {paySettings.collectBy === "bank_transfer" ? null : failed.length === 0 ? (
         <p className="mt-1 text-mist">None.</p>
       ) : (
         <ul className="mt-2 space-y-2">
@@ -180,7 +185,7 @@ export default function TeamPay() {
       )}
 
       <h2 className="mt-8 text-xl font-bold">Weekly adjustments</h2>
-      <p className="text-sm text-mist">One card refund or top-up per buyer per week: service charge recalculated on what was delivered after credits. Runs every Monday.</p>
+      <p className="text-sm text-mist">One refund or top-up per buyer per week (on the card, or on the bank-transfer account during the trial): service charge recalculated on what was delivered after credits. Runs every Monday.</p>
       <button onClick={() => act(async () => {
           const n = await getRepo().runAdjustments(actor, true);
           if (!n) throw new Error("Nothing to adjust yet: a week waits while it has credits still being decided or deliveries not checked in.");

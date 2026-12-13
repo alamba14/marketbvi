@@ -35,6 +35,7 @@ import {
   statementsFor,
 } from "@/domain/settle";
 import type { CardCharge } from "@/domain/types";
+import { paySettings } from "@/domain/settings";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
@@ -183,10 +184,12 @@ export default function Pay() {
         released: st.releasedTotal,
         receivedAt: undefined as string | undefined,
       }));
+  const byTransfer = paySettings.collectBy === "bank_transfer"; // trial: no card charges (founder 11/12)
+  const owed = charges.filter((c) => c.status === "owed").reduce((n, c) => n + c.amount, 0);
   const cardThisMonth = charges
     .filter(
       (c) =>
-        c.status !== "failed" &&
+        c.status !== "failed" && c.status !== "pending" &&
         (c.deliveryDate ?? c.weekOf ?? "").startsWith(month ?? ""),
     )
     .reduce((n, c) => n + c.amount, 0);
@@ -351,7 +354,7 @@ export default function Pay() {
                 <span className="flex-1">
                   MarketBVI charges
                   <em className="block text-[13px] text-mist not-italic">
-                    already on your card, per order
+                    {byTransfer ? "bank transfer" : "already on your card, per order"}
                   </em>
                 </span>
                 <b className="font-semibold text-mist tabular">
@@ -511,6 +514,15 @@ export default function Pay() {
       )}
 
       <SectionLabel>MarketBVI charges</SectionLabel>
+      {byTransfer ? (
+        <Card>
+          <div className="flex items-baseline justify-between">
+            <span className="font-semibold">Owed to MarketBVI</span>
+            <span className="font-display text-[22px] font-bold tabular">{usd(owed)}</span>
+          </div>
+          <span className="text-[13.5px] text-mist">By bank transfer</span>
+        </Card>
+      ) : (
       <Card>
         <span className="block font-semibold">
           {card ? `${card.brand} •••• ${card.last4}` : "No card on file"}
@@ -528,6 +540,7 @@ export default function Pay() {
           </span>
         )}
       </Card>
+      )}
       {charges.length === 0 ? (
         <p className="mt-3 text-mist">No charges yet.</p>
       ) : (
@@ -565,7 +578,11 @@ function ChargeRow({ c, onRetry }: { c: CardCharge; onRetry: () => void }) {
           <div>
             <p className="font-semibold">{title}</p>
             <p className="text-sm text-mist">
-              {c.card} · {formatTimestamp(c.lastAttemptAt)}
+              {c.status === "paid"
+                ? `Paid ${c.paidAt && formatDay(todayISO(new Date(c.paidAt)))} · ref ${c.paidRef}`
+                : c.status === "owed"
+                  ? `Bank transfer · ${formatDay(todayISO(new Date(c.lastAttemptAt)))}`
+                  : `${c.card} · ${formatTimestamp(c.lastAttemptAt)}`}
             </p>
           </div>
           <span className="text-right">
@@ -581,16 +598,22 @@ function ChargeRow({ c, onRetry }: { c: CardCharge; onRetry: () => void }) {
               tone={
                 c.status === "failed"
                   ? "coral"
-                  : c.status === "refunded"
+                  : c.status === "refunded" || c.status === "paid"
                     ? "palm"
-                    : "grey"
+                    : c.status === "owed"
+                      ? "mango"
+                      : "grey"
               }
             >
               {c.status === "failed"
                 ? "Failed"
                 : c.status === "refunded"
                   ? "Refunded"
-                  : "Charged"}
+                  : c.status === "owed"
+                    ? c.amount < 0 ? "Credit" : "To pay"
+                    : c.status === "paid"
+                      ? "Paid"
+                      : "Charged"}
             </Pill>
           </span>
         </div>
