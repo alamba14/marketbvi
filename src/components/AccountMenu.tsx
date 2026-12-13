@@ -9,7 +9,7 @@ import { Icon } from "./Icon";
 import { InstallAppItem } from "./InstallApp";
 import { can } from "@/domain/roles";
 import { rolesOf } from "@/state/useCan";
-import { contactLinks } from "./ContactUs";
+import { SupportMenuItem } from "./ContactUs";
 
 /** Account chip in the top bar: who you are, tap for sign out. */
 export function AccountMenu({ label }: { label?: string }) {
@@ -19,7 +19,6 @@ export function AccountMenu({ label }: { label?: string }) {
   if (!session) return null;
   const admin = session.kind === "team" && can(rolesOf(session), "admin");
   const walkthrough = inTour(); // example screens: only "Leave", never a real sign-out
-  const contact = contactLinks(`${session.userName}${label ? ` (${label})` : ""} here`);
   return (
     <div className="relative">
       <button
@@ -85,21 +84,7 @@ export function AccountMenu({ label }: { label?: string }) {
               </button>
             )}
             {session.kind !== "team" && (
-              <>
-                {contact.call && (
-                  <a href={contact.call} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
-                    <Icon name="phone" size={18} /> Call MarketBVI
-                  </a>
-                )}
-                {contact.whatsapp && (
-                  <a href={contact.whatsapp} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
-                    <Icon name="phone" size={18} /> WhatsApp MarketBVI
-                  </a>
-                )}
-                <a href={contact.email} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
-                  <Icon name="phone" size={18} /> Email MarketBVI
-                </a>
-              </>
+              <SupportMenuItem context={`${session.userName}${label ? ` (${label})` : ""} here`} itemClass="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea" />
             )}
             <Link href="/tour" onClick={() => setOpen(false)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea">
               <Icon name="map" size={18} /> How an order moves
