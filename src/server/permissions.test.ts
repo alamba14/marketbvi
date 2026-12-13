@@ -28,6 +28,8 @@ describe("permission table", () => {
   it("buyers only reach their own property", () => {
     expect(allowed(chef, "getOrder", ["saba-rock", "MB-1"])).toBe(true);
     expect(allowed(chef, "getOrder", ["oil-nut-bay", "MB-1"])).toBe(false);
+    expect(allowed(chef, "listOrdersFull", ["saba-rock"])).toBe(true);
+    expect(allowed(chef, "listOrdersFull", ["oil-nut-bay"])).toBe(false);
     expect(allowed(chef, "placeOrder", [{ propertyId: "oil-nut-bay" }])).toBe(false);
     expect(allowed(receiver, "placeOrder", [{ propertyId: "saba-rock" }])).toBe(false); // receivers check in, they don't order
     expect(allowed(receiver, "checkIn", ["saba-rock"])).toBe(true);

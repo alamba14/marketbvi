@@ -221,6 +221,13 @@ const service: MarketService = {
     return { order, vendorOrders: db.vendorOrders.filter((v) => v.orderId === orderId) };
   },
 
+  async listOrdersFull(propertyId) {
+    const db = await store.load();
+    const byOrder = new Map<string, VendorOrder[]>();
+    for (const v of db.vendorOrders) byOrder.set(v.orderId, [...(byOrder.get(v.orderId) ?? []), v]);
+    return db.orders.filter((o) => o.propertyId === propertyId).map((order) => ({ order, vendorOrders: byOrder.get(order.id) ?? [] }));
+  },
+
   async listVendorOrders(vendorId) {
     return (await store.load()).vendorOrders.filter((v) => v.vendorId === vendorId);
   },

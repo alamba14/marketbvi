@@ -26,11 +26,23 @@ function within(a: string, b: string, max: number): boolean {
   return prev[b.length] <= max;
 }
 
+/** The searchable words of a product (name, category, vendor, SKU). Work it out once per catalog, not per keystroke. */
+export function searchWords(p: Product, extra: string): string[] {
+  return `${p.name} ${p.category.replace("_", " ")} ${extra} ${p.sku}`.split(/[^\p{L}\p{N}]+/u).map(norm).filter(Boolean);
+}
+
+/** The query, ready to test against many products. */
+export function queryWords(q: string): string[] {
+  return q.split(/\s+/).map(norm).filter(Boolean);
+}
+
 /** Every word of the query must match a word of the product (name, category, vendor, SKU): exact start, or a near miss. */
 export function searchMatches(p: Product, extra: string, q: string): boolean {
-  const words = q.split(/\s+/).map(norm).filter(Boolean);
+  return wordsMatch(searchWords(p, extra), queryWords(q));
+}
+
+export function wordsMatch(hay: string[], words: string[]): boolean {
   if (!words.length) return true;
-  const hay = `${p.name} ${p.category.replace("_", " ")} ${extra} ${p.sku}`.split(/[^\p{L}\p{N}]+/u).map(norm).filter(Boolean);
   return words.every((w) => {
     const alts = [w, ...(SYNONYMS[w] ?? [])];
     return alts.some((a) => hay.some((h) => h.startsWith(a) || (a.length >= 4 && within(a, h.slice(0, a.length + 1), a.length >= 7 ? 2 : 1))));

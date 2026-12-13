@@ -16,7 +16,7 @@ export default function Orders() {
   const propertyId = useSession((s) => s.session!.propertyId!);
   const now = useNow();
   const { data: full = [], loading } = useRepo(
-    async (r) => Promise.all((await r.listOrders(propertyId)).map((o) => r.getOrder(propertyId, o.id))).then((xs) => xs.filter((x): x is Full => x !== null)),
+    (r) => r.listOrdersFull(propertyId),
     [propertyId],
   );
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);

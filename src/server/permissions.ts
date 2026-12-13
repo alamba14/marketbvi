@@ -50,6 +50,7 @@ export const rules: Record<Method, Rule> = {
   placeOrder: (c, a) => isTeam(c) || atProperty(c, (a[0] as { propertyId?: string })?.propertyId, BUYER_ORDER),
   listOrders: buyerOr(BUYER_ANY),
   getOrder: buyerOr(BUYER_ANY),
+  listOrdersFull: buyerOr(BUYER_ANY),
   answerChange: buyerOr(BUYER_ORDER),
   checkIn: buyerOr(BUYER_ANY),
 

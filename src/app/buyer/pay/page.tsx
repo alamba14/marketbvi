@@ -61,12 +61,7 @@ export default function Pay() {
   );
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
   const { data: full = [] } = useRepo(
-    async (r) =>
-      Promise.all(
-        (await r.listOrders(propertyId)).map((o) =>
-          r.getOrder(propertyId, o.id),
-        ),
-      ).then((xs) => xs.flatMap((x) => (x ? x.vendorOrders : []))),
+    async (r) => (await r.listOrdersFull(propertyId)).flatMap((x) => x.vendorOrders),
     [propertyId],
   );
   const { data: runs = [] } = useRepo(

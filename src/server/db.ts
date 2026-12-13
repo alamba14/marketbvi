@@ -38,17 +38,31 @@ function txAdapter(tx: PgTx): Sql {
  *  the pooler's 15 session slots then stay taken (7/12: the whole pool idle, imports failing). So the connection
  *  is closed as soon as no work is running on this instance — before the response goes out, never left open. */
 let inflight = 0;
+async function release() {
+  inflight--;
+  if (inflight === 0 && client) {
+    const c = client;
+    client = null;
+    await c.end({ timeout: 2 }).catch(() => undefined);
+  }
+}
 async function run<T>(f: (db: Pg) => Promise<T>): Promise<T> {
   inflight++;
   try {
     return await withRoom(() => f(connect()));
   } finally {
-    inflight--;
-    if (inflight === 0 && client) {
-      const c = client;
-      client = null;
-      await c.end({ timeout: 2 }).catch(() => undefined);
-    }
+    await release();
+  }
+}
+
+/** Keep one connection for a whole request (sign-in check, catalog, orders, writes) instead of closing and
+ *  reopening it between steps; it still closes before the response goes out. */
+export async function holdConnection<T>(f: () => Promise<T>): Promise<T> {
+  inflight++;
+  try {
+    return await f();
+  } finally {
+    await release();
   }
 }
 

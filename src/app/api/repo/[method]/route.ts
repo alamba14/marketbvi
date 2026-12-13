@@ -1,27 +1,40 @@
-// POST /api/repo/<method>  { args: [...] }  →  { result } | { error }
+// POST /api/repo/<method>  { args: [...], known?: string }  →  { result, version? } | { unchanged: true } | { error }
 // Every call: signed-in user → permission check → business rules on Postgres.
 import { NextResponse } from "next/server";
 import { createMarketService } from "@/data/core/service";
 import { mockProcessor } from "@/data/mock/cardProcessor";
-import { loadCatalog } from "@/data/supabase/catalog";
+import { loadCatalogVersioned } from "@/data/supabase/catalog";
 import { pgStore } from "@/data/supabase/pgStore";
 import { getCtx } from "@/server/context";
-import { serverSql } from "@/server/db";
+import { holdConnection, serverSql } from "@/server/db";
 import { handle, HttpError } from "@/server/handler";
+import { catalogReads } from "@/data/http/cacheable";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request, { params }: { params: Promise<{ method: string }> }) {
+export async function POST(req: Request, ctx: { params: Promise<{ method: string }> }) {
+  return holdConnection(() => answer(req, ctx));
+}
+
+async function answer(req: Request, { params }: { params: Promise<{ method: string }> }) {
   const { method } = await params;
   try {
-    const ctx = await getCtx(serverSql);
-    if (!ctx) return NextResponse.json({ error: "Please sign in" }, { status: 401 });
     const sql = serverSql();
-    const body = (await req.json().catch(() => ({}))) as { args?: unknown[] };
+    // Who is calling and the catalog are independent: fetch both at once.
+    const [ctx, body, cat] = await Promise.all([
+      getCtx(serverSql),
+      req.json().catch(() => ({})) as Promise<{ args?: unknown[]; known?: string }>,
+      loadCatalogVersioned(sql),
+    ]);
+    if (!ctx) return NextResponse.json({ error: "Please sign in" }, { status: 401 });
+    // Catalog lists depend only on the catalog, the user and the arguments: if the browser already has this
+    // version, don't send ~3 MB of products again (the browser re-asks every 15 s).
+    const version = catalogReads.has(method) ? `${cat.version}|${ctx.userId}` : undefined;
+    if (version && body.known === version) return NextResponse.json({ unchanged: true });
     // Card processor not chosen yet (payment link or US-bank processor): the mock stands in on staging.
-    const svc = createMarketService(pgStore(sql), await loadCatalog(sql), mockProcessor);
+    const svc = createMarketService(pgStore(sql), cat.catalog, mockProcessor);
     const result = await handle(svc, ctx, method, Array.isArray(body.args) ? body.args : []);
-    return NextResponse.json({ result: result ?? null });
+    return NextResponse.json(version ? { result: result ?? null, version } : { result: result ?? null });
   } catch (e) {
     if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status });
     // Business-rule refusals (e.g. "Orders for Monday 30/11 have closed") come back as plain errors: show them.

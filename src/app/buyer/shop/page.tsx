@@ -1,22 +1,17 @@
 "use client";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { OrderSheet } from "@/components/OrderSheet";
 import { ProductIcon } from "@/components/ProductIcon";
 import { Icon } from "@/components/Icon";
 import { GroupHeading, Screen, Stepper, Title, cx } from "@/components/ui";
 import { categoryLabel } from "@/components/labels";
 import { usd } from "@/domain/money";
-import type { Product, Vendor } from "@/domain/types";
+import type { Product } from "@/domain/types";
 import { useCart, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
-import { searchMatches } from "@/domain/search";
+import { queryWords, searchWords, wordsMatch } from "@/domain/search";
 import { formatDay, todayISO } from "@/domain/dates";
 import { usualText, usuals, type Usual } from "@/domain/usuals";
-
-/** Search forgives typos and plurals and knows kitchen words (src/domain/search.ts). */
-function matches(p: Product, vendor: Vendor | undefined, q: string) {
-  return searchMatches(p, vendor?.name ?? "", q);
-}
 
 export default function Shop() {
   const session = useSession((s) => s.session)!;
@@ -25,11 +20,11 @@ export default function Shop() {
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
   // My list: built from this kitchen's last 20 orders (src/domain/usuals.ts).
   const { data: pastVos = [] } = useRepo(
-    async (r) => {
-      const orders = (await r.listOrders(propertyId)).sort((a, b) => b.requestedDate.localeCompare(a.requestedDate)).slice(0, 20);
-      const full = await Promise.all(orders.map((o) => r.getOrder(propertyId, o.id)));
-      return full.flatMap((f) => f?.vendorOrders ?? []);
-    },
+    async (r) =>
+      (await r.listOrdersFull(propertyId))
+        .sort((a, b) => b.order.requestedDate.localeCompare(a.order.requestedDate))
+        .slice(0, 20)
+        .flatMap((f) => f.vendorOrders),
     [propertyId],
   );
   const cart = useCart((s) => s.carts[propertyId]);
@@ -51,24 +46,37 @@ export default function Shop() {
   const usualOf = useMemo(() => new Map<string, Usual>(mine.map((u) => [u.productId, u])), [mine]);
   const [tab, setTab] = useState<"mine" | "all" | null>(null);
   const showMine = mine.length > 0 && tab === "mine"; // founder 11/12: All products is the default tab
-  const qtyOf = (id: string) => cart?.lines.find((l) => l.productId === id)?.qty ?? 0;
+  const qtyById = useMemo(() => new Map((cart?.lines ?? []).map((l) => [l.productId, l.qty])), [cart]);
+  const qtyOf = (id: string) => qtyById.get(id) ?? 0;
 
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const visible = showMine
-    ? mine.map((u) => productById.get(u.productId)!).filter((p) => matches(p, vendorById.get(p.vendorId), q))
-    : products.filter((p) => (vendorFilter === "all" || p.vendorId === vendorFilter || p.category === vendorFilter) && matches(p, vendorById.get(p.vendorId), q));
+  // Search forgives typos and plurals and knows kitchen words (src/domain/search.ts). The words of each product are
+  // worked out once per catalog; typing stays smooth while the list catches up (useDeferredValue).
+  const wordsOf = useMemo(() => new Map(products.map((p) => [p.id, searchWords(p, vendorById.get(p.vendorId)?.name ?? "")])), [products, vendorById]);
+  const query = useDeferredValue(q);
   const byVendor = showMine || groupBy === "vendor";
-  const groups = new Map<string, Product[]>();
-  for (const p of visible) {
-    const key = byVendor ? vendorById.get(p.vendorId)?.name ?? "" : categoryLabel[p.category];
-    groups.set(key, [...(groups.get(key) ?? []), p]);
-  }
+  const { visible, groups } = useMemo(() => {
+    const words = queryWords(query);
+    const hit = (p: Product) => wordsMatch(wordsOf.get(p.id) ?? [], words);
+    const visible = showMine
+      ? mine.map((u) => productById.get(u.productId)).filter((p): p is Product => !!p && hit(p))
+      : products.filter((p) => (vendorFilter === "all" || p.vendorId === vendorFilter || p.category === vendorFilter) && hit(p));
+    const groups = new Map<string, Product[]>();
+    for (const p of visible) {
+      const key = byVendor ? vendorById.get(p.vendorId)?.name ?? "" : categoryLabel[p.category];
+      const g = groups.get(key);
+      if (g) g.push(p);
+      else groups.set(key, [p]);
+    }
+    return { visible, groups };
+  }, [query, wordsOf, showMine, mine, productById, products, vendorFilter, byVendor, vendorById]);
 
   const lines = cart?.lines ?? [];
-  const goods = lines.reduce((n, l) => n + (products.find((p) => p.id === l.productId)?.price ?? 0) * l.qty, 0);
-  const vendorCount = new Set(lines.map((l) => products.find((p) => p.id === l.productId)?.vendorId)).size;
+  const goods = lines.reduce((n, l) => n + (productById.get(l.productId)?.price ?? 0) * l.qty, 0);
+  const vendorCount = new Set(lines.map((l) => productById.get(l.productId)?.vendorId)).size;
 
-  const keys = groupBy === "vendor" ? vendors.map((v) => ({ id: v.id, name: v.name })) : [...new Set(products.map((p) => p.category))].map((c) => ({ id: c, name: categoryLabel[c] }));
+  const categories = useMemo(() => [...new Set(products.map((p) => p.category))], [products]);
+  const keys = groupBy === "vendor" ? vendors.map((v) => ({ id: v.id, name: v.name })) : categories.map((c) => ({ id: c, name: categoryLabel[c] }));
 
   return (
     <Screen>

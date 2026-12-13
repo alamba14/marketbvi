@@ -47,6 +47,8 @@ export interface MarketRepo {
   listOrders(propertyId: string): Promise<Order[]>;
   /** Returns null if the order doesn't belong to this property. */
   getOrder(propertyId: string, orderId: string): Promise<{ order: Order; vendorOrders: VendorOrder[] } | null>;
+  /** Every order of this property with its vendor orders, in the same order as listOrders — one call instead of one per order. */
+  listOrdersFull(propertyId: string): Promise<{ order: Order; vendorOrders: VendorOrder[] }[]>;
 
   /** A vendor's queue — only its own vendor orders. */
   listVendorOrders(vendorId: string): Promise<VendorOrder[]>;

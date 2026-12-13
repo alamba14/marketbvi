@@ -65,9 +65,8 @@ export default function CartPage() {
   // This kitchen's orders already placed for the coming days: a Gun Creek trip they're on is shared (one fee).
   const { data: earlier = NONE } = useRepo(
     async (r) => {
-      const orders = (await r.listOrders(propertyId)).filter((o) => o.status !== "checked_in" && o.status !== "closed");
-      const full = await Promise.all(orders.map((o) => r.getOrder(propertyId, o.id)));
-      return full.flatMap((f) => f?.vendorOrders ?? []);
+      const full = (await r.listOrdersFull(propertyId)).filter((f) => f.order.status !== "checked_in" && f.order.status !== "closed");
+      return full.flatMap((f) => f.vendorOrders);
     },
     [propertyId],
   );

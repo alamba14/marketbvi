@@ -49,12 +49,7 @@ export default function Home() {
   );
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
   const { data: full = [] } = useRepo(
-    async (r) =>
-      Promise.all(
-        (await r.listOrders(propertyId)).map((o) =>
-          r.getOrder(propertyId, o.id),
-        ),
-      ).then((xs) => xs.filter((x) => x !== null)),
+    (r) => r.listOrdersFull(propertyId),
     [propertyId],
   );
   const cartLines = useCart((s) => s.carts[propertyId]?.lines.length ?? 0);

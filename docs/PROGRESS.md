@@ -2,6 +2,14 @@
 
 **Live pilot with real kitchens and vendors: 18 December 2026 (founder, 4/12).** All 5 flows are live on marketbvi.vercel.app (Supabase, Google sign-in, roles, two-step codes, alerts, offline check-in, QR invites, setup screen). Left before the 18th: founder setup (sign-ups on, Twilio, setup visits entered in Kitchens and vendors, invites), the live rehearsal, and the pilot's payment mode (see "Pilot on 18/12").
 
+
+## Speed (13/12/2026)
+- The server keeps the catalog (10,208 products) in memory and reloads it only when a product, photo, vendor or property changes (one ~10 ms check instead of 1.4 MB per request).
+- Catalog lists are sent to the browser only when they changed ("unchanged" otherwise); identical reads at the same moment share one request.
+- Buyer screens get all their orders in one call (`listOrdersFull`) instead of one request per order (Home, Orders, Cart, Pay, My list).
+- Shop: search words worked out once per catalog, groups built in one pass, typing never waits for the list.
+- One database connection per request; server functions run in Oregon (pdx1), next to the database (us-west-2).
+
 ## Pilot on 18/12 — what's ready, what the founder does
 - Ready: ordering, confirming, delivery chain, check-in (with no signal), credits, weekly adjustments, pay day with bank file (CSV), alerts (send once Twilio keys are in), QR invites, Kitchens and vendors setup, contact buttons.
 - Founder: Supabase sign-ups ON; Twilio keys in Vercel; enter each pilot kitchen and vendor (Kitchens and vendors), boat phones, approvers; import trade price lists (Catalog import); QR-invite each person; run the rehearsal before ~10/12.
