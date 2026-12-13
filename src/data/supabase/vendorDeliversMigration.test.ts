@@ -10,7 +10,7 @@ const dataPart = sqlFile.slice(sqlFile.indexOf("-- ── Live vendors"));
 
 describe("migration 0020", () => {
   it("Supa Valu and RTW deliver on Virgin Gorda; transport charges can sit beside the order charge", async () => {
-    const { db } = await freshDb();
+    const { db } = await freshDb({ seed: false }); // the demo seed has Supa Valu and RTW since 13/12
     await db.query("insert into vendors (id, name, short, drop_points, delivery_days) values ('supa-valu', 'Supa Valu', 'SV', '{speedys_road_town,trellis_bay_barge}', '{1,2,3,4,5,6}')");
     await db.exec(dataPart);
     const rows = (await db.query<Record<string, unknown>>("select * from vendors where id in ('supa-valu','rtw')")).rows;

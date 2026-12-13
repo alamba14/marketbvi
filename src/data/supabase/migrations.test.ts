@@ -5,7 +5,7 @@ describe("migrations on a real Postgres", () => {
   it("0001–0005 and the seed apply cleanly", async () => {
     const { sql } = await freshDb();
     const [p] = await sql.query<{ n: string | number }>("select count(*) as n from products");
-    expect(Number(p.n)).toBe(31);
+    expect(Number(p.n)).toBe(38); // + Supa Valu and RTW demo products (13/12)
     const tables = (await sql.query<{ t: string }>("select table_name as t from information_schema.tables where table_schema = 'public' order by 1")).map((r) => r.t);
     expect(tables).toEqual(expect.arrayContaining(["orders", "vendor_orders", "order_lines", "box_checkpoints", "check_ins", "credit_requests", "problems", "card_charges", "payment_runs", "payment_lines", "memberships", "cards_on_file"]));
   }, 60_000);

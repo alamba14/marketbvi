@@ -22,11 +22,12 @@ describe("catalog import SQL on Postgres", () => {
 
   it("admin import: one transaction, removes unused demo products, keeps ordered ones", async () => {
     const { sql } = await freshDb();
-    const plan = planImport([{ vendor: "Supa Valu", category: "Dairy", sku: "2301401", product: "Butter Unsalted - Anchor", size: "454g", unit_price: "7.15" }]);
+    // Mangia isn't in the demo seed (Supa Valu is since 13/12), so the import adds it.
+    const plan = planImport([{ vendor: "Mangia", category: "Pasta", sku: "P9", product: "Penne, De Cecco", size: "5 kg", unit_price: "7.15" }]);
     const r = await applyImport(sql, plan, ["rw-limes", "no-such-id"]);
     expect(r).toEqual({ products: 1, vendorsAdded: 1, removed: 1 });
     expect(await sql.query("select id from products where id = 'rw-limes'")).toEqual([]);
-    expect((await sql.query<{ price: string }>("select price from products where vendor_id = 'supa-valu'"))[0].price).toBe("7.15");
+    expect((await sql.query<{ price: string }>("select price from products where vendor_id = 'mangia'"))[0].price).toBe("7.15");
     // Again: nothing new, same price, no error.
     expect(await applyImport(sql, plan)).toEqual({ products: 1, vendorsAdded: 0, removed: 0 });
   });
