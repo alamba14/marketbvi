@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Pill, Screen, Title, cx } from "@/components/ui";
 import { usd } from "@/domain/money";
-import { plannerSettings, vendorOwnDelivery } from "@/domain/settings";
+import { paySettings, plannerSettings, vendorOwnDelivery } from "@/domain/settings";
 import { friendlyTime } from "@/domain/dates";
 import { vendorChecklist, type PlaceStatus, type PropertySetup, type VendorSetup } from "@/domain/setup";
 import type { VendorSetupRow } from "@/data/supabase/setup";
@@ -102,7 +102,7 @@ function PropertyForm({ start, isNew, onSaved, onCancel }: { start: PropertySetu
         <input value={p.backupApprover} onChange={(e) => set("backupApprover", e.target.value)} className={input} />
       </label>
       <label className={lbl}>
-        Their bank (for the pay-day file)
+        Their bank (for the pay-day file{paySettings.bankDetailsRequired ? "" : ", can wait"})
         <input value={p.bank} onChange={(e) => set("bank", e.target.value)} className={input} placeholder="e.g. FirstBank" />
       </label>
       <label className={lbl}>
@@ -255,7 +255,7 @@ function VendorForm({ start, counts, isNew, onSaved, onCancel }: { start: Vendor
         <input value={v.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" className={input} placeholder="340 1234" />
       </label>
       <label className={lbl}>
-        Their bank (for remittances)
+        Their bank (for remittances{paySettings.bankDetailsRequired ? "" : ", can wait"})
         <input value={v.bankName} onChange={(e) => set("bankName", e.target.value)} className={input} placeholder="e.g. CIBC" />
       </label>
       <label className={lbl}>

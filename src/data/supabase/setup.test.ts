@@ -1,7 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadCatalog } from "./catalog";
 import { listSetup, saveProperty, saveVendor } from "./setup";
 import { freshDb } from "./testDb";
+import { paySettings } from "../../domain/settings";
+
+// These cover banking switched on; the trial keeps bank details on hold (bankLater.test.ts).
+beforeAll(() => {
+  paySettings.bankDetailsRequired = true;
+});
+afterAll(() => {
+  paySettings.bankDetailsRequired = false;
+});
+
 
 describe("kitchens and vendors setup on the real database", () => {
   it("adds a pending kitchen, then makes it active so it can order", async () => {

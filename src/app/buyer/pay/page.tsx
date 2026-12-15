@@ -108,8 +108,9 @@ export default function Pay() {
     : [];
   const toPay = statements.reduce((n, s) => n + s.toPay, 0);
   // Vendors owed money with no bank details: the bank can't pay them, so approval waits for MarketBVI to add them.
+  const bankFile = paySettings.bankDetailsRequired; // trial (15/12): vendors paid as always, no bank file
   const noBank = statements
-    .filter((s) => s.toPay > 0)
+    .filter((s) => bankFile && s.toPay > 0)
     .map((s) => vendors.find((v) => v.id === s.vendorId))
     .filter((v) => v && (!v.bankName || !v.accountMasked))
     .map((v) => v!.name);
@@ -364,9 +365,8 @@ export default function Pay() {
             )}
             {run?.sentAt ? (
               <p className="mt-3 text-center text-[14px] text-palm">
-                ✓ Approved by {run.approvedBy}, sent to the bank by {run.sentBy}
-                , {formatTimestamp(run.sentAt)}. Vendors get a remittance
-                advice.
+                ✓ Approved by {run.approvedBy}, {bankFile ? "sent to the bank" : "marked paid"} by {run.sentBy}
+                , {formatTimestamp(run.sentAt)}.{bankFile ? " Vendors get a remittance advice." : ""}
               </p>
             ) : toPay <= 0 && !run ? (
               <p className="mt-3 text-center text-[13.5px] text-mist">
@@ -399,8 +399,8 @@ export default function Pay() {
                       {nVend === 1 ? "" : "s"}
                     </Button>
                     <p className="text-center text-[13.5px] text-mist">
-                      {today > pay ? `Pay day was ${formatDay(pay)}: approve now.` : `Approve by noon ${formatDay(pay)}.`} Your bank
-                      {property.bank ? ` (${property.bank})` : ""} sends each vendor its amount.
+                      {today > pay ? `Pay day was ${formatDay(pay)}: approve now.` : `Approve by noon ${formatDay(pay)}.`}
+                      {bankFile ? ` Your bank${property.bank ? ` (${property.bank})` : ""} sends each vendor its amount.` : " Then pay each vendor as you usually do."}
                       {property.approver && ` Approver ${property.approver}`}
                       {property.approver && property.backupApprover && `, backup ${property.backupApprover}`}
                       {property.approver && "."}
@@ -411,7 +411,7 @@ export default function Pay() {
                   </>
                 ) : (
                   <>
-                    <Button
+                    {bankFile && <Button
                       variant="secondary"
                       full
                       className="mt-3"
@@ -423,7 +423,7 @@ export default function Pay() {
                       }
                     >
                       Download bank file (CSV)
-                    </Button>
+                    </Button>}
                     <Button
                       size="big"
                       onClick={() =>
@@ -432,7 +432,7 @@ export default function Pay() {
                         )
                       }
                     >
-                      I&rsquo;ve sent it to the bank
+                      {bankFile ? <>I&rsquo;ve sent it to the bank</> : "We\u2019ve paid the vendors"}
                     </Button>
                   </>
                 )}

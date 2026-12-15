@@ -132,6 +132,12 @@ export const paySettings = {
    * the wire arrives. Switch to "card" when the card processor is connected.
    */
   collectBy: "bank_transfer" as "card" | "bank_transfer",
+  /**
+   * Trial (founder 15/12): bank details on hold. Kitchens pay vendors as they always have; the app keeps the records.
+   * Off: vendors and kitchens save without a bank, statements are approved and marked paid with no bank file.
+   * Turn on when banking is implemented, then add each vendor's bank in Kitchens and vendors.
+   */
+  bankDetailsRequired: false,
   retryFailedChargeHours: 24,
   pauseOrdersAfterFailedDays: 3, // new orders pause when a card charge has failed this long
   vendorCreditAnswerHours: 48, // after this the order desk decides from the photos

@@ -13,9 +13,11 @@ import type { VendorOrder } from "./types";
 // These tests cover card charging; the trial records charges for bank transfer instead (bankTransfer.test.ts).
 beforeAll(() => {
   paySettings.collectBy = "card";
+  paySettings.bankDetailsRequired = true; // these cover the bank file; the trial keeps banks on hold (bankLater.test.ts)
 });
 afterAll(() => {
   paySettings.collectBy = "bank_transfer";
+  paySettings.bankDetailsRequired = false;
 });
 
 vi.useFakeTimers({ toFake: ["Date"] });
@@ -163,6 +165,20 @@ describe("month statement and pay run", () => {
     const noBank = vendors.map((v) => (v.id === "riteway" ? { ...v, bankName: "", accountMasked: "" } : v));
     const svc = createMarketService(localStore, { properties, vendors: noBank, products }, mockProcessor);
     await expect(svc.approvePaymentRun("saba-rock", "2026-12", { who: "Kim" })).rejects.toThrow("RiteWay has no bank details yet");
+  });
+
+  it("trial (15/12): bank details on hold, so pay day approves without a vendor's bank", async () => {
+    await decemberWithHeldCredit();
+    vi.setSystemTime(new Date("2027-01-04T14:00:00Z"));
+    const noBank = vendors.map((v) => (v.id === "riteway" ? { ...v, bankName: "", accountMasked: "" } : v));
+    const svc = createMarketService(localStore, { properties, vendors: noBank, products }, mockProcessor);
+    paySettings.bankDetailsRequired = false;
+    try {
+      const run = await svc.approvePaymentRun("saba-rock", "2026-12", { who: "Kim" });
+      expect(run.lines.some((l) => l.vendorId === "riteway")).toBe(true);
+    } finally {
+      paySettings.bankDetailsRequired = true;
+    }
   });
 
   it("a paused or still-setting-up kitchen can't send orders (round 3)", async () => {

@@ -684,7 +684,7 @@ const service: MarketService = {
     const at = new Date().toISOString();
     const run = buildPaymentRun(property, month, vendors, db.vendorOrders, db.payRuns.filter((r) => r.propertyId === propertyId), actor.who, at);
     // Never a bank-file line with no bank: the order desk adds the vendor's bank first (Kitchens and vendors).
-    const noBank = run.lines.filter((l) => l.total > 0).map((l) => vendors.find((v) => v.id === l.vendorId)).filter((v) => v && (!v.bankName || !v.accountMasked));
+    const noBank = run.lines.filter((l) => l.total > 0).map((l) => vendors.find((v) => v.id === l.vendorId)).filter((v) => paySettings.bankDetailsRequired && v && (!v.bankName || !v.accountMasked));
     if (noBank.length) throw new Error(`${noBank.map((v) => v!.name).join(", ")} ${noBank.length === 1 ? "has" : "have"} no bank details yet. MarketBVI adds them, then you can approve.`);
     const orderIds = new Set(run.lines.flatMap((l) => l.invoices.map((i) => db.vendorOrders.find((v) => v.id === i.vendorOrderId)?.orderId)));
     await store.commit(db, {
