@@ -14,6 +14,7 @@ import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 import { useCan } from "@/state/useCan";
 import { dropPlace } from "@/domain/delivery";
+import { poNumber } from "@/domain/po";
 
 
 export default function VendorOrderPage() {
@@ -38,9 +39,14 @@ export default function VendorOrderPage() {
   return (
     <Screen className="pb-44">
       <Link href="/vendor" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm"><Icon name="back" size={20} /> Today</Link>
-      <Title kicker={vo.id} right={<Pill tone={st.tone}>{st.vendor}</Pill>}>
+      <Title kicker={`PO ${poNumber(vo)}`} right={<Pill tone={st.tone}>{st.vendor}</Pill>}>
         {property?.name}
       </Title>
+      <p className="-mt-1 mb-3 text-[14px] text-mist">
+        {vendor.customerNumbers?.[vo.propertyId] ? <>Your account {vendor.customerNumbers[vo.propertyId]} · </> : null}
+        {poNumber(vo) !== vo.id ? <>MarketBVI ref {vo.id} · </> : null}
+        Please quote PO {poNumber(vo)} on your invoice
+      </p>
 
       <Card className="mb-3">
         <p className="font-display text-lg font-bold">For {formatDay(vo.shipment.deliveryDate)}</p>

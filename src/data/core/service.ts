@@ -10,6 +10,7 @@ import { answerDeadline, answerDay, answerLine, applyNineThirtyRule, describeAns
 import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types";
 import { adjustmentsDue, settled, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
 import { paySettings, plannerSettings } from "@/domain/settings";
+import { poNumbersFor } from "@/domain/po";
 import type { CardProcessor } from "./cardProcessor";
 import { nextStage, earliestDrop, answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel, nothingToDeliver } from "@/domain/delivery";
 import { deliverySettings } from "@/domain/settings";
@@ -207,8 +208,12 @@ const service: MarketService = {
       ],
     };
 
-    await store.commit(db, { ...db, nextOrderNo: orderNo + 1, orders: [order, ...db.orders], vendorOrders: [...vendorOrders, ...db.vendorOrders] });
-    return { order, vendorOrders };
+    // The kitchen's PO number on each vendor's part (founder, 15/12): their series, the chef's typed number, or ours.
+    const pos = poNumbersFor(property, vendorOrders.map((v) => ({ id: v.id, vendorShort: vendorCode(v.vendorId) })), db.vendorOrders, cart.po);
+    const numbered = vendorOrders.map((v, i) => (pos[i] ? { ...v, poNumber: pos[i] } : v));
+
+    await store.commit(db, { ...db, nextOrderNo: orderNo + 1, orders: [order, ...db.orders], vendorOrders: [...numbered, ...db.vendorOrders] });
+    return { order, vendorOrders: numbered };
   },
 
   async listOrders(propertyId) {

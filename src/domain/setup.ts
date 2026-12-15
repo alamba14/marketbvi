@@ -1,7 +1,8 @@
 // Setting up hotels/restaurants and vendors (admin screen "Kitchens and vendors"): the checks, in one place.
 import { normalizePhone } from "./alerts";
 import { paySettings } from "./settings";
-import type { Area, DeliveryPoint, DropPoint, Property, Vendor, Weekday } from "./types";
+import { checkPoSetup, DEFAULT_PO } from "./po";
+import type { Area, DeliveryPoint, DropPoint, PoSetup, Property, Vendor, Weekday } from "./types";
 
 export type PlaceStatus = "pending" | "active" | "paused";
 
@@ -26,6 +27,8 @@ export interface PropertySetup {
   bank: string;
   phone: string;
   status: PlaceStatus;
+  /** Purchase-order numbering (Purchase orders section). Absent = MarketBVI numbers. */
+  po?: PoSetup;
 }
 
 export interface VendorSetup {
@@ -46,6 +49,8 @@ export interface VendorSetup {
   ownDeliveryEta: string;
   /** Copied on every order, comma-separated in the form. */
   orderCc: string[];
+  /** Their customer number for each kitchen (propertyId → number). */
+  customerNumbers?: Record<string, string>;
   /** Weekly price list due on this day (1 = Monday … 6 = Saturday); null = prices don't change weekly. */
   priceListDay?: Weekday | null;
 }
@@ -84,7 +89,7 @@ export function checkProperty(p: PropertySetup): PropertySetup {
   if (paySettings.bankDetailsRequired && p.status === "active" && !p.bank.trim()) throw new Error("Add their bank before making it active: it sends the vendors their money on pay day");
   const phone = p.phone.trim() ? normalizePhone(p.phone) : "";
   if (phone === null) throw new Error("That phone number doesn't look right. Try 340 1234");
-  return { ...p, id: p.id ?? idFor(name), name, bargeDays: days(p.bargeDays), approver: p.approver.trim(), backupApprover: p.backupApprover.trim(), bank: p.bank.trim(), phone };
+  return { ...p, id: p.id ?? idFor(name), name, bargeDays: days(p.bargeDays), approver: p.approver.trim(), backupApprover: p.backupApprover.trim(), bank: p.bank.trim(), phone, po: checkPoSetup(p.po) };
 }
 
 /** Cleans a vendor's setup; throws the first problem in plain words. Never a full account number (CLAUDE.md). */
@@ -111,7 +116,9 @@ export function checkVendor(v: VendorSetup): VendorSetup {
   const rule = checkOrderRule(v);
   const priceListDay = v.priceListDay ?? null;
   if (priceListDay !== null && !(Number.isInteger(priceListDay) && priceListDay >= 1 && priceListDay <= 6)) throw new Error("The price list day is Monday to Saturday");
-  return { ...v, ...rule, ownDeliveryEta, priceListDay, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
+  const customerNumbers = Object.fromEntries(Object.entries(v.customerNumbers ?? {}).map(([k, n]) => [k, n.trim()]).filter(([, n]) => n));
+  if (Object.values(customerNumbers).some((n) => String(n).length > 30)) throw new Error("A customer number is 30 characters at most");
+  return { ...v, ...rule, ownDeliveryEta, priceListDay, customerNumbers, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
 }
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
@@ -128,7 +135,7 @@ export function checkOrderRule(v: Pick<VendorSetup, "lateOrders" | "closedOnHoli
 
 export const fromProperty = (p: Property, status: PlaceStatus): PropertySetup => ({
   id: p.id, name: p.name, kind: p.kind, area: p.area, deliveryPoint: p.deliveryPoint, bargeDays: p.bargeDays, payDayOfMonth: p.payDayOfMonth,
-  approver: p.approver, backupApprover: p.backupApprover, bank: p.bank, phone: p.phone ?? "", status,
+  approver: p.approver, backupApprover: p.backupApprover, bank: p.bank, phone: p.phone ?? "", status, po: p.po ?? DEFAULT_PO,
 });
 export const fromVendor = (v: Vendor): VendorSetup => ({
   id: v.id, name: v.name, short: v.short, dropPoints: v.dropPoints, deliveryDays: v.deliveryDays, minimumOrder: v.minimumOrder, phone: v.phone, bankName: v.bankName,
@@ -136,4 +143,5 @@ export const fromVendor = (v: Vendor): VendorSetup => ({
   lateOrders: !!v.lateOrders,
   closedOnHolidays: !!v.closedOnHolidays, orderEmail: v.orderEmail ?? "", orderCc: v.orderCc ?? [], ownDeliveryEta: v.ownDeliveryEta ?? "",
   priceListDay: v.priceListDay ?? null,
+  customerNumbers: v.customerNumbers ?? {},
 });

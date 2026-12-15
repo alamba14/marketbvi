@@ -10,7 +10,8 @@ import { paySettings, plannerSettings, vendorOwnDelivery } from "@/domain/settin
 import { friendlyTime } from "@/domain/dates";
 import { vendorChecklist, type PlaceStatus, type PropertySetup, type VendorSetup } from "@/domain/setup";
 import type { VendorSetupRow } from "@/data/supabase/setup";
-import type { Weekday } from "@/domain/types";
+import type { PoSetup, Weekday } from "@/domain/types";
+import { DEFAULT_PO } from "@/domain/po";
 import { dataSource } from "@/lib/supabase";
 
 const DAYS: { d: Weekday; label: string }[] = [
@@ -120,6 +121,7 @@ function PropertyForm({ start, isNew, onSaved, onCancel }: { start: PropertySetu
           Setting up and Paused only stop new orders. Deliveries already on their way, credits and pay day carry on.
         </span>
       </label>
+      <PoSection po={p.po ?? DEFAULT_PO} onChange={(po) => set("po", po)} />
       {error && <p className="mt-3 font-semibold text-coral">{error}</p>}
       <Button
         size="big"
@@ -148,6 +150,49 @@ const SHORT_MISSING: Record<string, string> = {
   "Price list": "price list",
   "Someone in the app to confirm orders": "office in the app",
 };
+
+const PO_MODES: { mode: PoSetup["mode"]; label: string; hint: string }[] = [
+  { mode: "marketbvi", label: "Use MarketBVI numbers", hint: "MB-3001-MF" },
+  { mode: "series", label: "Their own series", hint: "Their prefix and the next number" },
+  { mode: "chef", label: "Chef types it at checkout", hint: "From their own system" },
+];
+
+function PoSection({ po, onChange }: { po: PoSetup; onChange: (po: PoSetup) => void }) {
+  const set = <K extends keyof PoSetup>(k: K, v: PoSetup[K]) => onChange({ ...po, [k]: v });
+  const example = po.mode === "series" ? `${po.prefix.trim().toUpperCase() || "IKG-"}${po.start || 1}` : po.mode === "chef" ? "the number the chef types" : "MB-3001-MF";
+  return (
+    <>
+      <h3 className="mt-5 font-display text-[17px] font-bold">Purchase orders</h3>
+      <p className="text-[13px] text-mist">Every order gets one PO per vendor. The kitchen, the vendor and MarketBVI all use the same number.</p>
+      <div className="mt-2 grid gap-2">
+        {PO_MODES.map((m) => (
+          <label key={m.mode} className={cx("flex min-h-12 items-center gap-3 rounded-[14px] px-3 py-2", po.mode === m.mode ? "bg-sea ring-2 ring-palm" : "bg-sea/50")}>
+            <input type="radio" name="po-mode" checked={po.mode === m.mode} onChange={() => set("mode", m.mode)} className="size-5 accent-palm" />
+            <span>
+              <b className="block font-semibold">{m.label}</b>
+              <span className="text-[13px] text-mist">{m.hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {po.mode === "series" && (
+        <div className="mt-1 grid grid-cols-2 gap-2">
+          <label className={lbl}>
+            Prefix
+            <input value={po.prefix} onChange={(e) => set("prefix", e.target.value.toUpperCase())} className={input} placeholder="IKG-" />
+          </label>
+          <label className={lbl}>
+            Next number
+            <input type="number" min={1} value={po.start} onChange={(e) => set("start", Number(e.target.value))} className={input} />
+          </label>
+        </div>
+      )}
+      <p className="mt-2 rounded-xl bg-sand/60 px-3 py-2 text-[14px]">
+        Next PO: <b className="font-semibold">{example}</b>
+      </p>
+    </>
+  );
+}
 
 function Checklist({ v, counts }: { v: VendorSetup; counts: { products: number; office: number } }) {
   const c = vendorChecklist(v, counts);
@@ -181,7 +226,7 @@ function Checklist({ v, counts }: { v: VendorSetup; counts: { products: number; 
   );
 }
 
-function VendorForm({ start, counts, isNew, onSaved, onCancel }: { start: VendorSetup; counts?: { products: number; office: number }; isNew: boolean; onSaved: () => void; onCancel: () => void }) {
+function VendorForm({ start, counts, isNew, kitchens, onSaved, onCancel }: { start: VendorSetup; counts?: { products: number; office: number }; isNew: boolean; kitchens: { id?: string; name: string; test: boolean }[]; onSaved: () => void; onCancel: () => void }) {
   const [v, setV] = useState(start);
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof VendorSetup>(k: K, val: VendorSetup[K]) => setV((x) => ({ ...x, [k]: val }));
@@ -267,6 +312,19 @@ function VendorForm({ start, counts, isNew, onSaved, onCancel }: { start: Vendor
         Phone (the order desk calls it)
         <input value={v.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" className={input} placeholder="340 1234" />
       </label>
+      <h3 className="mt-5 font-display text-[17px] font-bold">Their customer numbers</h3>
+      <p className="text-[13px] text-mist">The number they use for each kitchen in their own system. It goes on every PO and order, so they find it straight away. Leave blank if they don&rsquo;t use one.</p>
+      {kitchens.filter((k) => !k.test && k.id).map((k) => (
+        <label key={k.id} className="mt-2 grid grid-cols-[1fr_1fr] items-center gap-2 text-[15px] font-semibold">
+          {k.name}
+          <input
+            value={v.customerNumbers?.[k.id!] ?? ""}
+            onChange={(e) => set("customerNumbers", { ...(v.customerNumbers ?? {}), [k.id!]: e.target.value })}
+            className={cx(input, "mt-0")}
+            placeholder="Their number"
+          />
+        </label>
+      ))}
       <label className={lbl}>
         Their bank (for remittances{paySettings.bankDetailsRequired ? "" : ", can wait"})
         <input value={v.bankName} onChange={(e) => set("bankName", e.target.value)} className={input} placeholder="e.g. CIBC" />
@@ -333,7 +391,7 @@ export default function Setup() {
         {editing.kind === "property" ? (
           <PropertyForm start={editing.p} isNew={editing.isNew} onSaved={() => done("Saved. New orders use it straight away.")} onCancel={() => setEditing(null)} />
         ) : (
-          <VendorForm start={editing.v} counts={editing.counts} isNew={editing.isNew} onSaved={() => done("Saved. New orders use it straight away. Import their products in Catalog import.")} onCancel={() => setEditing(null)} />
+          <VendorForm start={editing.v} counts={editing.counts} isNew={editing.isNew} kitchens={data?.properties ?? []} onSaved={() => done("Saved. New orders use it straight away. Import their products in Catalog import.")} onCancel={() => setEditing(null)} />
         )}
       </Screen>
     );

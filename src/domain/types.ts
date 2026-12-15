@@ -40,6 +40,18 @@ export interface Property {
   phone?: string;
   /** Not ordering yet ("pending") or paused by MarketBVI. Absent = ordering. Deliveries in progress and pay day carry on. */
   hold?: "pending" | "paused";
+  /** How this kitchen numbers its purchase orders (founder, 15/12). Absent = MarketBVI numbers (MB-3001-MF). */
+  po?: PoSetup;
+}
+
+/** A kitchen's purchase-order numbering, asked once at setup. */
+export interface PoSetup {
+  /** "marketbvi": MB-3001-MF · "series": their prefix + running number (IKG-1042) · "chef": typed at checkout from their own system. */
+  mode: "marketbvi" | "series" | "chef";
+  /** Series only: e.g. "IKG-". */
+  prefix: string;
+  /** Series only: the first number to use (later ones count up from the highest used). */
+  start: number;
 }
 
 export interface Vendor {
@@ -60,6 +72,8 @@ export interface Vendor {
   lateOrders?: boolean;
   /** Closed on BVI public holidays: no deliveries those days. */
   closedOnHolidays?: boolean;
+  /** The vendor's own customer number for each kitchen (propertyId → "BIRAS-01"), shown on every PO and order. */
+  customerNumbers?: Record<string, string>;
   /** Sends a new price list every week on this day (fresh fish, market prices): reminders go out that morning (founder, 15/12). */
   priceListDay?: Weekday;
   /** Where the order desk sends this vendor's combined order, as it would any customer's. */
@@ -101,6 +115,8 @@ export interface Cart {
   deliveryDate: string | null; // yyyy-mm-dd
   lines: CartLine[];
   notes: Record<string, string>; // vendorId → note
+  /** The kitchen's own PO number, typed at checkout (kitchens whose PO mode is "chef"). */
+  po?: string;
 }
 
 /** vendor_delivers: the vendor brings the boxes to Gun Creek (or the Valley) itself — no freight, no Gun Creek car run. */
@@ -339,6 +355,8 @@ export interface Problem {
 
 export interface VendorOrder {
   id: string; // MB-3001-RW
+  /** The kitchen's PO number for this vendor's part of the order (their series or typed by the chef). Absent = the id. */
+  poNumber?: string;
   orderId: string;
   vendorId: string;
   propertyId: string;
