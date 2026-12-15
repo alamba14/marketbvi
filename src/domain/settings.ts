@@ -157,6 +157,7 @@ export const alertSettings = {
   freshHours: 24, // a new order / problem / credit older than this is not texted any more
   movingFreshHours: 6, // "on the way" / "at Gun Creek" texts only while it's happening
   maxPerPersonPerDay: 25, // safety cap on cost
+  priceListAt: "08:00", // weekly price-list reminders go out from this time on the vendor's day (founder, 15/12)
   /** WhatsApp refused (not approved yet, number not on WhatsApp…): send the same alert by text (founder, 9/12). */
   whatsappFallbackToSms: true,
   appUrl: "https://marketbvi.vercel.app",

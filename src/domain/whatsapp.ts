@@ -22,6 +22,7 @@ export const WA_TEMPLATES: Record<AlertKind, WaTemplate> = {
   credit: { name: "mbvi_credit", title: "MarketBVI credit request", action: "Please approve or dispute it within 48 hours." },
   problem: { name: "mbvi_problem", title: "MarketBVI order desk: a problem to fix", action: "Please fix it in the order desk." },
   pay_day: { name: "mbvi_pay_day", title: "MarketBVI statements and pay day", action: "Please review and approve." },
+  price_list: { name: "mbvi_price_list", title: "MarketBVI: this week's price list", action: "Please send it today so kitchens order at the right prices." },
   driver_run: { name: "mbvi_driver_run", title: "Your MarketBVI run today", action: "Have a good run." },
   test: { name: "mbvi_test", title: "MarketBVI test message", action: "Alerts are working." },
 };

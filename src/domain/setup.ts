@@ -46,6 +46,8 @@ export interface VendorSetup {
   ownDeliveryEta: string;
   /** Copied on every order, comma-separated in the form. */
   orderCc: string[];
+  /** Weekly price list due on this day (1 = Monday … 6 = Saturday); null = prices don't change weekly. */
+  priceListDay?: Weekday | null;
 }
 
 /** What a vendor needs before orders can flow through consolidation, pay day and the order desk.
@@ -107,7 +109,9 @@ export function checkVendor(v: VendorSetup): VendorSetup {
   const phone = normalizePhone(v.phone);
   if (phone === null) throw new Error("That phone number doesn't look right. Try 340 1234");
   const rule = checkOrderRule(v);
-  return { ...v, ...rule, ownDeliveryEta, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
+  const priceListDay = v.priceListDay ?? null;
+  if (priceListDay !== null && !(Number.isInteger(priceListDay) && priceListDay >= 1 && priceListDay <= 6)) throw new Error("The price list day is Monday to Saturday");
+  return { ...v, ...rule, ownDeliveryEta, priceListDay, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
 }
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
@@ -131,4 +135,5 @@ export const fromVendor = (v: Vendor): VendorSetup => ({
   accountLast4: v.accountMasked.replace(/\D/g, "").slice(-4),
   lateOrders: !!v.lateOrders,
   closedOnHolidays: !!v.closedOnHolidays, orderEmail: v.orderEmail ?? "", orderCc: v.orderCc ?? [], ownDeliveryEta: v.ownDeliveryEta ?? "",
+  priceListDay: v.priceListDay ?? null,
 });

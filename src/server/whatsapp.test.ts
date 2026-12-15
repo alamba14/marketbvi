@@ -66,7 +66,7 @@ describe("WhatsApp alerts (9/12)", () => {
         return new Response(JSON.stringify({ whatsapp: url.includes("/HX1/") ? { status: "approved" } : url.includes("/HX2/") ? { status: "rejected", rejection_reason: "Too generic" } : url.includes("/HX3/") ? { status: "unsubmitted", name: "mbvi_changes" } : { status: "received" } }));
       return new Response("{}", { status: 404 });
     });
-    expect(await setUpTemplates(sql, env)).toEqual({ created: 12, errors: [] });
+    expect(await setUpTemplates(sql, env)).toEqual({ created: 13, errors: [] });
     expect(await setUpTemplates(sql, env)).toEqual({ created: 0, errors: [] }); // nothing twice
     await refreshTemplates(sql, env);
     const list = await listTemplates(sql);

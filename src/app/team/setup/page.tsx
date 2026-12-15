@@ -42,7 +42,7 @@ function DayPicker({ value, onChange, withSunday }: { value: Weekday[]; onChange
 const NEW_PROPERTY: PropertySetup = { name: "", kind: "restaurant", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [], payDayOfMonth: 5, approver: "", backupApprover: "", bank: "", phone: "", status: "pending" };
 const NEW_VENDOR: VendorSetup = {
   name: "", short: "", dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5, 6], minimumOrder: 0, phone: "", bankName: "", accountLast4: "",
-  lateOrders: false, closedOnHolidays: false, orderEmail: "", orderCc: [], ownDeliveryEta: "",
+  lateOrders: false, closedOnHolidays: false, orderEmail: "", orderCc: [], ownDeliveryEta: "", priceListDay: null,
 };
 
 function PropertyForm({ start, isNew, onSaved, onCancel }: { start: PropertySetup; isNew: boolean; onSaved: () => void; onCancel: () => void }) {
@@ -243,6 +243,19 @@ function VendorForm({ start, counts, isNew, onSaved, onCancel }: { start: Vendor
         Closed on public holidays
       </label>
       <label className={lbl}>
+        New price list every week (fresh fish, market prices)
+        <select
+          value={v.priceListDay ?? ""}
+          onChange={(e) => set("priceListDay", e.target.value ? (Number(e.target.value) as Weekday) : null)}
+          className={input}
+        >
+          <option value="">No, prices don&rsquo;t change weekly</option>
+          {DAYS.map(({ d, label }) => (
+            <option key={d} value={d}>Every {label}: remind them and us that morning</option>
+          ))}
+        </select>
+      </label>
+      <label className={lbl}>
         Order email (where the order desk sends their orders)
         <input value={v.orderEmail} onChange={(e) => set("orderEmail", e.target.value)} inputMode="email" className={input} placeholder="orders@vendor.com" />
       </label>
@@ -393,6 +406,7 @@ export default function Setup() {
                     {DAYS.filter(({ d }) => v.deliveryDays.includes(d)).map((x) => x.label).join(" ")} · minimum {v.minimumOrder ? usd(v.minimumOrder) : "none"}
                     {v.lateOrders ? ` · late additions until ${friendlyTime(plannerSettings.lateOrdersUntil)}` : ""}
                     {v.closedOnHolidays ? " · closed on holidays" : ""}
+                    {v.priceListDay ? ` · new prices every ${DAYS.find(({ d }) => d === v.priceListDay)?.label}` : ""}
                   </span>
                   {!vendorChecklist(v, v).ready && (
                     <span className="block text-[13.5px] font-semibold text-coral">

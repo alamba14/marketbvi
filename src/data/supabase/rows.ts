@@ -176,6 +176,7 @@ export const rowToVendor = (r: Row): Vendor => ({
   ...(r.late_orders ? { lateOrders: true } : {}),
   ...(r.own_delivery_eta ? { ownDeliveryEta: String(r.own_delivery_eta) } : {}),
   ...(r.closed_on_holidays ? { closedOnHolidays: true } : {}),
+  ...(r.price_list_day != null ? { priceListDay: Number(r.price_list_day) as Vendor["deliveryDays"][number] } : {}),
   ...(r.order_email ? { orderEmail: String(r.order_email) } : {}),
   ...(arr(r.order_cc).length ? { orderCc: arr(r.order_cc).map(String) } : {}),
 });
