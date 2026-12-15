@@ -472,7 +472,7 @@ export default function CartPage() {
             placeholder="From your own system"
           />
           <span className="mt-1 block text-[13px] font-normal text-mist">
-            Goes on each vendor&rsquo;s purchase order{active.length > 1 ? `, with the vendor's code (${poTyped.trim() || "4471"}-${vendors.find((v) => v.id === active[0]?.vendorId)?.short ?? "MF"})` : ""}.
+            Goes on each vendor&rsquo;s purchase order{active.length > 1 ? `, with the vendor\u2019s code (${poTyped.trim() || "4471"}-${vendors.find((v) => v.id === active[0]?.vendorId)?.short ?? "MF"})` : ""}.
           </span>
         </label>
       )}

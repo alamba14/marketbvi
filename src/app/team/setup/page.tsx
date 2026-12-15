@@ -288,7 +288,7 @@ function VendorForm({ start, counts, isNew, kitchens, onSaved, onCancel }: { sta
         Closed on public holidays
       </label>
       <label className={lbl}>
-        New price list every week (fresh fish, market prices)
+        New price list every week (we remind them and the order desk that morning)
         <select
           value={v.priceListDay ?? ""}
           onChange={(e) => set("priceListDay", e.target.value ? (Number(e.target.value) as Weekday) : null)}
@@ -296,7 +296,7 @@ function VendorForm({ start, counts, isNew, kitchens, onSaved, onCancel }: { sta
         >
           <option value="">No, prices don&rsquo;t change weekly</option>
           {DAYS.map(({ d, label }) => (
-            <option key={d} value={d}>Every {label}: remind them and us that morning</option>
+            <option key={d} value={d}>Every {label}</option>
           ))}
         </select>
       </label>

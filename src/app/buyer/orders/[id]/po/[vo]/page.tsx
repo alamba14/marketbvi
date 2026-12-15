@@ -48,6 +48,7 @@ export default function PurchaseOrder() {
           <Pill tone={d.status === "Confirmed by vendor" ? "palm" : d.status === "Removed" ? "coral" : "mango"}>{d.status}</Pill>
         </div>
         <p className="mt-1 text-[13.5px] text-mist">Ordered {d.orderedAt}</p>
+        <p className="hidden text-[12.5px] text-mist print:block">Ordered through MarketBVI · marketbvi.vercel.app</p>
 
         <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[14px]">
           <div>

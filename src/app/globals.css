@@ -86,3 +86,11 @@ h3,
     animation: none;
   }
 }
+
+/* Purchase orders print as a plain white page (Download PDF). */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+}
