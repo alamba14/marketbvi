@@ -60,6 +60,8 @@ export interface Vendor {
   lateOrders?: boolean;
   /** Closed on BVI public holidays: no deliveries those days. */
   closedOnHolidays?: boolean;
+  /** Sends a new price list every week on this day (fresh fish, market prices): reminders go out that morning (founder, 15/12). */
+  priceListDay?: Weekday;
   /** Where the order desk sends this vendor's combined order, as it would any customer's. */
   orderEmail?: string;
   orderCc?: string[];

@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { localStore, mockRepo } from "../data/mock/mockRepo";
 import { properties, vendors } from "../data/mock/seed";
+import type { Vendor } from "./types";
 import { alertsDue, normalizePhone, type AlertIntent } from "./alerts";
 import { draftConfirmation } from "./confirm";
 
@@ -109,5 +110,23 @@ describe("phone numbers", () => {
     expect(normalizePhone("+1 284 340 1234")).toBe("+12843401234");
     expect(normalizePhone("+44 7700 900123")).toBe("+447700900123");
     expect(normalizePhone("12")).toBeNull();
+  });
+});
+
+describe("weekly price-list reminders (founder, 15/12)", () => {
+  const fish = { id: "mr-fish", name: "Sea World (Mr Fish)", short: "MF", dropPoints: ["speedys_road_town"], deliveryDays: [1, 2, 3, 4, 5], minimumOrder: 0, phone: "+12845429196", bankName: "", accountMasked: "", priceListDay: 1 } as Vendor;
+  const due = (at: string, sent = new Set<string>()) => alertsDue({ now: new Date(at), orders: [], vendorOrders: [], problems: [], payRuns: [], properties: [], vendors: [fish] }, sent).filter((a) => a.kind === "price_list");
+
+  it("on the vendor's day from 8 am: the vendor and the order desk, once", () => {
+    expect(due("2026-12-21T11:30:00Z")).toEqual([]); // Monday 7:30 am Tortola
+    const out = due("2026-12-21T12:05:00Z"); // Monday 8:05 am
+    expect(out.map((a) => a.to.kind)).toEqual(["vendor", "team"]);
+    expect(out[0].text).toContain("this week's price list for Sea World (Mr Fish)");
+    expect(due("2026-12-21T15:00:00Z", new Set(out.flatMap((a) => a.keys)))).toEqual([]);
+  });
+
+  it("not on other days, and not for vendors without a weekly list", () => {
+    expect(due("2026-12-22T12:05:00Z")).toEqual([]); // Tuesday
+    expect(alertsDue({ now: new Date("2026-12-21T12:05:00Z"), orders: [], vendorOrders: [], problems: [], payRuns: [], properties: [], vendors: [{ ...fish, priceListDay: undefined }] }, new Set()).filter((a) => a.kind === "price_list")).toEqual([]);
   });
 });

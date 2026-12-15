@@ -132,6 +132,12 @@ export const paySettings = {
    * the wire arrives. Switch to "card" when the card processor is connected.
    */
   collectBy: "bank_transfer" as "card" | "bank_transfer",
+  /**
+   * Trial (founder 15/12): bank details on hold. Kitchens pay vendors as they always have; the app keeps the records.
+   * Off: vendors and kitchens save without a bank, statements are approved and marked paid with no bank file.
+   * Turn on when banking is implemented, then add each vendor's bank in Kitchens and vendors.
+   */
+  bankDetailsRequired: false,
   retryFailedChargeHours: 24,
   pauseOrdersAfterFailedDays: 3, // new orders pause when a card charge has failed this long
   vendorCreditAnswerHours: 48, // after this the order desk decides from the photos
@@ -151,6 +157,7 @@ export const alertSettings = {
   freshHours: 24, // a new order / problem / credit older than this is not texted any more
   movingFreshHours: 6, // "on the way" / "at Gun Creek" texts only while it's happening
   maxPerPersonPerDay: 25, // safety cap on cost
+  priceListAt: "08:00", // weekly price-list reminders go out from this time on the vendor's day (founder, 15/12)
   /** WhatsApp refused (not approved yet, number not on WhatsApp…): send the same alert by text (founder, 9/12). */
   whatsappFallbackToSms: true,
   appUrl: "https://marketbvi.vercel.app",

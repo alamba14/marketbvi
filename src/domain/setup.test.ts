@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkProperty, checkVendor, idFor, type PropertySetup, type VendorSetup, vendorChecklist } from "./setup";
+import { paySettings } from "./settings";
+
+// These cover banking switched on; the trial keeps bank details on hold (bankLater.test.ts).
+beforeAll(() => {
+  paySettings.bankDetailsRequired = true;
+});
+afterAll(() => {
+  paySettings.bankDetailsRequired = false;
+});
+
 
 const kitchen: PropertySetup = { name: " Bitter End ", kind: "hotel", area: "north_sound", deliveryPoint: "gun_creek", bargeDays: [3, 3, 1], payDayOfMonth: 5, approver: "GM Sam", backupApprover: "", bank: "FirstBank", phone: "340 1234", status: "active" };
 const vendor: VendorSetup = { name: "Island Fish Co.", short: "ifc", dropPoints: ["speedys_road_town"], deliveryDays: [1, 3, 5], minimumOrder: 150, phone: "340 5555", bankName: "CIBC", accountLast4: "1234", lateOrders: false, closedOnHolidays: false, orderEmail: "", orderCc: [], ownDeliveryEta: "" };

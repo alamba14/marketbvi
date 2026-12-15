@@ -1,5 +1,6 @@
 // Setting up hotels/restaurants and vendors (admin screen "Kitchens and vendors"): the checks, in one place.
 import { normalizePhone } from "./alerts";
+import { paySettings } from "./settings";
 import type { Area, DeliveryPoint, DropPoint, Property, Vendor, Weekday } from "./types";
 
 export type PlaceStatus = "pending" | "active" | "paused";
@@ -45,6 +46,8 @@ export interface VendorSetup {
   ownDeliveryEta: string;
   /** Copied on every order, comma-separated in the form. */
   orderCc: string[];
+  /** Weekly price list due on this day (1 = Monday … 6 = Saturday); null = prices don't change weekly. */
+  priceListDay?: Weekday | null;
 }
 
 /** What a vendor needs before orders can flow through consolidation, pay day and the order desk.
@@ -53,7 +56,7 @@ export function vendorChecklist(v: VendorSetup, c: { products: number; office: n
   const items = [
     { ok: v.deliveryDays.length > 0 && v.dropPoints.length > 0, label: "Delivery days, drop point and minimum", fix: "Fill them in below" },
     { ok: !!v.phone.trim(), label: "Phone for the order desk and kitchens", fix: "Add their phone below" },
-    { ok: !!v.bankName.trim() && /^\d{4}$/.test(v.accountLast4), label: "Bank for pay day", fix: "Add bank and last 4 below" },
+    ...(paySettings.bankDetailsRequired ? [{ ok: !!v.bankName.trim() && /^\d{4}$/.test(v.accountLast4), label: "Bank for pay day", fix: "Add bank and last 4 below" }] : []),
     { ok: c.products > 0, label: c.products ? `Price list: ${c.products} product${c.products === 1 ? "" : "s"}` : "Price list", fix: "Import their price list" },
     { ok: c.office > 0, label: c.office ? `Office in the app: ${c.office} ${c.office === 1 ? "person" : "people"}` : "Someone in the app to confirm orders", fix: "Invite their office with a QR. Until then the order desk confirms by phone" },
   ];
@@ -78,7 +81,7 @@ export function checkProperty(p: PropertySetup): PropertySetup {
   if (p.bargeDays.includes(0)) throw new Error("No barge deliveries on Sunday: pick Monday to Saturday");
   if (!Number.isInteger(p.payDayOfMonth) || p.payDayOfMonth < 1 || p.payDayOfMonth > 28) throw new Error("Pay day is a day of the month from 1 to 28");
   if (p.status === "active" && !p.approver.trim()) throw new Error("Add the approver before making it active: they approve pay day");
-  if (p.status === "active" && !p.bank.trim()) throw new Error("Add their bank before making it active: it sends the vendors their money on pay day");
+  if (paySettings.bankDetailsRequired && p.status === "active" && !p.bank.trim()) throw new Error("Add their bank before making it active: it sends the vendors their money on pay day");
   const phone = p.phone.trim() ? normalizePhone(p.phone) : "";
   if (phone === null) throw new Error("That phone number doesn't look right. Try 340 1234");
   return { ...p, id: p.id ?? idFor(name), name, bargeDays: days(p.bargeDays), approver: p.approver.trim(), backupApprover: p.backupApprover.trim(), bank: p.bank.trim(), phone };
@@ -98,13 +101,17 @@ export function checkVendor(v: VendorSetup): VendorSetup {
   if (!deliveryDays.length) throw new Error("Pick at least one delivery day");
   if (deliveryDays.includes(0)) throw new Error("No deliveries on Sunday: pick Monday to Saturday");
   if (!(v.minimumOrder >= 0) || v.minimumOrder > 100000) throw new Error("The minimum order is an amount in dollars (0 for none)");
-  if (!/^\d{4}$/.test(v.accountLast4)) throw new Error("Add the last 4 digits of their bank account (never the full number): pay day can't pay them without it");
-  if (!v.bankName.trim()) throw new Error("Add their bank: pay day can't pay them without it");
+  if (paySettings.bankDetailsRequired || v.accountLast4.trim()) {
+    if (!/^\d{4}$/.test(v.accountLast4)) throw new Error("Add the last 4 digits of their bank account (never the full number): pay day can't pay them without it");
+  }
+  if (paySettings.bankDetailsRequired && !v.bankName.trim()) throw new Error("Add their bank: pay day can't pay them without it");
   if (!v.phone.trim()) throw new Error("Add their phone: the order desk and kitchens call it");
   const phone = normalizePhone(v.phone);
   if (phone === null) throw new Error("That phone number doesn't look right. Try 340 1234");
   const rule = checkOrderRule(v);
-  return { ...v, ...rule, ownDeliveryEta, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
+  const priceListDay = v.priceListDay ?? null;
+  if (priceListDay !== null && !(Number.isInteger(priceListDay) && priceListDay >= 1 && priceListDay <= 6)) throw new Error("The price list day is Monday to Saturday");
+  return { ...v, ...rule, ownDeliveryEta, priceListDay, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
 }
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
@@ -128,4 +135,5 @@ export const fromVendor = (v: Vendor): VendorSetup => ({
   accountLast4: v.accountMasked.replace(/\D/g, "").slice(-4),
   lateOrders: !!v.lateOrders,
   closedOnHolidays: !!v.closedOnHolidays, orderEmail: v.orderEmail ?? "", orderCc: v.orderCc ?? [], ownDeliveryEta: v.ownDeliveryEta ?? "",
+  priceListDay: v.priceListDay ?? null,
 });

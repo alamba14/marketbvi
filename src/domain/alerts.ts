@@ -16,7 +16,7 @@ export type Audience =
   | { kind: "team" }
   | { kind: "drivers" };
 
-export type AlertKind = "new_order" | "confirm_reminder" | "changes" | "changes_reminder" | "on_the_way" | "at_gun_creek" | "check_in_reminder" | "credit" | "problem" | "pay_day" | "driver_run" | "test";
+export type AlertKind = "new_order" | "confirm_reminder" | "changes" | "changes_reminder" | "on_the_way" | "at_gun_creek" | "check_in_reminder" | "credit" | "problem" | "pay_day" | "driver_run" | "price_list" | "test";
 
 export interface AlertIntent {
   kind: AlertKind;
@@ -141,6 +141,16 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
     });
     add("driver_run", [`driver_run:${today0}`], { kind: "drivers" },
       `MarketBVI run today: Speedy's ${friendlyTime(speedys.normal.sails)} → Spanish Town ~${friendlyTime(speedys.normal.spanishTown)} → Gun Creek ~${friendlyTime(speedys.normal.gunCreek)}. ${lines.join("; ")}. ${url}/driver`);
+  }
+
+  // Weekly price lists (founder, 15/12): on the vendor's day, from 8 am, the vendor's people and the order desk.
+  const dueLists = vendors.filter((v) => !v.test && v.priceListDay !== undefined && new Date(`${today0}T12:00:00Z`).getUTCDay() === v.priceListDay);
+  if (dueLists.length && now >= tortolaInstant(today0, s.priceListAt)) {
+    for (const v of dueLists)
+      add("price_list", [`price_list:${v.id}:${today0}`], { kind: "vendor", vendorId: v.id, roles: VENDORS },
+        `MarketBVI: please send this week's price list for ${v.name} today (reply with the file, or update prices in the app), so kitchens order at the right prices: ${url}/vendor/products`);
+    add("price_list", dueLists.map((v) => `price_list_desk:${v.id}:${today0}`), { kind: "team" },
+      `MarketBVI: new weekly price list${dueLists.length === 1 ? "" : "s"} due today from ${names(dueLists.map((v) => v.name))}. Ask for ${dueLists.length === 1 ? "it" : "them"} if not in by noon, then load the prices: ${url}/team/catalog`);
   }
 
   // Approvers: statements ready (preview day) and pay day itself, if not approved yet.
