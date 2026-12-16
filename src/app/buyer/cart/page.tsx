@@ -72,6 +72,7 @@ export default function CartPage() {
   );
   const cart = useCart((s) => s.carts[propertyId]);
   const { setQty, setDay, setNote, clear } = useCart();
+  const [poTyped, setPoTyped] = useState("");
   const [sending, setSending] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -172,7 +173,7 @@ export default function CartPage() {
     setError(null);
     try {
       const { order } = await getRepo().placeOrder(
-        { ...cart!, deliveryDate: day },
+        { ...cart!, deliveryDate: day, ...(property!.po?.mode === "chef" ? { po: poTyped } : {}) },
         session.userName,
       );
       clear(propertyId);
@@ -461,6 +462,20 @@ export default function CartPage() {
         )}
       </section>
 
+      {property.po?.mode === "chef" && (
+        <label className="mt-[18px] block text-[15px] font-semibold">
+          Your PO number
+          <input
+            value={poTyped}
+            onChange={(e) => setPoTyped(e.target.value)}
+            className="mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal"
+            placeholder="From your own system"
+          />
+          <span className="mt-1 block text-[13px] font-normal text-mist">
+            Goes on each vendor&rsquo;s purchase order{active.length > 1 ? `, with the vendor\u2019s code (${poTyped.trim() || "4471"}-${vendors.find((v) => v.id === active[0]?.vendorId)?.short ?? "MF"})` : ""}.
+          </span>
+        </label>
+      )}
       {error && (
         <p className="mt-3 text-center font-semibold text-coral">{error}</p>
       )}

@@ -32,6 +32,8 @@ import type {
 import { creditTotal, readyToCheckIn, reasonLabel } from "@/domain/delivery";
 import Link from "next/link";
 import { BoxChain } from "./BoxChain";
+import { Icon } from "./Icon";
+import { poNumber } from "@/domain/po";
 import { vendorStatusLabel } from "./status";
 import { ProductIcon } from "./ProductIcon";
 import { Card, Pill, Row, Stepper, cx } from "./ui";
@@ -105,6 +107,19 @@ export function OrderVendorCards({
               </div>
               <Pill tone={st.tone}>{st.buyer}</Pill>
             </div>
+            {!removed && (
+              <Link
+                href={`/buyer/orders/${vo.orderId}/po/${vo.id}`}
+                className="mt-2 flex min-h-11 items-center justify-between rounded-xl bg-sea px-3 text-[14px]"
+              >
+                <span>
+                  PO <b className="font-semibold">{poNumber(vo)}</b>
+                </span>
+                <span className="inline-flex items-center gap-1 font-semibold text-palm">
+                  Purchase order <Icon name="chev" size={16} />
+                </span>
+              </Link>
+            )}
 
             <ul className="mt-2 text-[15px]">
               {vo.lines.map((l) => (

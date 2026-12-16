@@ -31,7 +31,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600;700&display=swap"
         />
       </head>
-      <body className="antialiased">
+      <body className="antialiased print:bg-white">
         <AppShell />
         <TourBar />
         {children}

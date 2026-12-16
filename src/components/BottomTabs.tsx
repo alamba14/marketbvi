@@ -15,7 +15,7 @@ export interface Tab {
 export function BottomTabs({ tabs }: { tabs: Tab[] }) {
   const path = usePathname();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/94 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+    <nav className="print:hidden fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/94 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
       <ul className="mx-auto flex max-w-md">
         {tabs.map((t) => {
           const active = t.exact ? path === t.href : path === t.href || path.startsWith(t.href + "/");

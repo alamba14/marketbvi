@@ -1,6 +1,7 @@
 // Domain objects ⇄ Postgres rows (supabase/migrations 0001–0005). Pure functions, unit-tested
 // by a round trip, so the Postgres store can't silently drop a field.
 import type {
+  PoSetup,
   BoxCheckpoint, CardCharge, CardOnFile, CheckIn, CheckInLine, CreditRequest, Order, OrderEvent, OrderLine, PaymentLine, PaymentRun, Problem, Product, Property, Vendor, VendorOrder,
 } from "@/domain/types";
 
@@ -53,6 +54,7 @@ export function vendorOrderToRows(vo: VendorOrder): VendorOrderRows {
       boxes_packed: vo.boxesPacked, heavy_boxes_packed: vo.heavyBoxesPacked, note: vo.note, confirm_by: vo.confirmBy,
       confirmed_at: vo.confirmedAt, confirmed_by: vo.confirmedBy, new_day_offer: vo.newDayOffer,
       new_day_answer: vo.newDayAnswer ? JSON.stringify(vo.newDayAnswer) : null, vendor_note: vo.vendorNote, reminders: vo.reminders,
+      po_number: vo.poNumber ?? null,
     },
     lines: vo.lines.map((l) => ({
       id: l.id, vendor_order_id: vo.id, product_id: l.productId, name: l.name, pack: l.pack, unit: l.unit, qty_ordered: l.qtyOrdered, qty_confirmed: l.qtyConfirmed,
@@ -96,6 +98,7 @@ export function rowsToVendorOrder(r: VendorOrderRows): VendorOrder {
     note: String(v.note ?? ""), confirmBy: ts(v.confirm_by)!, confirmedAt: ts(v.confirmed_at), confirmedBy: (v.confirmed_by as string | null) ?? null,
     boxesPacked: num(v.boxes_packed), heavyBoxesPacked: num(v.heavy_boxes_packed), newDayOffer: day(v.new_day_offer),
     newDayAnswer: v.new_day_answer ? json(v.new_day_answer) : null, vendorNote: String(v.vendor_note ?? ""), reminders: num(v.reminders) ?? 0,
+    ...(v.po_number ? { poNumber: String(v.po_number) } : {}),
     checkpoints: r.checkpoints.map(
       (c): BoxCheckpoint => clean({ stage: c.stage as BoxCheckpoint["stage"], count: num(c.count)!, at: ts(c.at)!, by: String(c.recorded_by), receiver: opt(c.receiver as string | null), photo: opt(c.photo_path as string | null), tempF: opt(num(c.temp_f)) ?? undefined }),
     ),
@@ -168,6 +171,7 @@ export const rowToProperty = (r: Row): Property => ({
   ...(r.is_test ? { test: true } : {}),
   ...(r.phone ? { phone: String(r.phone) } : {}),
   ...(r.status === "pending" || r.status === "paused" ? { hold: r.status as Property["hold"] } : {}),
+  ...(r.po_mode && r.po_mode !== "marketbvi" ? { po: { mode: r.po_mode as PoSetup["mode"], prefix: String(r.po_prefix ?? ""), start: num(r.po_start) ?? 1 } } : {}),
 });
 export const rowToVendor = (r: Row): Vendor => ({
   id: String(r.id), name: String(r.name), short: String(r.short), dropPoints: arr(r.drop_points).map(String) as Vendor["dropPoints"], deliveryDays: arr(r.delivery_days).map(Number) as Vendor["deliveryDays"],
@@ -176,6 +180,7 @@ export const rowToVendor = (r: Row): Vendor => ({
   ...(r.late_orders ? { lateOrders: true } : {}),
   ...(r.own_delivery_eta ? { ownDeliveryEta: String(r.own_delivery_eta) } : {}),
   ...(r.closed_on_holidays ? { closedOnHolidays: true } : {}),
+  ...(r.customer_numbers && Object.keys(r.customer_numbers as object).length ? { customerNumbers: (typeof r.customer_numbers === "string" ? JSON.parse(r.customer_numbers) : r.customer_numbers) as Record<string, string> } : {}),
   ...(r.price_list_day != null ? { priceListDay: Number(r.price_list_day) as Vendor["deliveryDays"][number] } : {}),
   ...(r.order_email ? { orderEmail: String(r.order_email) } : {}),
   ...(arr(r.order_cc).length ? { orderCc: arr(r.order_cc).map(String) } : {}),
