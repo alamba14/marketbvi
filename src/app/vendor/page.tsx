@@ -1,6 +1,7 @@
 "use client";
 import { dropPlace as domainDropPlace } from "@/domain/delivery";
 import { TourLink } from "@/components/TourLink";
+import { poNumber } from "@/domain/po";
 import { ContactUs } from "@/components/ContactUs";
 // Vendor Today (design B): "N things to do" — confirm by 1 pm the weekday before, then pack and drop off.
 import { qtyUnit } from "@/domain/words";
@@ -61,7 +62,7 @@ export default function VendorToday() {
               <section key={vo.id} className={cx("my-2.5 rounded-card bg-white p-4", late && "shadow-[inset_4px_0_0_var(--color-coral)]")}>
                 <div className="flex justify-between gap-2.5">
                   <b className="text-[17px]">{who(vo)}</b>
-                  <span className="text-mist">{vo.orderId}</span>
+                  <span className="text-mist">PO {poNumber(vo)}</span>
                 </div>
                 <p className="mt-0.5 text-[14.5px] text-mist">
                   For {formatDay(vo.shipment.deliveryDate)}, dropped at {dropPlace(vo)}
@@ -121,7 +122,7 @@ export default function VendorToday() {
             <section key={vo.id} className="my-2.5 rounded-card bg-white p-4">
               <div className="flex justify-between gap-2.5">
                 <b className="text-[17px]">{who(vo)}</b>
-                <span className="text-mist">{vo.orderId}</span>
+                <span className="text-mist">PO {poNumber(vo)}</span>
               </div>
               <div className="mt-2">
                 <span className="block font-display text-[24px] font-bold tracking-[-0.02em]">{dropPlace(vo)}</span>
