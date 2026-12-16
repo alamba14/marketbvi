@@ -2,6 +2,7 @@
 // Each alert carries one key per thing it tells someone about; a key is texted once, ever.
 // So the same check every 5 minutes never repeats itself, and texts that pile up while one
 // person is out of hours are grouped into one when the morning comes.
+import { poNumber } from "./po";
 import { answerDeadline, pendingCount } from "./answers";
 import { addDays, formatDay, formatTime, friendlyTime, todayISO, tortolaInstant, orderDay } from "./dates";
 import { checkInReminderDue, etaMessage, readyToCheckIn } from "./delivery";
@@ -76,7 +77,7 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
   // Vendors: new orders, grouped per vendor; then the 7 pm reminder.
   const toConfirm = live.filter((v) => v.status === "sent" && fresh(order(v.orderId)?.placedAt, s.freshHours) && !sent.has(`new_order:${v.id}`));
   for (const g of groupBy(toConfirm, (v) => v.vendorId)) {
-    const lines = g.map((v) => `${v.id} for ${pName(v.propertyId)}, ${formatDay(v.shipment.deliveryDate)}`);
+    const lines = g.map((v) => `PO ${poNumber(v)} for ${pName(v.propertyId)}, ${formatDay(v.shipment.deliveryDate)}`);
     add("new_order", g.map((v) => `new_order:${v.id}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
       `MarketBVI: ${g.length === 1 ? "new order" : `${g.length} new orders`} — ${lines.join("; ")}. Please confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} on ${formatDay(orderDay(g[0].shipment.deliveryDate))}: ${url}/vendor`);
   }
@@ -87,7 +88,7 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
   });
   for (const g of groupBy(unconfirmed, (v) => v.vendorId))
     add("confirm_reminder", g.map((v) => `confirm_reminder:${v.id}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
-      `MarketBVI reminder: ${names(g.map((v) => `${v.id} (${pName(v.propertyId)})`))} still to confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} today: ${url}/vendor`);
+      `MarketBVI reminder: ${names(g.map((v) => `PO ${poNumber(v)} (${pName(v.propertyId)})`))} still to confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} today: ${url}/vendor`);
 
   // Kitchens: changes to answer (each confirmation once), then the 9 pm reminder per order.
   const withChanges = live.filter((v) => pendingCount(v) > 0 && t < answerDeadline(v).getTime());
