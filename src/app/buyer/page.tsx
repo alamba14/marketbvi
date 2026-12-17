@@ -216,7 +216,7 @@ export default function Home() {
           <Chevron />
         </Link>
       )}
-      <TourLink className="mt-6" />
+      <TourLink className="mt-6" video="kitchens" />
       <ContactUs className="mt-3" context={property ? `${property.name} here` : ""} />
     </Screen>
   );
