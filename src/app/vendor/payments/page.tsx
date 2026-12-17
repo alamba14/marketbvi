@@ -1,4 +1,5 @@
 "use client";
+import { poNumber } from "@/domain/po";
 import { Icon } from "@/components/Icon";
 // Vendor Payments: what each buyer owes this month, remittance advice when they pay, one tap "Received".
 import { useState } from "react";
@@ -7,6 +8,7 @@ import { Card, Empty, Pill, Screen, SectionLabel, Title } from "@/components/ui"
 import { getRepo } from "@/data/repo";
 import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
 import { usd } from "@/domain/money";
+import { paySettings } from "@/domain/settings";
 import { daysLate, monthLabel, monthOf, payDateFor, payWindowText, remittanceText, runStatus, statementFor } from "@/domain/settle";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
@@ -60,7 +62,7 @@ export default function Payments() {
                   <b>
                     {props.find((p) => p.id === vo.propertyId)?.name}
                     <span className="block text-[13.5px] font-normal text-mist">
-                      {vo.orderId} · delivered {formatDay(vo.shipment.deliveryDate)}
+                      PO {poNumber(vo)} · delivered {formatDay(vo.shipment.deliveryDate)}
                     </span>
                   </b>
                   <span className="tabular">{usd(cs.reduce((n, c) => n + c.amount, 0))}</span>
@@ -96,7 +98,7 @@ export default function Payments() {
           ))}
         </ul>
       )}
-      <p className="mt-2 text-[13.5px] text-mist">Buyers pay you 100% of every invoice, bank to bank, on your normal terms. MarketBVI never holds your money.</p>
+      <p className="mt-2 text-[13.5px] text-mist">Each kitchen pays you directly, 100% of every invoice less any credit you approved. MarketBVI never holds your money. When it arrives, tap Received.</p>
 
       <SectionLabel>Paid</SectionLabel>
       {runs.length === 0 && <Empty title="No payments yet" icon={<Icon name="pay" size={26} />}>When a buyer approves its month-end run, you see the remittance advice here.</Empty>}
@@ -118,7 +120,7 @@ export default function Payments() {
                   </div>
                   <span className="text-right">
                     <span className="block font-display text-xl font-bold tabular-nums">{usd(line.total)}</span>
-                    {line.receivedAt ? <Pill tone="palm">Received</Pill> : late ? <Pill tone="coral">Late</Pill> : r.sentAt ? <Pill tone="mango">Sent by the bank</Pill> : <Pill>Approved — {status === "approved" ? "coming" : status}</Pill>}
+                    {line.receivedAt ? <Pill tone="palm">Received</Pill> : late ? <Pill tone="coral">Late</Pill> : r.sentAt ? <Pill tone="mango">{paySettings.bankDetailsRequired ? "Sent by the bank" : "Paid by the kitchen"}</Pill> : <Pill>Approved — {status === "approved" ? "coming" : status}</Pill>}
                   </span>
                 </div>
                 {r.sentAt && property && vendor && <pre className="mt-2 rounded-xl bg-sea px-3 py-2.5 font-sans text-[13.5px] whitespace-pre-wrap">{remittanceText(r, line, property, vendor)}</pre>}
