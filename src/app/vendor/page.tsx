@@ -154,7 +154,7 @@ export default function VendorToday() {
           <Chevron />
         </Link>
       )}
-      <TourLink className="mt-6" />
+      <TourLink className="mt-6" video="vendors" />
       <ContactUs className="mt-3" context={vendor ? `${vendor.name} here` : ""} />
     </Screen>
   );
