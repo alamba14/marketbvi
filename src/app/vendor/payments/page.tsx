@@ -7,7 +7,7 @@ import { Card, Empty, Pill, Screen, SectionLabel, Title } from "@/components/ui"
 import { getRepo } from "@/data/repo";
 import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
 import { usd } from "@/domain/money";
-import { daysLate, monthLabel, monthOf, payDateFor, remittanceText, runStatus, statementFor } from "@/domain/settle";
+import { daysLate, monthLabel, monthOf, payDateFor, payWindowText, remittanceText, runStatus, statementFor } from "@/domain/settle";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
@@ -44,7 +44,7 @@ export default function Payments() {
       <Title
         size="money"
         kicker={nextPay ? `Coming on pay day, ${formatDay(nextPay)}` : "Coming on pay day"}
-        sub="Your invoices in full, less any credits. MarketBVI takes no commission."
+        sub={`Each month closes on its last day; kitchens pay you ${payWindowText()}. Your invoices in full, less any credits. MarketBVI takes no commission.`}
       >
         {dueTotal > 0 ? usd(dueTotal) : "Nothing due yet"}
       </Title>

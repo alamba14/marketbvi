@@ -8,7 +8,7 @@ describe("approving a month (flow 5)", () => {
   it("can't happen while the month is still running — only from its preview day", async () => {
     await mockRepo.resetDemo();
     vi.setSystemTime(new Date("2026-12-04T14:00:00Z"));
-    await expect(mockRepo.approvePaymentRun("saba-rock", "2026-12", { who: "Kim" })).rejects.toThrow("can be approved from Sunday 03/01");
+    await expect(mockRepo.approvePaymentRun("saba-rock", "2026-12", { who: "Kim" })).rejects.toThrow("can be approved from Friday 01/01"); // month closes on its last day (17/12)
   });
 });
 

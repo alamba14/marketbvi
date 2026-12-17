@@ -22,7 +22,7 @@ import { TwoStepGate } from "@/components/TwoStep";
 import { DemoCardButtons } from "@/components/demo/DemoCardButtons";
 import { activeSource } from "@/lib/supabase";
 import { getRepo } from "@/data/repo";
-import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
+import { addDays, formatDay, formatTimestamp, todayISO } from "@/domain/dates";
 import { usd } from "@/domain/money";
 import {
   bankFileCsv,
@@ -145,9 +145,9 @@ export default function Pay() {
         ? 1
         : 0;
   const track: [string, string][] = [
-    ["Preview", preview],
-    ["You approve", pay],
-    ["Your bank pays", pay],
+    ["Month closes", addDays(preview, -1)],
+    ["Statement ready", preview],
+    [bankFile ? "Your bank pays" : "You pay by", pay],
   ];
   const hist = runs
     .filter((r) => r.month !== month)
@@ -203,7 +203,7 @@ export default function Pay() {
         <>
           <Title
             size="money"
-            kicker={run?.sentAt ? "Sent to the bank" : "Still to settle"}
+            kicker={run?.sentAt ? (bankFile ? "Sent to the bank" : "Paid") : "Still to settle"}
             sub={run?.sentAt ? "waiting for the vendors to confirm they received it" : "to the vendors, after approved credits; credits still being decided are held"}
           >
             {usd(total)}
@@ -212,7 +212,7 @@ export default function Pay() {
             {[
               [
                 "bg-palm",
-                run?.sentAt ? "Sent to the bank" : run ? "Approved" : "Next pay day",
+                run?.sentAt ? (bankFile ? "Sent to the bank" : "Paid") : run ? "Approved" : "Next pay day",
                 run?.sentAt ? "waiting for the vendors to confirm" : run ? "send it to the bank" : today < preview ? "checked in so far this month" : "checked in, ready to approve",
                 run ? run.total : toPay,
               ],

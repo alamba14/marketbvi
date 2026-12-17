@@ -138,6 +138,12 @@ export const paySettings = {
    * Turn on when banking is implemented, then add each vendor's bank in Kitchens and vendors.
    */
   bankDetailsRequired: false,
+  /**
+   * One pay window for every kitchen and vendor (founder 17/12): each month closes on its last day (deliveries up to
+   * then), the statement opens on the 1st and vendors are paid between the 1st and the 3rd of the next month.
+   */
+  statementOpensDay: 1,
+  payByDay: 3,
   retryFailedChargeHours: 24,
   pauseOrdersAfterFailedDays: 3, // new orders pause when a card charge has failed this long
   vendorCreditAnswerHours: 48, // after this the order desk decides from the photos
