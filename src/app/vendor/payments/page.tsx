@@ -1,4 +1,5 @@
 "use client";
+import { poNumber } from "@/domain/po";
 import { Icon } from "@/components/Icon";
 // Vendor Payments: what each buyer owes this month, remittance advice when they pay, one tap "Received".
 import { useState } from "react";
@@ -60,7 +61,7 @@ export default function Payments() {
                   <b>
                     {props.find((p) => p.id === vo.propertyId)?.name}
                     <span className="block text-[13.5px] font-normal text-mist">
-                      {vo.orderId} · delivered {formatDay(vo.shipment.deliveryDate)}
+                      PO {poNumber(vo)} · delivered {formatDay(vo.shipment.deliveryDate)}
                     </span>
                   </b>
                   <span className="tabular">{usd(cs.reduce((n, c) => n + c.amount, 0))}</span>
