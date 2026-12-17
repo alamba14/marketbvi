@@ -12,6 +12,7 @@ import { vendorChecklist, type PlaceStatus, type PropertySetup, type VendorSetup
 import type { VendorSetupRow } from "@/data/supabase/setup";
 import type { PoSetup, Weekday } from "@/domain/types";
 import { DEFAULT_PO } from "@/domain/po";
+import { payWindowText } from "@/domain/settle";
 import { dataSource } from "@/lib/supabase";
 
 const DAYS: { d: Weekday; label: string }[] = [
@@ -106,10 +107,9 @@ function PropertyForm({ start, isNew, onSaved, onCancel }: { start: PropertySetu
         Their bank (for the pay-day file{paySettings.bankDetailsRequired ? "" : ", can wait"})
         <input value={p.bank} onChange={(e) => set("bank", e.target.value)} className={input} placeholder="e.g. FirstBank" />
       </label>
-      <label className={lbl}>
-        Pay day (day of the following month)
-        <input type="number" min={1} max={28} value={p.payDayOfMonth} onChange={(e) => set("payDayOfMonth", Number(e.target.value))} className={input} />
-      </label>
+      <p className="mt-3 text-[14px] text-mist">
+        Pay day is the same for everyone: each month closes on its last day, and vendors are paid {payWindowText()}.
+      </p>
       <label className={lbl}>
         Status
         <select value={p.status} onChange={(e) => set("status", e.target.value as PlaceStatus)} className={input}>
@@ -430,7 +430,7 @@ export default function Setup() {
                   </span>
                   <span className="mt-1 block text-[13.5px] text-mist">
                     {p.area === "valley" ? "Valley" : "North Sound"} · {p.deliveryPoint === "gun_creek" ? "Gun Creek" : "collects at Spanish Town"}
-                    {p.bargeDays.length ? " · own barge" : ""} · pay day {p.payDayOfMonth}
+                    {p.bargeDays.length ? " · own barge" : ""}
                   </span>
                   <span className={cx("block text-[13.5px]", p.approver ? "text-mist" : "font-semibold text-coral")}>
                     {p.approver ? `Approver: ${p.approver}` : "No approver yet"} · {p.phone ? `boat ${p.phone}` : "no boat phone"}
