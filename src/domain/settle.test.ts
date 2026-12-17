@@ -155,8 +155,15 @@ describe("month statement and pay run", () => {
     const gf = statementFor(saba, "gourmet-foods", "2026-12", vos, []);
     expect(rw).toMatchObject({ goods: 116, credits: 0, held: 0, toPay: 116 });
     expect(gf).toMatchObject({ goods: 178, credits: 0, held: 89, toPay: 89 });
-    expect(payDateFor(saba, "2026-12")).toBe("2027-01-05");
-    expect(runStatus(saba, "2026-12", undefined, "2027-01-03")).toBe("preview");
+    // One window for everyone (17/12): statement opens on the 1st, paid by the 3rd.
+    // January 2027: the 1st is a holiday, the 2nd and 3rd a weekend, so the first business day after: Monday 4th.
+    expect(payDateFor(saba, "2026-12")).toBe("2027-01-04");
+    expect(payDateFor(saba, "2027-01")).toBe("2027-02-03"); // Wednesday
+    expect(payDateFor(saba, "2027-03")).toBe("2027-04-02"); // the 3rd is a Saturday: Friday 2nd
+    expect(runStatus(saba, "2026-12", undefined, "2026-12-31")).toBe("open");
+    expect(runStatus(saba, "2026-12", undefined, "2027-01-01")).toBe("preview");
+    expect(runStatus(saba, "2026-12", undefined, "2027-01-04")).toBe("due");
+    expect(runStatus(saba, "2026-12", undefined, "2027-01-08")).toBe("late");
   });
 
   it("won't approve a pay day with a vendor that has no bank details (round 3)", async () => {
@@ -207,7 +214,7 @@ describe("month statement and pay run", () => {
     expect(run.lines.find((l) => l.vendorId === "gourmet-foods")!.held).toEqual([{ creditId: expect.any(String), amount: 89 }]);
     await expect(mockRepo.approvePaymentRun("saba-rock", "2026-12", { who: "x" })).rejects.toThrow(/already approved/);
     const csv = bankFileCsv(run, saba, vendors);
-    expect(csv.split("\n")[1]).toMatch(/^"(RiteWay|Gourmet Foods)","[^"]+","XXXX \d{4}","\d+\.\d\d","Saba Rock December 2026 MarketBVI PR-saba-rock-2026-12","2027-01-05"$/);
+    expect(csv.split("\n")[1]).toMatch(/^"(RiteWay|Gourmet Foods)","[^"]+","XXXX \d{4}","\d+\.\d\d","Saba Rock December 2026 MarketBVI PR-saba-rock-2026-12","2027-01-04"$/);
     await expect(mockRepo.markReceived("riteway", run.id, { who: "RW" })).rejects.toThrow(/hasn't sent/);
     await mockRepo.markRunSent("saba-rock", run.id, { who: "Kim, accounts" });
     await mockRepo.markReceived("riteway", run.id, { who: "RW" });

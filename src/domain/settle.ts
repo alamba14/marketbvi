@@ -9,6 +9,7 @@ import { answerDeadline, finalGoods } from "./answers";
 import { chargesForVendorOrders } from "./confirm";
 import { addDays, formatDay, todayISO, weekdayOf } from "./dates";
 import { cents, serviceAdjustment, usd } from "./money";
+import { paySettings, publicHolidays } from "./settings";
 import type { CardCharge, PaymentLine, PaymentRun, Property, Vendor, VendorOrder } from "./types";
 
 /** A MarketBVI charge that counts as made: on the card (charged / refunded), or recorded for bank transfer (owed / paid). */
@@ -124,13 +125,31 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 export const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 
 /** The property's month-end pay run: its pay day in the following month. */
-export function payDateFor(property: Property, month: string): string {
+/** Day `day` of the month after `month` ("2026-12", 3 → "2027-01-03"). */
+function nextMonthDay(month: string, day: number): string {
   const [y, m] = month.split("-").map(Number);
   const ny = m === 12 ? y + 1 : y;
   const nm = m === 12 ? 1 : m + 1;
-  return `${ny}-${String(nm).padStart(2, "0")}-${String(property.payDayOfMonth).padStart(2, "0")}`;
+  return `${ny}-${String(nm).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
-export const previewDateFor = (property: Property, month: string) => addDays(payDateFor(property, month), -2);
+const businessDay = (iso: string) => weekdayOf(iso) >= 1 && weekdayOf(iso) <= 5 && !publicHolidays[iso];
+/**
+ * Paid by: the same day for everyone, the 3rd of the next month (paySettings.payByDay). When the 3rd isn't a
+ * business day (weekend or public holiday), the last business day of the 1st–3rd window; when the window has none
+ * (January 2027: holiday, Saturday, Sunday), the first business day after it. `property` kept for callers.
+ */
+export function payDateFor(_property: Property, month: string): string {
+  const by = nextMonthDay(month, paySettings.payByDay);
+  for (let d = by; d >= nextMonthDay(month, paySettings.statementOpensDay); d = addDays(d, -1)) if (businessDay(d)) return d;
+  let d = addDays(by, 1);
+  while (!businessDay(d)) d = addDays(d, 1);
+  return d;
+}
+const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+/** "between the 1st and the 3rd of the next month" — from the settings, for every screen that explains pay day. */
+export const payWindowText = () => `between the ${ordinal(paySettings.statementOpensDay)} and the ${ordinal(paySettings.payByDay)} of the next month`;
+/** The statement opens (can be approved and paid) once the month has closed: the 1st of the next month. */
+export const previewDateFor = (_property: Property, month: string) => nextMonthDay(month, paySettings.statementOpensDay);
 
 export const invoiceNumber = (vo: VendorOrder) => `INV-${vo.id}`;
 

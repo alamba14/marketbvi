@@ -3,6 +3,7 @@
 // Times and fees come from settings, so the tour never drifts from how the app works. Pure text: no data.
 import { friendlyTime } from "./dates";
 import { usd } from "./money";
+import { payWindowText } from "./settle";
 import { deliverySettings, feeSettings, paySettings, plannerSettings, speedys } from "./settings";
 import type { Role } from "./types";
 
@@ -87,7 +88,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "payday",
     title: "Pay day",
-    line: "One statement a month. The kitchen's bank pays each vendor. MarketBVI never holds the goods money.",
+    line: `Month closes on its last day. Vendors are paid ${payWindowText()}, directly.`,
     you: {
       accounts: "Approve, download the bank file, send it to your bank.",
       purchasing: "If you're the approver: approve and send the bank file.",
