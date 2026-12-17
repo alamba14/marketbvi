@@ -419,7 +419,8 @@ const service: MarketService = {
       if (scope.vendorId && vo.vendorId !== scope.vendorId) throw new Error("Order not found");
       // The driver collected at Spanish Town but the desk hadn't marked the ferry as left: the ferry clearly left,
       // so record it with the drop count (it was on the boat), then the collection.
-      if (e.stage === "dropped" && Date.parse(at) < earliestDrop(vo).getTime())
+      // Rehearsal orders (test vendor) can be dropped any time, so a trial runs end to end in one sitting (17/12).
+      if (e.stage === "dropped" && !vendors.find((v) => v.id === vo.vendorId)?.test && Date.parse(at) < earliestDrop(vo).getTime())
         throw new Error(`Too early: drops for ${formatDay(vo.shipment.deliveryDate)} are recorded from the day before`);
       let base = vo;
       if (e.stage === "collected" && nextStage(vo) === "departed") {
@@ -685,7 +686,7 @@ const service: MarketService = {
     const property = properties.find((p) => p.id === propertyId);
     if (!property) throw new Error("Property not found");
     const preview = previewDateFor(property, month);
-    if (todayISO() < preview) throw new Error(`${monthLabel(month)} can be approved from ${formatDay(preview)}, when its deliveries and credits are final`);
+    if (!property.test && todayISO() < preview) throw new Error(`${monthLabel(month)} can be approved from ${formatDay(preview)}, when its deliveries and credits are final`);
     const at = new Date().toISOString();
     const run = buildPaymentRun(property, month, vendors, db.vendorOrders, db.payRuns.filter((r) => r.propertyId === propertyId), actor.who, at);
     // Never a bank-file line with no bank: the order desk adds the vendor's bank first (Kitchens and vendors).
