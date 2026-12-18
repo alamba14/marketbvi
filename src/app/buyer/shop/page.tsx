@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { OrderSheet } from "@/components/OrderSheet";
 import { ProductIcon } from "@/components/ProductIcon";
 import { Icon } from "@/components/Icon";
@@ -21,7 +21,7 @@ export default function Shop() {
   // My list: built from this kitchen's last 20 orders (src/domain/usuals.ts).
   const { data: pastVos = [] } = useRepo(
     async (r) =>
-      (await r.listOrdersFull(propertyId))
+      [...(await r.listOrdersFull(propertyId))] // a copy: the repo's answer is shared with other screens
         .sort((a, b) => b.order.requestedDate.localeCompare(a.order.requestedDate))
         .slice(0, 20)
         .flatMap((f) => f.vendorOrders),
@@ -145,53 +145,18 @@ export default function Shop() {
           <section key={group}>
             <GroupHeading right={vendor ? (vendor.minimumOrder ? `${usd(vendor.minimumOrder)} minimum` : "No minimum") : `${items.length} item${items.length === 1 ? "" : "s"}`}>{group}</GroupHeading>
             <ul className="my-1.5">
-              {(expanded.has(group) || showMine ? items : items.slice(0, PER_GROUP)).map((p) => {
-                const out = p.availability === "out";
-                const usual = usualOf.get(p.id);
-                const inCart = qtyOf(p.id) > 0;
-                return (
-                  <li key={p.id} className={cx("-mx-2 flex items-center gap-3 border-b border-line px-2 py-3.5", out && "opacity-50", inCart && "rounded-xl border-transparent bg-palm-soft/50")}>
-                    <ProductIcon category={p.category} name={p.name} size={42} product={p} />
-                    <div className="min-w-0 flex-1">
-                      <p className="leading-snug font-semibold">{p.name}</p>
-                      <p className="text-[13.5px] text-mist">
-                        {!byVendor && `${vendorById.get(p.vendorId)?.name}, `}
-                        {p.pack}
-                        {p.availability === "low" && <span className="font-semibold text-mango-ink">, running low</span>}
-                        {out && ", back soon"}
-                        {p.catchWeight && ", by weight"}
-                        {inCart && (
-                          <span className="font-semibold text-ink tabular">
-                            {" "}
-                            · {usd(p.price)}/{p.unit}
-                          </span>
-                        )}
-                      </p>
-                      {usual && (
-                        <p className="text-[13px] font-medium text-palm">
-                          {usualText(usual, p.unit)}
-                          {showMine && (usual.lastDate >= todayISO() ? ` · on order for ${formatDay(usual.lastDate)}` : ` · last ${formatDay(usual.lastDate)}`)}
-                        </p>
-                      )}
-                    </div>
-                    <div className={cx("text-right", inCart && "hidden")}>
-                      <p className="font-semibold tabular">{usd(p.price)}</p>
-                      <p className="text-[12px] text-mist">/{p.unit}</p>
-                    </div>
-                    {usual && qtyOf(p.id) === 0 && !out ? (
-                      <button
-                        onClick={() => setQty(propertyId, p.id, usual.usualQty)}
-                        aria-label={`Add your usual ${usual.usualQty} ${p.unit}`}
-                        className="min-h-11 min-w-11 rounded-xl bg-palm px-3 text-[15px] font-semibold text-white tabular"
-                      >
-                        + {usual.usualQty}
-                      </button>
-                    ) : (
-                      <Stepper value={qtyOf(p.id)} disabled={out} unit={qtyOf(p.id) ? p.unit : undefined} typeable onChange={(n) => setQty(propertyId, p.id, n)} />
-                    )}
-                  </li>
-                );
-              })}
+              {(expanded.has(group) || showMine ? items : items.slice(0, PER_GROUP)).map((p) => (
+                <ShopRow
+                  key={p.id}
+                  p={p}
+                  qty={qtyOf(p.id)}
+                  usual={usualOf.get(p.id)}
+                  vendorName={byVendor ? undefined : (vendorById.get(p.vendorId)?.name ?? "")}
+                  showMine={showMine}
+                  propertyId={propertyId}
+                  setQty={setQty}
+                />
+              ))}
             </ul>
             {items.length > PER_GROUP && !expanded.has(group) && !showMine && (
               <button onClick={() => setExpanded(new Set([...expanded, group]))} className="mt-1 min-h-11 w-full rounded-2xl bg-white text-[15px] font-semibold text-palm">
@@ -245,3 +210,61 @@ export default function Shop() {
     </Screen>
   );
 }
+
+/** One product row. Memoised: adding one item to the cart (or the 15 s refresh) redraws only the rows that changed,
+ *  not every row on the screen (up to ~600 with every group open). */
+const ShopRow = memo(function ShopRow({ p, qty, usual, vendorName, showMine, propertyId, setQty }: {
+  p: Product;
+  qty: number;
+  usual: Usual | undefined;
+  /** Shown before the pack when the list is grouped by type. */
+  vendorName: string | undefined;
+  showMine: boolean;
+  propertyId: string;
+  setQty: (propertyId: string, productId: string, qty: number) => void;
+}) {
+  const out = p.availability === "out";
+  const inCart = qty > 0;
+  return (
+    <li className={cx("-mx-2 flex items-center gap-3 border-b border-line px-2 py-3.5", out && "opacity-50", inCart && "rounded-xl border-transparent bg-palm-soft/50")}>
+      <ProductIcon category={p.category} name={p.name} size={42} product={p} />
+      <div className="min-w-0 flex-1">
+        <p className="leading-snug font-semibold">{p.name}</p>
+        <p className="text-[13.5px] text-mist">
+          {vendorName !== undefined && `${vendorName}, `}
+          {p.pack}
+          {p.availability === "low" && <span className="font-semibold text-mango-ink">, running low</span>}
+          {out && ", back soon"}
+          {p.catchWeight && ", by weight"}
+          {inCart && (
+            <span className="font-semibold text-ink tabular">
+              {" "}
+              · {usd(p.price)}/{p.unit}
+            </span>
+          )}
+        </p>
+        {usual && (
+          <p className="text-[13px] font-medium text-palm">
+            {usualText(usual, p.unit)}
+            {showMine && (usual.lastDate >= todayISO() ? ` · on order for ${formatDay(usual.lastDate)}` : ` · last ${formatDay(usual.lastDate)}`)}
+          </p>
+        )}
+      </div>
+      <div className={cx("text-right", inCart && "hidden")}>
+        <p className="font-semibold tabular">{usd(p.price)}</p>
+        <p className="text-[12px] text-mist">/{p.unit}</p>
+      </div>
+      {usual && qty === 0 && !out ? (
+        <button
+          onClick={() => setQty(propertyId, p.id, usual.usualQty)}
+          aria-label={`Add your usual ${usual.usualQty} ${p.unit}`}
+          className="min-h-11 min-w-11 rounded-xl bg-palm px-3 text-[15px] font-semibold text-white tabular"
+        >
+          + {usual.usualQty}
+        </button>
+      ) : (
+        <Stepper value={qty} disabled={out} unit={qty ? p.unit : undefined} typeable onChange={(n) => setQty(propertyId, p.id, n)} />
+      )}
+    </li>
+  );
+});

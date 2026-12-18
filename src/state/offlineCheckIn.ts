@@ -106,7 +106,7 @@ export async function uploadInline(photo: string): Promise<string> {
   if (!isInlinePhoto(photo) || activeSource() === "mock") return photo;
   const blob = await (await fetch(photo)).blob();
   const name = newPhotoName(new Date(), crypto.randomUUID());
-  const { error } = await supabaseBrowser().storage.from(PHOTO_BUCKET).upload(name, blob, { contentType: "image/jpeg" });
+  const { error } = await (await supabaseBrowser()).storage.from(PHOTO_BUCKET).upload(name, blob, { contentType: "image/jpeg" });
   if (error) throw new TypeError(error.message); // treat as no signal: try again later
   return name;
 }

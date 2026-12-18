@@ -121,7 +121,7 @@ export function RealSignIn() {
 
   async function google() {
     setError(null);
-    const { error } = await supabaseBrowser().auth.signInWithOAuth({
+    const { error } = await (await supabaseBrowser()).auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
@@ -163,7 +163,7 @@ export function RealSignIn() {
 
   useEffect(() => {
     supabaseBrowser()
-      .auth.getUser()
+      .then((s) => s.auth.getUser())
       .then(({ data }) => data.user && loadMe());
   }, [loadMe]);
 
@@ -171,7 +171,7 @@ export function RealSignIn() {
     setBusy(true);
     setError(null);
     setInfo(null);
-    const { error } = await supabaseBrowser().auth.signInWithPassword({
+    const { error } = await (await supabaseBrowser()).auth.signInWithPassword({
       email: email.trim(),
       password,
     });
@@ -192,7 +192,7 @@ export function RealSignIn() {
   async function forgot() {
     setError(null);
     if (!email.trim()) return setError("Enter your email first.");
-    await supabaseBrowser().auth.resetPasswordForEmail(email.trim(), {
+    await (await supabaseBrowser()).auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/reset`,
     });
     // Same message whether or not the email exists (brief E1-3).
@@ -273,7 +273,7 @@ export function RealSignIn() {
           <button
             onClick={() =>
               supabaseBrowser()
-                .auth.signOut()
+                .then((s) => s.auth.signOut())
                 .then(() => setMe(null))
             }
             className="mt-6 text-sm font-semibold text-palm"
