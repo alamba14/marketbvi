@@ -1,6 +1,7 @@
 // Vendors keep their own products (founder, 8/12): one at a time on "Products", or many at once from a
 // spreadsheet they download, change and upload. Pure: what the sheet says vs what's live → a plan to confirm.
 import { parseCsv } from "./catalogImport";
+import { fromShopify, isShopifyExport, SHOPIFY_COLUMNS } from "./shopifySheet";
 import type { Category, Product } from "./types";
 
 export const SHEET_COLUMNS = ["code", "product", "category", "pack", "unit", "price", "stock"] as const;
@@ -76,7 +77,13 @@ export interface SheetPlan {
   missing: Product[];
   problems: { row: number; text: string }[];
   unchanged: number;
+  /** A Shopify export: products that are draft or archived there (left out). */
+  notActive?: number;
+  shopify?: boolean;
 }
+
+/** Letters and digits only, for matching "Taralli - 500g" with "Taralli" + "500 g". */
+const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
 
 const fields = (p: Product): ProductFields => ({ name: p.name, category: p.category, pack: p.pack, unit: p.unit, price: p.price, availability: p.availability });
 const same = (a: ProductFields, b: ProductFields) => (Object.keys(a) as (keyof ProductFields)[]).every((k) => a[k] === b[k]);
@@ -108,37 +115,69 @@ export function checkFields(f: Partial<ProductFields>): string | null {
 
 /** Compare the uploaded sheet with the vendor's live products. Nothing is guessed: rows with a problem are listed and left alone. */
 export function planSheet(csv: string, live: Product[], vendor: { id: string; short: string }): SheetPlan {
-  const rows = parseCsv(csv);
+  const parsed = parseCsv(csv) as unknown as Record<string, string>[];
   const plan: SheetPlan = { add: [], change: [], missing: [], problems: [], unchanged: 0 };
-  if (!rows.length) return plan;
-  const cols = Object.keys(rows[0]).map((c) => c.trim().toLowerCase());
-  if (!cols.includes("product") || !cols.includes("price"))
-    throw new Error("This isn't your products sheet. Download your list first, change it, and upload it again (columns code, product, price …).");
+  if (!parsed.length) return plan;
+  const cols = Object.keys(parsed[0]).map((c) => c.trim().toLowerCase());
+  const shopify = isShopifyExport(cols);
+  if (!shopify && (!cols.includes("product") || !cols.includes("price")))
+    throw new Error("This isn't your products sheet. Upload your list from the app (Download your list) or your Shopify product export, as it is.");
+  let rows: { row: number; r: Record<string, string> }[];
+  if (shopify) {
+    const conv = fromShopify(parsed);
+    rows = conv.rows;
+    plan.shopify = true;
+    plan.notActive = conv.notActive;
+  } else rows = parsed.map((raw, i) => ({ row: i + 2, r: raw })); // the spreadsheet's row number (row 1 is the headings)
   const bySku = new Map(live.map((p) => [p.sku.toLowerCase(), p]));
   const byName = new Map(live.map((p) => [`${p.name}|${p.pack}`.toLowerCase(), p]));
+  // Looser matches, so the same product written a little differently isn't added twice.
+  const byNorm = new Map(live.map((p) => [norm(p.name) + "|" + norm(p.pack), p]));
+  const byFull = new Map(live.map((p) => [norm(p.name + p.pack), p]));
+  const nameCount = new Map<string, number>();
+  for (const p of live) nameCount.set(norm(p.name), (nameCount.get(norm(p.name)) ?? 0) + 1);
+  const byOnlyName = new Map(live.filter((p) => nameCount.get(norm(p.name)) === 1).map((p) => [norm(p.name), p]));
   const seen = new Set<string>();
   const onSheet = new Set<string>();
-  rows.forEach((raw, i) => {
+  rows.forEach(({ row, r: raw }) => {
     const r: Record<string, string> = {};
     for (const [k, v] of Object.entries(raw)) r[k.trim().toLowerCase()] = (v ?? "").trim();
-    const row = i + 2; // the spreadsheet's row number (row 1 is the headings)
     if (Object.values(r).every((v) => !v)) return; // empty line
     const code = r.code ?? "";
-    const existing = code ? bySku.get(code.toLowerCase()) : byName.get(`${r.product}|${r.pack ?? ""}`.toLowerCase());
+    const name = r.product ?? "";
+    const pk = r.pack ?? "";
+    const existing =
+      (code ? bySku.get(code.toLowerCase()) : undefined) ??
+      (code && !shopify ? undefined : byName.get(`${name}|${pk}`.toLowerCase()) ??
+        byNorm.get(norm(name) + "|" + norm(pk)) ??
+        byFull.get(norm(name + pk)) ??
+        (pk ? undefined : byOnlyName.get(norm(name))));
     const label = r.product || code || `row ${row}`;
     if (existing) onSheet.add(existing.id); // on the sheet, even with a problem: never removed for it
     const price = priceFrom(r.price);
     if (price === null)
-      return void plan.problems.push({ row, text: /^\$?\s*\d+,\d{1,2}$/.test((r.price ?? "").trim()) ? `${label}: write the price with a dot, e.g. 58.50` : `${label}: no price, or not a number` });
+      return void plan.problems.push({
+        row,
+        text: /^\$?\s*\d+,\d{1,2}$/.test((r.price ?? "").trim())
+          ? `${label}: write the price with a dot, e.g. 58.50`
+          : /^\$?\s*0*(\.0*)?$/.test((r.price ?? "").trim())
+            ? `${label}: no price ($0)${shopify ? " in Shopify" : ""}. Add the price, then upload again`
+            : `${label}: no price, or not a number`,
+      });
     // A blank stock cell keeps the product's stock as it is (in stock for a new product).
     const stock = r.stock?.trim() ? stockFrom(r.stock) : existing?.availability ?? "in";
     if (stock === null) return void plan.problems.push({ row, text: `${label}: stock should be In stock, Running low or Out` });
-    const category = categoryFrom(r.category) ?? existing?.category ?? (r.category ? null : "dry");
+    // From Shopify, a product already here keeps the type MarketBVI gave it (Shopify's categories are for shoppers).
+    const category = shopify && existing ? existing.category : categoryFrom(r.category) ?? existing?.category ?? (r.category ? null : "dry");
     if (!category) return void plan.problems.push({ row, text: `${label}: unknown category “${r.category}”` });
     // A blank cell keeps what's there now.
-    const pack = r.pack?.trim() || existing?.pack || "";
+    // The same name or pack written a little differently ("500g" for "500 g") keeps what's here.
+    const pack = existing && (!r.pack?.trim() || norm(r.pack) === norm(existing.pack)) ? existing.pack : r.pack?.trim() || existing?.pack || "";
     const f: ProductFields = {
-      name: r.product || existing?.name || "",
+      name:
+        existing && (!r.product || norm(r.product) === norm(existing.name) || norm(r.product) === norm(existing.name + existing.pack))
+          ? existing.name
+          : r.product || existing?.name || "",
       category,
       pack: pack || "Each",
       unit: (r.unit?.trim() || existing?.unit || unitFor(pack, category)).toLowerCase(),
@@ -160,4 +199,16 @@ export function planSheet(csv: string, live: Product[], vendor: { id: string; sh
   });
   for (const p of live) if (!onSheet.has(p.id)) plan.missing.push(p);
   return plan;
+}
+
+/** A spreadsheet's rows (first row = headings) → the CSV the upload sends. A Shopify export keeps only the columns
+ * we read, so a big export (descriptions, pictures, SEO) stays small. */
+export function uploadCsv(table: string[][]): string {
+  const rows = table.filter((r) => r.some((c) => (c ?? "").trim()));
+  if (!rows.length) return "";
+  const head = rows[0].map((h) => (h ?? "").trim().toLowerCase());
+  const keep = isShopifyExport(head)
+    ? head.map((h, i) => ((SHOPIFY_COLUMNS as readonly string[]).includes(h) ? i : -1)).filter((i) => i >= 0)
+    : head.map((_, i) => i);
+  return [head, ...rows.slice(1)].map((r) => keep.map((i) => csvCell(r[i] ?? "")).join(",")).join("\n") + "\n";
 }

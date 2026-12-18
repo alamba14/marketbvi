@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
       case "sheet":
       case "applySheet": {
         if (can !== "office") return err("Only your office can upload the products sheet", 403);
-        if (!body.csv || body.csv.length > 5_000_000) return err("Attach your products sheet (CSV, up to 5 MB)");
+        if (!body.csv || body.csv.length > 5_000_000) return err("Attach your products sheet (Excel or CSV, up to 5 MB)");
         const plan = planSheet(body.csv, await vendorProducts(sql, vendorId), v);
         if (body.action === "sheet")
           return NextResponse.json({
@@ -108,6 +108,7 @@ export async function POST(req: NextRequest) {
             otherCount: plan.change.filter((c) => c.before.availability !== c.after.availability || c.before.pack !== c.after.pack || c.before.name !== c.after.name || c.before.unit !== c.after.unit || c.before.category !== c.after.category).length,
             missingSample: plan.missing.slice(0, 8).map((p) => p.name),
             problems: plan.problems.slice(0, 30), problemCount: plan.problems.length,
+            shopify: !!plan.shopify, notActive: plan.notActive ?? 0,
           });
         const r = await applyVendorPlan(sql, vendorId, { ...plan, remove: body.removeMissing ? plan.missing : [] }, who);
         return NextResponse.json(r);

@@ -163,6 +163,14 @@ export function mapRow(r: CatalogRow): MapResult {
 
 /** Minimal CSV reader (quotes, doubled quotes, commas and newlines inside quotes). */
 export function parseCsv(text: string): CatalogRow[] {
+  const [head, ...body] = parseCsvTable(text);
+  if (!head) return [];
+  const keys = head.map((h) => h.trim().toLowerCase());
+  return body.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? "").trim()])) as unknown as CatalogRow);
+}
+
+/** CSV text → rows of cells (empty lines dropped). */
+export function parseCsvTable(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -192,9 +200,7 @@ export function parseCsv(text: string): CatalogRow[] {
     row.push(cell);
     rows.push(row);
   }
-  const [head, ...body] = rows.filter((r) => r.some((c) => c.trim()));
-  const keys = head.map((h) => h.trim().toLowerCase());
-  return body.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? "").trim()])) as unknown as CatalogRow);
+  return rows.filter((r) => r.some((c) => c.trim()));
 }
 
 export interface ImportPlan {
