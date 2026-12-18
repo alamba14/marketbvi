@@ -3,6 +3,7 @@
 **Live pilot with real kitchens and vendors: 18 December 2026 (founder, 4/12).** All 5 flows are live on marketbvi.vercel.app (Supabase, Google sign-in, roles, two-step codes, alerts, offline check-in, QR invites, setup screen). Left before the 18th: founder setup (sign-ups on, Twilio, setup visits entered in Kitchens and vendors, invites), the live rehearsal, and the pilot's payment mode (see "Pilot on 18/12").
 
 
+- Vendors' product upload takes Excel (.xlsx) as well as CSV, and Shopify's product export as it is (Mangia, 18/12): Handle is the code (Shopify SKUs are free text), sizes come off the title into the pack, Shopify categories map to ours, draft/archived and extra-image rows are left out, $0 prices are listed as problems. Products already here are matched by name and size and keep their code and type. No new dependency (src/lib/xlsx.ts unzips with DecompressionStream).
 - Fixed: people without Google who tapped Google on a QR invite got stuck in a loop between the invite and sign-in pages and never saw the email form. The invite page now links straight to email + password sign-in, and the sign-in page only returns to an invite after Google actually signed them in.
 ## Vendor journey + onboarding check before Sea World (18/12/2026)
 - Walkthrough as vendor office, step 10 (Pay day) now opens the vendor's own Payments with the month paid on its pay day, so "tap Received" works (was the kitchen's Pay screen).

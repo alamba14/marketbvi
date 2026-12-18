@@ -7,7 +7,10 @@ import { ProductIcon } from "@/components/ProductIcon";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Pill, Screen, SectionLabel, Title, cx } from "@/components/ui";
 import { categoryLabel } from "@/components/labels";
+import { parseCsvTable } from "@/domain/catalogImport";
 import { usd } from "@/domain/money";
+import { uploadCsv } from "@/domain/vendorSheet";
+import { looksLikeXlsx, readXlsx } from "@/lib/xlsx";
 import type { Category, Product } from "@/domain/types";
 import { dataSource } from "@/lib/supabase";
 import { useSession } from "@/state/stores";
@@ -25,6 +28,7 @@ interface SheetPreview {
   addSample: string[]; missingSample: string[]; otherSample: string[]; otherCount: number;
   priceSample: { name: string; before: number; after: number; bigRise: boolean }[];
   problems: { row: number; text: string }[];
+  shopify?: boolean; notActive?: number;
 }
 
 async function call(body: object) {
@@ -264,6 +268,14 @@ function AddForm({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (f: Partial<
   );
 }
 
+/** The uploaded file (Excel or CSV, ours or Shopify's) → the CSV the server reads. */
+async function sheetText(f: File): Promise<string> {
+  const buf = await f.arrayBuffer();
+  if (looksLikeXlsx(buf)) return uploadCsv(await readXlsx(buf));
+  const text = new TextDecoder().decode(buf);
+  return uploadCsv(parseCsvTable(text));
+}
+
 function Sheet({ vendorId, onDone }: { vendorId: string; onDone: (msg: string) => void }) {
   const [csv, setCsv] = useState<string | null>(null);
   const [file, setFile] = useState("");
@@ -313,21 +325,31 @@ function Sheet({ vendorId, onDone }: { vendorId: string; onDone: (msg: string) =
           </a>{" "}
           and open it in Excel or Numbers.
         </li>
-        <li>Change prices and stock, add rows (leave the code empty), delete rows you no longer sell. Save it as CSV.</li>
+        <li>Change prices and stock, add rows (leave the code empty), delete rows you no longer sell. Save it (Excel or CSV).</li>
         <li>Upload it. You&rsquo;ll see every change before anything is saved.</li>
       </ol>
+      <p className="mt-2 text-[14px] text-mist">
+        On Shopify? Upload Shopify&rsquo;s product export as it is (Products → Export, CSV or Excel). Draft and archived products are left out.
+      </p>
       <label className="mt-3 flex min-h-12 cursor-pointer items-center justify-center rounded-2xl bg-sea px-4 font-semibold text-palm">
         {busy && !preview ? "Reading the sheet…" : file || "Upload your sheet"}
         <input
           type="file"
-          accept=".csv,text/csv"
+          accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           className="hidden"
           onChange={async (e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
             if (!f) return;
-            const text = await f.text();
             setFile(f.name);
+            let text: string;
+            try {
+              text = await sheetText(f);
+            } catch {
+              setPreview(null);
+              setCsv(null);
+              return setError("Couldn't open this file. Save it as Excel (.xlsx) or CSV and upload it again.");
+            }
             setCsv(text);
             await check(text);
           }}
@@ -336,6 +358,11 @@ function Sheet({ vendorId, onDone }: { vendorId: string; onDone: (msg: string) =
       {error && <p className="mt-2 text-[14px] font-semibold text-coral">{error}</p>}
       {preview && (
         <div className="mt-3 space-y-2 text-[14.5px]">
+          {preview.shopify && (
+            <p className="text-mist">
+              Read as your Shopify export{preview.notActive ? ` (${preview.notActive} draft or archived product${preview.notActive === 1 ? "" : "s"} left out)` : ""}.
+            </p>
+          )}
           <p className="font-semibold">
             {preview.add} new · {preview.change} changed · {preview.unchanged} the same
           </p>
