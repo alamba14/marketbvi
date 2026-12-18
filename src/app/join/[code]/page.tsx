@@ -128,7 +128,7 @@ export default function Join() {
                 Continue with Google
               </Button>
               <p className="mt-2 text-center text-[13.5px] text-mist">
-                Use the Google account you&rsquo;ll use at work. No Google? <Link href="/" className="font-semibold text-palm underline">Sign in with email</Link>, then open this link again.
+                Use the Google account you&rsquo;ll use at work. No Google? <Link href="/?email=1" onClick={() => localStorage.removeItem(PENDING_INVITE)} className="font-semibold text-palm underline">Sign in with email and password</Link> instead.
               </p>
               {error && <p className="mt-2 font-semibold text-coral">{error}</p>}
             </>
