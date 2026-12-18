@@ -1,4 +1,5 @@
 // QR invites: create (admins), look up (anyone with the link), redeem (the signed-in person gets the role).
+import { normalizePhone } from "@/domain/alerts";
 import { BUYER_ROLES, grant, VENDOR_ROLES, type Role } from "./people";
 import type { Sql } from "./pgStore";
 import { ONE_PERSON_ROLES } from "@/domain/roles";
@@ -9,6 +10,8 @@ export interface Invite {
   propertyId: string | null;
   vendorId: string | null;
   label: string | null;
+  /** Phone for alerts, put on their profile with WhatsApp on when they join (18/12). */
+  phone: string | null;
   createdAt: string;
   expiresAt: string;
   maxUses: number;
@@ -21,17 +24,24 @@ export function newCode(random: (n: number) => Uint8Array = (n) => crypto.getRan
   return [...random(12)].map((b) => ALPHABET[b % ALPHABET.length]).join("");
 }
 
-type Row = { code: string; role: Role; property_id: string | null; vendor_id: string | null; label: string | null; created_at: string | Date; expires_at: string | Date; max_uses: number; uses: number; revoked: boolean };
+type Row = { code: string; role: Role; property_id: string | null; vendor_id: string | null; label: string | null; phone?: string | null; created_at: string | Date; expires_at: string | Date; max_uses: number; uses: number; revoked: boolean };
 const iso = (d: string | Date) => new Date(d).toISOString();
-const toInvite = (r: Row): Invite => ({ code: r.code, role: r.role, propertyId: r.property_id, vendorId: r.vendor_id, label: r.label, createdAt: iso(r.created_at), expiresAt: iso(r.expires_at), maxUses: r.max_uses, uses: r.uses, revoked: r.revoked });
+const toInvite = (r: Row): Invite => ({ code: r.code, role: r.role, propertyId: r.property_id, vendorId: r.vendor_id, label: r.label, phone: r.phone ?? null, createdAt: iso(r.created_at), expiresAt: iso(r.expires_at), maxUses: r.max_uses, uses: r.uses, revoked: r.revoked });
 
 const INVITABLE: readonly Role[] = [...BUYER_ROLES, ...VENDOR_ROLES, "driver", "order_desk", "account_manager"];
+/** Longest an unused invite can wait. Vendor office (founder 18/12): a vendor's manager may be set up weeks ahead,
+ * so up to 90 days, still for 1 person. Other money and team roles: 2 days. Once used, access never expires. */
+export const VENDOR_OFFICE_INVITE_MAX_DAYS = 90;
 export const inviteLimits = (role: Role, days?: number, maxUses?: number) =>
-  ONE_PERSON_ROLES.includes(role)
-    ? { days: Math.min(Math.max(days ?? 2, 1), 2), maxUses: 1 }
-    : { days: Math.min(Math.max(days ?? 7, 1), 30), maxUses: Math.min(Math.max(maxUses ?? 1, 1), 50) };
+  role === "vendor_admin"
+    ? { days: Math.min(Math.max(days ?? VENDOR_OFFICE_INVITE_MAX_DAYS, 1), VENDOR_OFFICE_INVITE_MAX_DAYS), maxUses: 1 }
+    : ONE_PERSON_ROLES.includes(role)
+      ? { days: Math.min(Math.max(days ?? 2, 1), 2), maxUses: 1 }
+      : { days: Math.min(Math.max(days ?? 7, 1), 30), maxUses: Math.min(Math.max(maxUses ?? 1, 1), 50) };
 
-export async function createInvite(sql: Sql, i: { role: Role; propertyId?: string | null; vendorId?: string | null; label?: string; days?: number; maxUses?: number; createdBy: string }): Promise<Invite> {
+export async function createInvite(sql: Sql, i: { role: Role; propertyId?: string | null; vendorId?: string | null; label?: string; phone?: string; days?: number; maxUses?: number; createdBy: string }): Promise<Invite> {
+  const phone = i.phone?.trim() ? normalizePhone(i.phone) : null;
+  if (i.phone?.trim() && !phone) throw new Error("That doesn't look like a phone number. Try +1 284 542 9196");
   if (i.role === "admin") throw new Error("Admins are added by hand in People and access, never by invite");
   if (!INVITABLE.includes(i.role)) throw new Error("Pick a role from the list");
   const propertyId = (BUYER_ROLES as readonly string[]).includes(i.role) ? i.propertyId ?? null : null;
@@ -40,9 +50,9 @@ export async function createInvite(sql: Sql, i: { role: Role; propertyId?: strin
   if ((VENDOR_ROLES as readonly string[]).includes(i.role) && !vendorId) throw new Error("Pick the vendor");
   const { days, maxUses } = inviteLimits(i.role, i.days, i.maxUses);
   const [r] = await sql.query<Row>(
-    `insert into invites (code, role, property_id, vendor_id, label, created_by, expires_at, max_uses)
-     values ($1, $2, $3, $4, $5, $6, now() + ($7::int * interval '1 day'), $8) returning *`,
-    [newCode(), i.role, propertyId, vendorId, i.label?.trim() || null, i.createdBy, days, maxUses],
+    `insert into invites (code, role, property_id, vendor_id, label, created_by, expires_at, max_uses, phone)
+     values ($1, $2, $3, $4, $5, $6, now() + ($7::int * interval '1 day'), $8, $9) returning *`,
+    [newCode(), i.role, propertyId, vendorId, i.label?.trim() || null, i.createdBy, days, maxUses, phone],
   );
   return toInvite(r);
 }
@@ -81,7 +91,14 @@ export async function redeemInvite(sql: Sql, code: string, userId: string): Prom
         and property_id is not distinct from $3 and vendor_id is not distinct from $4`,
     [userId, inv.role, inv.property_id, inv.vendor_id],
   );
-  if (has) return { role: inv.role, propertyId: inv.property_id, vendorId: inv.vendor_id };
+  // The phone typed on the invite goes on their profile, with WhatsApp alerts on (founder 18/12).
+  const withPhone = async (p: string | null | undefined) => {
+    if (p) await sql.query("update people set phone = $2, alert_channel = 'whatsapp' where user_id = $1", [userId, p]);
+  };
+  if (has) {
+    await withPhone(inv.phone);
+    return { role: inv.role, propertyId: inv.property_id, vendorId: inv.vendor_id };
+  }
   const [r] = await sql.query<Row>(
     `update invites set uses = uses + 1
       where code = $1 and not revoked and expires_at > now() and uses < max_uses returning *`,
@@ -89,5 +106,6 @@ export async function redeemInvite(sql: Sql, code: string, userId: string): Prom
   );
   if (!r) throw new Error("This invite has just been used up. Ask MarketBVI for a new one.");
   await grant(sql, { userId, role: r.role, propertyId: r.property_id, vendorId: r.vendor_id });
+  await withPhone(r.phone);
   return { role: r.role, propertyId: r.property_id, vendorId: r.vendor_id };
 }

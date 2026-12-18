@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   const a = await admin();
   if (a.error) return a.error;
   try {
-    const b = (await req.json()) as { role: Role; propertyId?: string; vendorId?: string; label?: string; days?: number; maxUses?: number };
+    const b = (await req.json()) as { role: Role; propertyId?: string; vendorId?: string; label?: string; phone?: string; days?: number; maxUses?: number };
     return NextResponse.json({ invite: await createInvite(serverSql(), { ...b, createdBy: a.ctx!.userId }) });
   } catch (e) {
     return fail(e);

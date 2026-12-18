@@ -24,11 +24,13 @@ export async function GET() {
   return NextResponse.json({ configured: !!twilioSender(), alerts: rows });
 }
 
-export async function POST() {
+/** POST {} → a test to yourself; POST {userId} → a test to that person's phone (People and access, 18/12). */
+export async function POST(req: Request) {
   const a = await admin();
   if (a.error) return a.error;
   try {
-    return NextResponse.json({ message: await sendTest(serverSql(), a.ctx!.userId, twilioSender()) });
+    const body = (await req.json().catch(() => ({}))) as { userId?: string };
+    return NextResponse.json({ message: await sendTest(serverSql(), body.userId || a.ctx!.userId, twilioSender()) });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Couldn't send" }, { status: 400 });
   }
