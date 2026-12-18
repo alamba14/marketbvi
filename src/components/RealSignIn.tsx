@@ -92,14 +92,27 @@ export function RealSignIn() {
     vendors: Vendor[];
   }>({ properties: [], vendors: [] });
   const [emailOpen, setEmailOpen] = useState(false);
+  // "/?email=1" (from the invite page's "No Google?" link) opens the email form straight away.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("email") === "1") setEmailOpen(true);
+  }, []);
 
-  // Back from Google after scanning a QR invite: return to the invite to finish joining.
+  // Back from Google after scanning a QR invite: return to the invite to finish joining. Only when Google actually
+  // signed them in — someone who gave up on Google (no Google account) must stay here and sign in with email.
   useEffect(() => {
     const pending = localStorage.getItem("mbvi-invite");
     if (!pending) return;
-    // Google sent back an error: show it here (below) and forget the invite, so they're never stuck in a loop.
-    if (/error/.test(window.location.search + window.location.hash)) localStorage.removeItem("mbvi-invite");
-    else router.replace(`/join/${pending}`);
+    // Google sent back an error, or they chose email: forget the invite, so they're never stuck in a loop.
+    if (/error|email=1/.test(window.location.search + window.location.hash)) {
+      localStorage.removeItem("mbvi-invite");
+      return;
+    }
+    supabaseBrowser()
+      .then((s) => s.auth.getUser())
+      .then(({ data }) => {
+        if (data.user) router.replace(`/join/${pending}`);
+        else localStorage.removeItem("mbvi-invite");
+      });
   }, [router]);
 
   useEffect(() => {
