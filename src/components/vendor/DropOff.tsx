@@ -4,7 +4,7 @@ import { useState } from "react";
 import { getRepo, type Actor } from "@/data/repo";
 import { pendingCount, ruleName } from "@/domain/answers";
 import { orderDay, formatDay, friendlyTime } from "@/domain/dates";
-import { canDrop, dropOpensAt, dropPlace, nextStage } from "@/domain/delivery";
+import { boxLabel, canDrop, dropOpensAt, dropPlace, nextStage } from "@/domain/delivery";
 import { plannerSettings } from "@/domain/settings";
 import type { VendorOrder } from "@/domain/types";
 import { BigCounter } from "../BigCounter";
@@ -13,7 +13,7 @@ import { PhotoInput } from "../PhotoInput";
 import { Button, Card } from "../ui";
 
 
-export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
+export function DropOff({ vo, actor, propertyName = "" }: { vo: VendorOrder; actor: Actor; propertyName?: string }) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(0);
   const [receiver, setReceiver] = useState("");
@@ -58,7 +58,7 @@ export function DropOff({ vo, actor }: { vo: VendorOrder; actor: Actor }) {
         {vo.shipment.sailing && ` · ${friendlyTime(vo.shipment.sailing)} sailing`}
       </p>
       <p className="text-sm text-mist">
-        You packed {packed} box{packed === 1 ? "" : "es"}. Label: {vo.orderId} · {vo.shipment.arrivesAt === "your dock" ? "the kitchen's dock" : vo.shipment.arrivesAt} · 1 of {packed}…
+        You packed {packed} box{packed === 1 ? "" : "es"}. Label: {boxLabel(vo, propertyName, 1, packed)}…
       </p>
       <BoxChain vo={vo} />
 

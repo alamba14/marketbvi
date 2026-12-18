@@ -7,6 +7,7 @@ import { Icon } from "@/components/Icon";
 import { Button, Card, cx, Screen, Title } from "@/components/ui";
 import { formatTimestamp } from "@/domain/dates";
 import { BUYER_ORDER, ONE_PERSON_ROLES, ROLE_LABEL } from "@/domain/roles";
+import { paySettings } from "@/domain/settings";
 import type { Role } from "@/domain/types";
 import { dataSource } from "@/lib/supabase";
 import { useRepo } from "@/state/useRepo";
@@ -165,7 +166,7 @@ export default function Invites() {
         </label>
         {group === "vendor" && (
           <p className="mt-3 rounded-xl bg-sand/60 px-3 py-2 text-[14px]">
-            The QR only lets their people in. The vendor itself (days, drop point, minimum, bank, price list) is set up in{" "}
+            The QR only lets their people in. The vendor itself (days, drop point, minimum, {paySettings.bankDetailsRequired ? "bank, " : ""}price list) is set up in{" "}
             <Link href="/team/setup" className="font-semibold text-palm underline">Kitchens and vendors</Link>, where you can see if it&rsquo;s ready.
           </p>
         )}

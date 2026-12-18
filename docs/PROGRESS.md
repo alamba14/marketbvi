@@ -3,6 +3,17 @@
 **Live pilot with real kitchens and vendors: 18 December 2026 (founder, 4/12).** All 5 flows are live on marketbvi.vercel.app (Supabase, Google sign-in, roles, two-step codes, alerts, offline check-in, QR invites, setup screen). Left before the 18th: founder setup (sign-ups on, Twilio, setup visits entered in Kitchens and vendors, invites), the live rehearsal, and the pilot's payment mode (see "Pilot on 18/12").
 
 
+## Vendor journey + onboarding check before Sea World (18/12/2026)
+- Walkthrough as vendor office, step 10 (Pay day) now opens the vendor's own Payments with the month paid on its pay day, so "tap Received" works (was the kitchen's Pay screen).
+- PO number on "Waiting for the kitchen" (Today) and On the way rows; the remittance advice shows the kitchen's PO beside each invoice when it has its own series (IKG-1042).
+- Box labels are the same on the confirm screen and at the drop: "MB-9001 · Saba Rock · Gun Creek · 1 of 2" (`boxLabel`, no more "via your dock").
+- On the way: says orders appear once dropped (they did not appear after confirming, as the text said).
+- Credits: hours from settings, "comes off December 2026's payment" (not "this month's"), dispute box 16 px (no zoom on iPhone); photo Remove button 44 px.
+- Wording: "When a kitchen pays you for a month…" (no "month-end run / remittance advice"), "The kitchen hasn't paid this yet", "1 change waiting".
+- Join page: the line under the invite fits the role (vendor office / packing / driver), not the kitchen pitch. Invite screen no longer lists "bank" while bank details are on hold.
+- Server: a vendor's people no longer receive other vendors' bank, order emails, cc or customer numbers from listVendors (vendorPrivacy.test.ts).
+- Not changed: vendors have no list of past orders to look up a PO for invoicing (only Today, On the way, last 5 checked in) — v2 unless the pilot needs it; tour lines for kitchens' accounts still say "bank file" (kitchen side).
+
 ## Speed (13/12/2026)
 - The server keeps the catalog (10,208 products) in memory and reloads it only when a product, photo, vendor or property changes (one ~10 ms check instead of 1.4 MB per request).
 - Catalog lists are sent to the browser only when they changed ("unchanged" otherwise); identical reads at the same moment share one request.

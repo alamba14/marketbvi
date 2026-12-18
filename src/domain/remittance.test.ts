@@ -22,4 +22,11 @@ describe("remittance advice (flow 5: matches the vendor's view)", () => {
     expect(t).toContain("held while credit MB-3002-RW-C1 is decided: −$30.00");
     expect(t).toContain("Total paid: $169.47");
   });
+
+  it("names the kitchen's PO number beside each invoice when it has its own (the number the vendor quoted)", () => {
+    const pos: Record<string, string> = { "MB-3001-RW": "IKG-1042" };
+    const t = remittanceText(run, line, properties[0], vendors.find((v) => v.id === "riteway")!, (id) => pos[id]);
+    expect(t).toContain("INV-MB-3001-RW (PO IKG-1042): $153.47");
+    expect(t).toContain("INV-MB-3002-RW: $104.00");
+  });
 });

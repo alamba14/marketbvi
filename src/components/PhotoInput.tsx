@@ -60,7 +60,7 @@ export function PhotoInput({ value, onChange, label = "Add photo", keepOffline =
           📷 {busy ? "Saving photo…" : value ? "Retake" : label}
         </button>
         {value && !busy && (
-          <button type="button" onClick={() => onChange(undefined)} className="text-sm font-semibold text-coral">
+          <button type="button" onClick={() => onChange(undefined)} className="min-h-11 px-2 text-sm font-semibold text-coral">
             Remove
           </button>
         )}

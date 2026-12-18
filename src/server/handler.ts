@@ -1,7 +1,7 @@
 // One request = one MarketRepo call: check permission → set the actor from the signed-in user →
 // run the business rules (core/service) → redact what this user may not see.
 import type { MarketService } from "@/data/core/service";
-import type { VendorOrder } from "@/domain/types";
+import type { Vendor, VendorOrder } from "@/domain/types";
 import { isPhotoName } from "@/lib/photos";
 import { todayISO } from "@/domain/dates";
 import { VENDOR_OFFICE } from "@/domain/roles";
@@ -100,8 +100,14 @@ export async function handle(svc: MarketService, ctx: Ctx, method: string, rawAr
     const rehearsing = ctx.memberships.some((m) => testIds.has(m.propertyId ?? "") || testIds.has(m.vendorId ?? ""));
     if (!rehearsing) {
       if (method === "listProducts") result = (result as { vendorId: string }[]).filter((p) => !testIds.has(p.vendorId));
-      else return (result as { id: string }[]).filter((x) => !testIds.has(x.id));
+      else result = (result as { id: string }[]).filter((x) => !testIds.has(x.id));
     }
+  }
+  // A vendor's people see other vendors' names, days and drop points, never their bank, order emails or
+  // customer numbers (rule 6: each customer sees only its own data). Kitchens and the team are unchanged.
+  if (method === "listVendors" && !isTeam(ctx) && !ctx.memberships.some((m) => m.propertyId)) {
+    const own = new Set(ctx.memberships.map((m) => m.vendorId).filter(Boolean));
+    result = (result as Vendor[]).map((v) => (own.has(v.id) ? v : { ...v, bankName: "", accountMasked: "", orderEmail: undefined, orderCc: undefined, customerNumbers: undefined }));
   }
   // Drivers never receive prices, not even in the catalogue (they only need names and categories).
   if (isDriver(ctx) && !isTeam(ctx) && method === "listProducts") return (result as { price: number }[]).map((p) => ({ ...p, price: 0 }));

@@ -9,7 +9,7 @@ import { tourFor } from "@/domain/tour";
 import type { Role } from "@/domain/types";
 import { Icon } from "../Icon";
 import { cx } from "../ui";
-import { exitTour, goToStep, SCREEN_OF, tourState, type TourState } from "./tour";
+import { exitTour, goToStep, screenOf, tourState, type TourState } from "./tour";
 
 const ROLES: Role[] = ["chef", "bartender", "purchasing", "receiver", "accounts", "owner", "vendor_admin", "vendor_staff", "driver", "order_desk"];
 
@@ -66,7 +66,7 @@ export function TourBar() {
                 {s.step + 1}/{steps.length} · {step.title}
               </span>
               <span className="block truncate text-[12.5px] text-white/65">
-                {SCREEN_OF[step.id]} · as {ROLE_LABEL[s.role].toLowerCase()} ▾
+                {screenOf(step.id, s.role)} · as {ROLE_LABEL[s.role].toLowerCase()} ▾
               </span>
             </button>
             {s.step < steps.length - 1 ? (
