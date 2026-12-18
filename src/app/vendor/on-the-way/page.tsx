@@ -10,6 +10,7 @@ import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 import { useCan } from "@/state/useCan";
 import { nextStage } from "@/domain/delivery";
+import { poNumber } from "@/domain/po";
 
 const dotTone = (s: string) => (s === "confirmed" || s === "confirmed_with_changes" ? "bg-[#9DB8B1]" : s === "dropped" || s === "in_transit" ? "bg-mango" : "bg-palm");
 
@@ -40,6 +41,7 @@ export default function OnTheWay() {
           </span>
           <span className="min-w-0 flex-1">
             <b className="block leading-[1.3] font-semibold">{pname(vo.propertyId)}</b>
+            <span className="block text-[13.5px] text-mist">PO {poNumber(vo)}</span>
             <span className="block text-[13.5px] text-mist">{nextStage(vo) === "dropped" ? "Packed, not dropped yet" : legWords(vo)}</span>
             {(off || credits > 0) && (
               <span className="mt-1 flex gap-1.5">
@@ -58,11 +60,11 @@ export default function OnTheWay() {
   return (
     <Screen>
       <Title kicker={vendors.find((v) => v.id === vendorId)?.name}>{live.length ? `${live.length} order${live.length > 1 ? "s" : ""} on the way` : "Nothing on the way"}</Title>
-      <IslandMap legs={live.map(mapLeg)} note={live.length ? `${live.length} on the way` : "Confirmed orders appear here"} />
+      <IslandMap legs={live.map(mapLeg)} note={live.length ? `${live.length} on the way` : "Dropped orders appear here"} />
       {live.length > 0 ? (
         <ul className="rounded-card bg-white">{live.map(row)}</ul>
       ) : (
-        !loading && <p className="py-6 text-mist">Once you confirm an order, you can follow it here from your door to the buyer&rsquo;s.</p>
+        !loading && <p className="py-6 text-mist">Once you drop an order, you can follow it here all the way to the hotel or restaurant.</p>
       )}
       {done.length > 0 && (
         <>
@@ -70,7 +72,7 @@ export default function OnTheWay() {
           <ul className="rounded-card bg-white">{done.map(row)}</ul>
         </>
       )}
-      <p className="mt-3 text-[13.5px] text-mist">You can see each order until it&rsquo;s checked in at the hotel or restaurant.</p>
+      <p className="mt-3 text-[13.5px] text-mist">Each order stays on the map until it&rsquo;s checked in at the hotel or restaurant.</p>
     </Screen>
   );
 }

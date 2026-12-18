@@ -714,7 +714,7 @@ const service: MarketService = {
     const run = db.payRuns.find((r) => r.id === runId);
     const line = run?.lines.find((l) => l.vendorId === vendorId);
     if (!run || !line) throw new Error("Payment not found");
-    if (!run.sentAt) throw new Error("The buyer hasn't sent this payment yet");
+    if (!run.sentAt) throw new Error("The kitchen hasn't paid this yet");
     if (line.receivedAt) throw new Error("Already marked received");
     const at = new Date().toISOString();
     await store.commit(db, { ...db, payRuns: db.payRuns.map((r) => (r.id === runId ? { ...r, lines: r.lines.map((l) => (l.vendorId === vendorId ? { ...l, receivedAt: at, receivedBy: actor.who } : l)) } : r)) });

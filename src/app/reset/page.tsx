@@ -19,7 +19,7 @@ export default function Reset() {
         className="mt-3 h-14"
         disabled={password.length < 10}
         onClick={async () => {
-          const { error } = await supabaseBrowser().auth.updateUser({ password });
+          const { error } = await (await supabaseBrowser()).auth.updateUser({ password });
           if (error) return setError("That link has expired. Ask for a new one from the sign-in page.");
           router.push("/");
         }}

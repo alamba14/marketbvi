@@ -349,7 +349,7 @@ export default function CheckInPage() {
                 ),
               )
             }
-            className="min-h-10 rounded-xl bg-palm-soft px-3 text-sm font-semibold text-palm"
+            className="min-h-11 rounded-xl bg-palm-soft px-3 text-sm font-semibold text-palm"
           >
             All good
           </button>
@@ -425,7 +425,7 @@ export default function CheckInPage() {
                           key={k}
                           onClick={() => set(line.id, { reason: k })}
                           className={cx(
-                            "min-h-10 rounded-full px-3 text-sm font-semibold",
+                            "min-h-11 rounded-full px-3 text-sm font-semibold",
                             r.reason === k ? "bg-ink text-white" : "bg-white",
                           )}
                         >

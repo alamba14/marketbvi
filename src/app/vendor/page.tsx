@@ -105,8 +105,9 @@ export default function VendorToday() {
             <Link key={vo.id} href={`/vendor/orders/${vo.id}`} className="my-2.5 block rounded-card bg-white p-4">
               <div className="flex justify-between gap-2.5">
                 <b className="text-[17px]">{who(vo)}</b>
-                <Pill tone="mango">Answering {pendingCount(vo)}</Pill>
+                <Pill tone="mango">{pendingCount(vo)} change{pendingCount(vo) > 1 ? "s" : ""} waiting</Pill>
               </div>
+              <p className="mt-0.5 text-[14.5px] text-mist">PO {poNumber(vo)}</p>
               <p className="mt-0.5 text-[14.5px] text-mist">
                 The kitchen answers by {friendlyTime(plannerSettings.changesAnswerBy)} {formatDay(orderDay(vo.shipment.deliveryDate))}, then pack what they agreed and drop for {formatDay(vo.shipment.deliveryDate)}.
               </p>
@@ -131,7 +132,7 @@ export default function VendorToday() {
                   {vo.shipment.sailing ? ` for the ${friendlyTime(vo.shipment.sailing)} sailing` : ""}
                 </span>
               </div>
-              <DropOff vo={vo} actor={actor} rehearsal={!!vendor?.test} />
+              <DropOff vo={vo} actor={actor} propertyName={who(vo)} rehearsal={!!vendor?.test} />
             </section>
           ))}
         </>

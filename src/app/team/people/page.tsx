@@ -38,15 +38,38 @@ function Texts({ p, onSaved }: { p: Person; onSaved: () => void }) {
   const [channel, setChannel] = useState<Person["alertChannel"]>(p.phone ? p.alertChannel : "sms");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tested, setTested] = useState<string | null>(null);
   if (!editing)
     return (
-      <div className="mt-2.5 flex items-center justify-between gap-2 text-[14px]">
-        <span className={p.phone && p.alertChannel !== "off" ? "" : "text-mist"}>
-          Alerts: {p.phone ? `${p.phone} · ${CHANNELS.find((c) => c.value === p.alertChannel)?.label}` : "no phone yet"}
-        </span>
-        <button onClick={() => setEditing(true)} className="min-h-11 rounded-xl px-3 font-semibold text-palm">
-          {p.phone ? "Change" : "Add phone"}
-        </button>
+      <div className="mt-2.5 text-[14px]">
+        <div className="flex items-center justify-between gap-2">
+          <span className={p.phone && p.alertChannel !== "off" ? "" : "text-mist"}>
+            Alerts: {p.phone ? `${p.phone} · ${CHANNELS.find((c) => c.value === p.alertChannel)?.label}` : "no phone yet"}
+          </span>
+          <span className="flex">
+            {p.phone && p.alertChannel !== "off" && (
+              // Check their phone gets alerts, e.g. while onboarding them in person (founder 18/12).
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setTested(null);
+                  const res = await fetch("/api/alerts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: p.userId }) });
+                  const body = await res.json();
+                  setBusy(false);
+                  setTested(res.ok ? body.message : body.error);
+                }}
+                className="min-h-11 rounded-xl px-3 font-semibold text-palm"
+              >
+                Send test
+              </button>
+            )}
+            <button onClick={() => setEditing(true)} className="min-h-11 rounded-xl px-3 font-semibold text-palm">
+              {p.phone ? "Change" : "Add phone"}
+            </button>
+          </span>
+        </div>
+        {tested && <p className="mt-1 text-[13.5px] text-mist">{tested}</p>}
       </div>
     );
   return (

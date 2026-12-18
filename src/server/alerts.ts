@@ -149,12 +149,12 @@ export async function runAlerts(sql: Sql, catalog: Catalog, db: DB, now: Date, s
   return result;
 }
 
-/** One test text to the signed-in admin's own phone, logged like the others. */
+/** One test text to the signed-in admin's own phone, or to someone else's (People and access, 18/12), logged like the others. */
 export async function sendTest(sql: Sql, userId: string, sender: Sender | null): Promise<string> {
   const [p] = await sql.query<{ name: string; phone: string | null; alert_channel: Channel | "off" }>("select name, phone, alert_channel from people where user_id = $1", [userId]);
-  if (!p?.phone) throw new Error("Add your phone number in People and access first");
+  if (!p?.phone) throw new Error("Add the phone number in People and access first");
   const channel: Channel = p.alert_channel === "whatsapp" ? "whatsapp" : "sms";
-  const a: AlertIntent = { kind: "test", keys: [], to: { kind: "team" }, text: "MarketBVI: this is a test text. Alerts work." };
+  const a: AlertIntent = { kind: "test", keys: [], to: { kind: "team" }, text: `MarketBVI: hi ${p.name.split(" ")[0]}, this is a test message. Your order alerts will arrive here.` };
   if (!sender) {
     await log(sql, a, { userId, name: p.name, phone: p.phone, channel }, "off", "Texts not set up yet");
     return "Texts aren't set up yet (Twilio keys missing). Logged only.";

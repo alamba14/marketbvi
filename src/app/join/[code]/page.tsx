@@ -7,11 +7,21 @@ import { ContactUs } from "@/components/ContactUs";
 import { Logo } from "@/components/TopBar";
 import { Button, Card, Title } from "@/components/ui";
 import { ROLE_LABEL } from "@/domain/roles";
+import { friendlyTime } from "@/domain/dates";
+import { plannerSettings } from "@/domain/settings";
 import type { Role } from "@/domain/types";
 import { dataSource, supabaseBrowser } from "@/lib/supabase";
 import { useSession } from "@/state/stores";
 
 const PENDING_INVITE = "mbvi-invite"; // also read by the sign-in screen (RealSignIn)
+
+/** One line on what this person will do in the app, in their own terms (a vendor never "orders from every vendor"). */
+const WHAT_YOU_DO: Partial<Record<Role, string>> = {
+  chef: "Order from every vendor in one cart, follow every box to the kitchen, one record of who owes whom.",
+  vendor_admin: `Every hotel and restaurant order in one place: confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} the weekday before, drop the boxes off, follow each one to the kitchen, see when each kitchen pays you.`,
+  vendor_staff: "See what to pack for each hotel and restaurant, confirm it, and mark the boxes dropped.",
+  driver: "Your run for the day: collect at Spanish Town, hand each property its boxes at Gun Creek.",
+};
 
 type Info = { ok: true; role: Role; place: string } | { ok: false; why: string };
 
@@ -36,7 +46,7 @@ export default function Join() {
         localStorage.removeItem(PENDING_INVITE);
         setInfo({ ok: false, why: "No signal. Open the link again when you have signal." });
       });
-    supabaseBrowser().auth.getUser().then(({ data }) => setSignedIn(!!data.user));
+    supabaseBrowser().then((s) => s.auth.getUser()).then(({ data }) => setSignedIn(!!data.user));
   }, [code]);
 
   // Back from Google for this invite: use it straight away. Already signed in before opening it: ask first (below).
@@ -62,7 +72,7 @@ export default function Join() {
 
   const google = async () => {
     localStorage.setItem(PENDING_INVITE, code); // the sign-in screen brings them back here
-    const { error } = await supabaseBrowser().auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/auth/callback` } });
+    const { error } = await (await supabaseBrowser()).auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/auth/callback` } });
     if (error) setError(error.message);
   };
 
@@ -93,7 +103,7 @@ export default function Join() {
           <Title kicker="You're invited to MarketBVI">
             {ROLE_LABEL[info.role]} · {info.place}
           </Title>
-          <p className="text-[15px] text-mist">Order from every vendor in one cart, follow every box to the kitchen, one record of who owes whom.</p>
+          <p className="text-[15px] text-mist">{WHAT_YOU_DO[info.role] ?? WHAT_YOU_DO.chef}</p>
           {state === "joined" ? (
             <Card className="mt-4">
               <p className="font-semibold text-palm">✓ You&rsquo;re in. Opening MarketBVI…</p>

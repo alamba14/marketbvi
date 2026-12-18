@@ -25,7 +25,7 @@ describe("WhatsApp alerts (9/12)", () => {
     expect(calls[0]).toEqual({ channel: "whatsapp", template: undefined });
     await sql.query("insert into whatsapp_templates (kind, content_sid, status) values ('test', 'HX123', 'approved')");
     await sendTest(sql, ME, sender);
-    expect(calls[1]).toEqual({ channel: "whatsapp", template: { contentSid: "HX123", variables: { "1": "this is a test text. Alerts work.", "2": "https://marketbvi.vercel.app" } } });
+    expect(calls[1]).toEqual({ channel: "whatsapp", template: { contentSid: "HX123", variables: { "1": "hi Ana, this is a test message. Your order alerts will arrive here.", "2": "https://marketbvi.vercel.app" } } });
   });
 
   it("falls back to a text when WhatsApp refuses, and logs it", async () => {

@@ -10,6 +10,7 @@ import { draftConfirmation } from "@/domain/confirm";
 import { addDays, orderDay, todayISO, tortolaInstant, weekdayOf } from "@/domain/dates";
 import { autoAcceptInput } from "@/domain/delivery";
 import { earliestDeliveryDate } from "@/domain/planner";
+import { payDateFor } from "@/domain/settle";
 import { TOUR_STEPS } from "@/domain/tour";
 import type { Cart, Role, Session, VendorOrder } from "@/domain/types";
 import { TOUR_KEY } from "@/lib/supabase";
@@ -186,7 +187,15 @@ async function prepare(i: number, role: Role): Promise<{ session: Session; path:
       let day = d.toISOString().slice(0, 10);
       if (weekdayOf(day) === 0) day = addDays(day, 1);
       await world(day, "checked_in");
-      return { session: sessions.accounts, path: "/buyer/pay" };
+      if (role !== "vendor_admin") return { session: sessions.accounts, path: "/buyer/pay" };
+      // The vendor office's side: the kitchen has approved the month and paid; the vendor taps Received.
+      // Approved and paid on the month's pay day, as it should be (not today, months late).
+      const property = (await mockRepo.getProperty(P))!;
+      await at(tortolaInstant(payDateFor(property, day.slice(0, 7)), "09:00"), async () => {
+        const run = await mockRepo.approvePaymentRun(P, day.slice(0, 7), { who: "Accounts, Kim" });
+        await mockRepo.markRunSent(P, run.id, { who: "Accounts, Kim" });
+      });
+      return { session: sessions.vendor, path: "/vendor/payments" };
     }
   }
   throw new Error(`No screen for step ${id}`);
@@ -204,6 +213,9 @@ export async function goToStep(i: number, role: Role | undefined, open: (path: s
   useSession.getState().signIn(session);
   open(path);
 }
+
+/** Whose screen a step shows for this role (pay day: the vendor office sees its own Payments). */
+export const screenOf = (id: string, role: Role) => (id === "payday" && role === "vendor_admin" ? "Vendor's screen" : SCREEN_OF[id]);
 
 /** Whose screen each step shows. */
 export const SCREEN_OF: Record<string, string> = {

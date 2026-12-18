@@ -35,10 +35,25 @@ describe("QR invites (founder, 4/12)", () => {
     expect(Date.parse(acc.expiresAt) - Date.now()).toBeLessThanOrEqual(2 * 86_400_000 + 5_000);
     expect((await createInvite(sql, { role: "order_desk", maxUses: 20, createdBy: ADMIN })).maxUses).toBe(1);
     expect((await createInvite(sql, { role: "receiver", propertyId: "saba-rock", maxUses: 5, createdBy: ADMIN })).maxUses).toBe(5);
+    // Vendor office (founder 18/12): 1 person, up to 90 days, so a vendor's manager can be set up weeks ahead
+    const vo = await createInvite(sql, { role: "vendor_admin", vendorId: "riteway", maxUses: 5, days: 365, createdBy: ADMIN });
+    expect(vo.maxUses).toBe(1);
+    expect(Date.parse(vo.expiresAt) - Date.now()).toBeGreaterThan(89 * 86_400_000);
+    expect(Date.parse(vo.expiresAt) - Date.now()).toBeLessThanOrEqual(90 * 86_400_000 + 5_000);
     await expect(createInvite(sql, { role: "boss" as never, createdBy: ADMIN })).rejects.toThrow("Pick a role");
     // the database refuses them too (migration 0013)
     await expect(sql.query("insert into invites (code, role, expires_at) values ('X1', 'boss', now() + interval '1 day')")).rejects.toThrow();
     await expect(sql.query("insert into invites (code, role, expires_at, max_uses) values ('X2', 'order_desk', now() + interval '1 day', 5)")).rejects.toThrow();
+  });
+
+  it("a phone on the invite goes on their profile with WhatsApp alerts when they join (18/12)", async () => {
+    const sql = await db();
+    await expect(createInvite(sql, { role: "vendor_admin", vendorId: "riteway", phone: "12", createdBy: ADMIN })).rejects.toThrow("phone number");
+    const inv = await createInvite(sql, { role: "vendor_admin", vendorId: "riteway", phone: "+1 284 542 9196", label: "Anthony", createdBy: ADMIN });
+    expect(inv.phone).toBe("+12845429196");
+    await redeemInvite(sql, inv.code, MARCO);
+    const [p] = await sql.query<{ phone: string; alert_channel: string }>("select phone, alert_channel from people where user_id = $1", [MARCO]);
+    expect(p).toEqual({ phone: "+12845429196", alert_channel: "whatsapp" });
   });
 
   it("scanning again with the role already held takes no use", async () => {

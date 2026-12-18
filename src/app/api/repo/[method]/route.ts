@@ -1,5 +1,8 @@
 // POST /api/repo/<method>  { args: [...], known?: string }  →  { result, version? } | { unchanged: true } | { error }
 // Every call: signed-in user → permission check → business rules on Postgres.
+// Reads carry a version; when the browser already has that version the answer is just "unchanged" (the browser
+// re-asks every 15 s: no orders shipped again, and its screens don't redraw).
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createMarketService } from "@/data/core/service";
 import { mockProcessor } from "@/data/mock/cardProcessor";
@@ -8,7 +11,7 @@ import { pgStore } from "@/data/supabase/pgStore";
 import { getCtx } from "@/server/context";
 import { holdConnection, serverSql } from "@/server/db";
 import { handle, HttpError } from "@/server/handler";
-import { catalogReads } from "@/data/http/cacheable";
+import { catalogReads, isRead } from "@/data/http/cacheable";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +37,13 @@ async function answer(req: Request, { params }: { params: Promise<{ method: stri
     // Card processor not chosen yet (payment link or US-bank processor): the mock stands in on staging.
     const svc = createMarketService(pgStore(sql), cat.catalog, mockProcessor);
     const result = await handle(svc, ctx, method, Array.isArray(body.args) ? body.args : []);
-    return NextResponse.json(version ? { result: result ?? null, version } : { result: result ?? null });
+    if (version) return NextResponse.json({ result: result ?? null, version });
+    if (!isRead(method)) return NextResponse.json({ result: result ?? null });
+    // Other reads (orders, charges …): the version is a fingerprint of the answer itself.
+    const json = JSON.stringify(result ?? null);
+    const tag = `h:${createHash("sha1").update(json).digest("base64url")}`;
+    if (body.known === tag) return NextResponse.json({ unchanged: true });
+    return new NextResponse(`{"result":${json},"version":"${tag}"}`, { headers: { "content-type": "application/json" } });
   } catch (e) {
     if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status });
     // Business-rule refusals (e.g. "Orders for Monday 30/11 have closed") come back as plain errors: show them.

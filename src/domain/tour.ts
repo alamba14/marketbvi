@@ -90,9 +90,18 @@ export const TOUR_STEPS: TourStep[] = [
     title: "Pay day",
     line: `Month closes on its last day. Vendors are paid ${payWindowText()}, directly.`,
     you: {
-      accounts: "Approve, download the bank file, send it to your bank.",
-      purchasing: "If you're the approver: approve and send the bank file.",
-      owner: "If you're the approver: approve and send the bank file.",
+      // Trial (15/12): no bank file while vendors' bank details are on hold; the kitchen pays as it always has.
+      ...(paySettings.bankDetailsRequired
+        ? {
+            accounts: "Approve, download the bank file, send it to your bank.",
+            purchasing: "If you're the approver: approve and send the bank file.",
+            owner: "If you're the approver: approve and send the bank file.",
+          }
+        : {
+            accounts: "Approve, pay each vendor as you usually do, tap We've paid the vendors.",
+            purchasing: "If you're the approver: approve, pay the vendors, tap We've paid the vendors.",
+            owner: "If you're the approver: approve, pay the vendors, tap We've paid the vendors.",
+          }),
       vendor_admin: "See each payment and tap Received.",
     },
   },

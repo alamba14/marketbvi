@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deliveryDayOptions, earliestDeliveryDate, orderCutoff, planOrder, vendorConfirmBy } from "./planner";
+import { alsoOrderedWith, deliveryDayOptions, earliestDeliveryDate, orderCutoff, planOrder, vendorConfirmBy } from "./planner";
 import { properties, products, vendors } from "../data/mock/seed";
 
 const prop = (id: string) => properties.find((p) => p.id === id)!;
@@ -105,5 +105,13 @@ describe("days MarketBVI doesn't work (founder, 13/12)", () => {
     expect(opts).not.toContain("2026-12-25");
     expect(opts).not.toContain("2026-12-26");
     expect(opts[0]).toBe("2026-12-24");
+  });
+});
+
+describe("alsoOrderedWith (Friday's order covers Saturday and Monday)", () => {
+  it("Saturday's order day also takes Monday's delivery", () => {
+    expect(alsoOrderedWith("2026-12-19")).toBe("2026-12-21"); // Sat 19/12 → Mon 21/12, both ordered Fri 18/12
+    expect(alsoOrderedWith("2026-12-22")).toBeNull(); // Tue → Wed is ordered on Tuesday
+    expect(alsoOrderedWith("2026-12-24")).toBeNull(); // Thu 24/12 (ordered Wed) → Mon 28/12 (ordered Thu 24/12)
   });
 });

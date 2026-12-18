@@ -274,7 +274,7 @@ export default function CartPage() {
               {active[0].arrivesAt}, around {friendlyTime(active[0].eta)}.
             </p>
           ) : arrivalKeys.size === 0 ? (
-            <p className="mt-2.5 font-semibold">Nothing can go on this day yet. See the note below.</p>
+            <p className="mt-2.5 font-semibold">Nothing in your order can come this day. See the note below.</p>
           ) : (
             <>
               <p className="mt-2.5 font-bold">

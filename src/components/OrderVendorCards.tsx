@@ -322,6 +322,12 @@ function LineView({
               <s className="block text-[13px]">{usd(line.price * line.qtyOrdered)}</s>
               <b className="text-ink">{usd(w.amount)}</b>
             </>
+          ) : change?.kind === "price" && line.answer && send.qty > 0 ? (
+            // A new price the kitchen accepted: show what it costs now, not what was ordered.
+            <>
+              <s className="block text-[13px]">{usd(line.price * line.qtyOrdered)}</s>
+              <b className="text-ink">{usd(send.price * send.qty)}</b>
+            </>
           ) : (
             usd(line.price * line.qtyOrdered)
           )}

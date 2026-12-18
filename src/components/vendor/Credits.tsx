@@ -7,6 +7,8 @@ import { formatTimestamp } from "@/domain/dates";
 import { creditAnswerBy, creditStatusText, reasonLabel } from "@/domain/delivery";
 import { useNow } from "@/state/useNow";
 import { usd } from "@/domain/money";
+import { paySettings } from "@/domain/settings";
+import { monthLabel, monthOf } from "@/domain/settle";
 import type { VendorOrder } from "@/domain/types";
 import { Card, Pill } from "../ui";
 
@@ -50,7 +52,7 @@ export function Credits({
     <Card className="mt-3">
       <h2 className="text-lg font-bold">Credits requested</h2>
       <p className="text-sm text-mist">
-        Answer within 48 h. After that the order desk decides from the photos.
+        Answer within {paySettings.vendorCreditAnswerHours} h. After that the order desk decides from the photos.
       </p>
       <ul className="mt-2 divide-y divide-line">
         {vo.credits.map((c) => {
@@ -80,7 +82,7 @@ export function Credits({
                 <p className="mt-1 text-sm font-semibold text-mango-ink">Answer by {formatTimestamp(creditAnswerBy(c))}</p>
               )}
               {c.status === "requested" && !open(c) && (
-                <p className="mt-1 text-sm text-mist">The 48 hours have passed: the order desk decides from the photos.</p>
+                <p className="mt-1 text-sm text-mist">The {paySettings.vendorCreditAnswerHours} hours have passed: the order desk decides from the photos.</p>
               )}
               {c.status === "requested" && open(c) && !canAnswer && (
                 <p className="mt-1 text-sm text-mist">
@@ -89,7 +91,7 @@ export function Credits({
               )}
               {c.status === "requested" && open(c) && canAnswer && disputing !== c.id && approving === c.id && (
                 <div className="mt-2 rounded-xl bg-sea p-3">
-                  <p className="text-[14.5px] font-semibold">Approve a {usd(c.amount)} credit? It comes off this month&rsquo;s payment and can&rsquo;t be undone.</p>
+                  <p className="text-[14.5px] font-semibold">Approve a {usd(c.amount)} credit? It comes off {monthLabel(monthOf(vo.shipment.deliveryDate))}&rsquo;s payment and can&rsquo;t be undone.</p>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <button onClick={() => setApproving(null)} className="min-h-11 rounded-xl text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                       Not yet
@@ -122,7 +124,8 @@ export function Credits({
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     placeholder="Why?"
-                    className="h-11 flex-1 rounded-[14px] bg-sea px-3.5 outline-mango"
+                    aria-label="Why you dispute this credit"
+                    className="h-11 min-w-0 flex-1 rounded-[14px] bg-sea px-3.5 text-[16px] outline-mango"
                   />
                   <button onClick={() => { setDisputing(null); setReason(""); }} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-palm">
                     Cancel

@@ -1,7 +1,7 @@
 // One request = one MarketRepo call: check permission → set the actor from the signed-in user →
 // run the business rules (core/service) → redact what this user may not see.
 import type { MarketService } from "@/data/core/service";
-import type { VendorOrder } from "@/domain/types";
+import type { Vendor, VendorOrder } from "@/domain/types";
 import { isPhotoName } from "@/lib/photos";
 import { todayISO } from "@/domain/dates";
 import { VENDOR_OFFICE } from "@/domain/roles";
@@ -52,6 +52,14 @@ async function packersKeepPrices(svc: MarketService, ctx: Ctx, args: unknown[]) 
   }
 }
 
+/** The rehearsal's test kitchens and vendors, and whether this person holds a role at one of them. */
+async function testWorld(svc: MarketService, ctx: Ctx) {
+  const [props, vendors] = await Promise.all([svc.listProperties(), svc.listVendors()]);
+  const testIds = new Set([...props.filter((p) => p.test).map((p) => p.id), ...vendors.filter((v) => v.test).map((v) => v.id)]);
+  const rehearsing = ctx.memberships.some((m) => testIds.has(m.propertyId ?? "") || testIds.has(m.vendorId ?? ""));
+  return { testIds, rehearsing };
+}
+
 export const TWO_STEP_NEEDED = "Type your two-step code first.";
 
 /** On the real database a photo is always a stored name (see src/lib/photos.ts), never an image in the row. */
@@ -95,17 +103,26 @@ export async function handle(svc: MarketService, ctx: Ctx, method: string, rawAr
   let result = await fn(...args);
 
   if (!isTeam(ctx) && (method === "listProperties" || method === "listVendors" || method === "listProducts")) {
-    const [props, vendors] = await Promise.all([svc.listProperties(), svc.listVendors()]);
-    const testIds = new Set([...props.filter((p) => p.test).map((p) => p.id), ...vendors.filter((v) => v.test).map((v) => v.id)]);
-    const rehearsing = ctx.memberships.some((m) => testIds.has(m.propertyId ?? "") || testIds.has(m.vendorId ?? ""));
+    const { testIds, rehearsing } = await testWorld(svc, ctx);
     if (!rehearsing) {
       if (method === "listProducts") result = (result as { vendorId: string }[]).filter((p) => !testIds.has(p.vendorId));
-      else return (result as { id: string }[]).filter((x) => !testIds.has(x.id));
+      else result = (result as { id: string }[]).filter((x) => !testIds.has(x.id));
     }
+  }
+  // A vendor's people see other vendors' names, days and drop points, never their bank, order emails or
+  // customer numbers (rule 6: each customer sees only its own data). Kitchens and the team are unchanged.
+  if (method === "listVendors" && !isTeam(ctx) && !ctx.memberships.some((m) => m.propertyId)) {
+    const own = new Set(ctx.memberships.map((m) => m.vendorId).filter(Boolean));
+    result = (result as Vendor[]).map((v) => (own.has(v.id) ? v : { ...v, bankName: "", accountMasked: "", orderEmail: undefined, orderCc: undefined, customerNumbers: undefined }));
   }
   // Drivers never receive prices, not even in the catalogue (they only need names and categories).
   if (isDriver(ctx) && !isTeam(ctx) && method === "listProducts") return (result as { price: number }[]).map((p) => ({ ...p, price: 0 }));
-  if (isDriver(ctx) && !isTeam(ctx) && method === "listAllVendorOrders") return redactForDriver(result as VendorOrder[]);
+  if (isDriver(ctx) && !isTeam(ctx) && method === "listAllVendorOrders") {
+    // A real driver's run never shows the rehearsal kitchen's boxes (only someone who also holds a test role sees them).
+    const { testIds, rehearsing } = await testWorld(svc, ctx);
+    const vos = (result as VendorOrder[]).filter((v) => rehearsing || (!testIds.has(v.propertyId) && !testIds.has(v.vendorId)));
+    return redactForDriver(vos);
+  }
   if (isDriver(ctx) && !isTeam(ctx) && method === "listAllOrders") return [];
   return result;
 }

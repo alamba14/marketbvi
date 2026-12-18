@@ -45,6 +45,12 @@ export function dropPlace(vo: VendorOrder): string {
   return vo.shipment.dropPoint === "trellis_bay_barge" ? "Trellis Bay barge dock" : "Speedy's Road Town";
 }
 
+/** What the vendor writes on box `i` of `n`: order, kitchen, where it goes ("MB-9001 · Saba Rock · Gun Creek · 1 of 2"). */
+export function boxLabel(vo: Pick<VendorOrder, "orderId" | "shipment">, propertyName: string, i: number, n: number): string {
+  const to = vo.shipment.arrivesAt === "your dock" ? "the kitchen's dock" : vo.shipment.arrivesAt === "your door" ? "the kitchen's door" : vo.shipment.arrivesAt;
+  return [vo.orderId, propertyName, to, `${i} of ${n}`].filter(Boolean).join(" · ");
+}
+
 /** Who records each stage. */
 export const stageOwner: Record<Stage, string> = {
   packed: "Vendor",

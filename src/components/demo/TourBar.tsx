@@ -9,7 +9,7 @@ import { tourFor } from "@/domain/tour";
 import type { Role } from "@/domain/types";
 import { Icon } from "../Icon";
 import { cx } from "../ui";
-import { exitTour, goToStep, SCREEN_OF, tourState, type TourState } from "./tour";
+import { exitTour, goToStep, screenOf, tourState, type TourState } from "./tour";
 
 const ROLES: Role[] = ["chef", "bartender", "purchasing", "receiver", "accounts", "owner", "vendor_admin", "vendor_staff", "driver", "order_desk"];
 
@@ -66,7 +66,7 @@ export function TourBar() {
                 {s.step + 1}/{steps.length} · {step.title}
               </span>
               <span className="block truncate text-[12.5px] text-white/65">
-                {SCREEN_OF[step.id]} · as {ROLE_LABEL[s.role].toLowerCase()} ▾
+                {screenOf(step.id, s.role)} · as {ROLE_LABEL[s.role].toLowerCase()} ▾
               </span>
             </button>
             {s.step < steps.length - 1 ? (
@@ -93,7 +93,7 @@ export function TourBar() {
                   <li key={x.id}>
                     <button
                       onClick={() => go(n)}
-                      className={cx("min-h-10 w-full rounded-lg px-2 text-left text-[13px] font-semibold", n === s.step ? "bg-white text-ink" : x.mine ? "bg-palm" : "bg-white/5")}
+                      className={cx("min-h-11 w-full rounded-lg px-2 text-left text-[13px] font-semibold", n === s.step ? "bg-white text-ink" : x.mine ? "bg-palm" : "bg-white/5")}
                     >
                       {n + 1}. {x.title}
                     </button>
@@ -106,7 +106,7 @@ export function TourBar() {
                   <button
                     key={r}
                     onClick={() => setRole(r)}
-                    className={cx("min-h-9 rounded-full px-2.5 text-[12.5px] font-semibold", r === s.role ? "bg-mango text-ink" : "bg-white/10")}
+                    className={cx("min-h-11 rounded-full px-2.5 text-[12.5px] font-semibold", r === s.role ? "bg-mango text-ink" : "bg-white/10")}
                   >
                     {ROLE_LABEL[r]}
                   </button>

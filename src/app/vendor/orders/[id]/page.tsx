@@ -73,7 +73,7 @@ export default function VendorOrderPage() {
             </Card>
           )}
           <Credits vo={vo} actor={{ who: session.userName }} canAnswer={office} />
-          <DropOff vo={vo} actor={{ who: session.userName }} rehearsal={!!vendor.test} />
+          <DropOff vo={vo} actor={{ who: session.userName }} propertyName={property?.name ?? ""} rehearsal={!!vendor.test} />
           <div className="mt-3">
             <ConfirmedSummary vo={vo} />
           </div>

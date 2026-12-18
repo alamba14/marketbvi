@@ -12,8 +12,7 @@ export function usePhotoUrl(value?: string): string | undefined {
     if (isInlinePhoto(value)) return setUrl(value);
     let live = true;
     supabaseBrowser()
-      .storage.from(PHOTO_BUCKET)
-      .createSignedUrl(value, 3600)
+      .then((s) => s.storage.from(PHOTO_BUCKET).createSignedUrl(value, 3600))
       .then(({ data }) => live && setUrl(data?.signedUrl));
     return () => {
       live = false;

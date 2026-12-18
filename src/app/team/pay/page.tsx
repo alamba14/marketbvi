@@ -8,7 +8,7 @@ import { getRepo } from "@/data/repo";
 import { formatDay, formatTimestamp, todayISO } from "@/domain/dates";
 import { reasonLabel } from "@/domain/delivery";
 import { usd } from "@/domain/money";
-import { daysLate, monthLabel, monthOf, payDateFor, runStatus, runStatusLabel, statementsFor } from "@/domain/settle";
+import { daysLate, monthLabel, monthOf, payDateFor, runStatus, runStatusLabel, payWindowText, statementsFor } from "@/domain/settle";
 import { paySettings } from "@/domain/settings";
 import { useNow } from "@/state/useNow";
 import { useSession } from "@/state/stores";
@@ -69,7 +69,7 @@ export default function TeamPay() {
       {msg && <p className="mb-3 rounded-xl bg-white px-3 py-2 text-sm font-semibold">{msg}</p>}
 
       <h2 className="text-xl font-bold">Month-end approvals</h2>
-      <p className="mb-2 text-sm text-mist">Preview 2 days before pay day · call approvers not done by noon · vendors see &ldquo;late&rdquo; from +3 days.</p>
+      <p className="mb-2 text-sm text-mist">Kitchens approve and pay vendors {payWindowText()} · call approvers not done by noon on pay day · vendors see &ldquo;late&rdquo; 3 days after.</p>
       {runRows.length === 0 && <p className="text-mist">No statements yet.</p>}
       <ul className="space-y-2">
         {runRows.map(({ property, month, run, status, total }) => {
@@ -99,7 +99,7 @@ export default function TeamPay() {
                   </p>
                 )}
                 {(!run || !run.sentAt) && lastOrder && (
-                  <button onClick={() => act(() => getRepo().logOrderEvent(lastOrder.id, `Reminder to ${property.approver} and ${property.backupApprover}: approve ${monthLabel(month)} for vendors`, actor), "Reminder sent")} className="mt-2 min-h-10 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
+                  <button onClick={() => act(() => getRepo().logOrderEvent(lastOrder.id, `Reminder to ${property.approver} and ${property.backupApprover}: approve ${monthLabel(month)} for vendors`, actor), "Reminder sent")} className="mt-2 min-h-11 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                     Remind approver
                   </button>
                 )}
@@ -142,7 +142,7 @@ export default function TeamPay() {
                       setMsg(r.status === "charged" ? "Charge went through ✓" : "Still declined: call the kitchen about their card");
                     })
                   }
-                  className="mt-2 min-h-10 rounded-xl bg-coral px-3 text-sm font-semibold text-white">
+                  className="mt-2 min-h-11 rounded-xl bg-coral px-3 text-sm font-semibold text-white">
                   Retry now
                 </button>
               </Card>

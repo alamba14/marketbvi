@@ -267,8 +267,9 @@ export const runStatusLabel: Record<RunStatus, string> = {
   preview: "Preview — approve by pay day",
   due: "Pay day — approve now",
   late: "Late",
-  approved: "Approved — send to the bank",
-  sent: "Sent to the bank",
+  // Trial (15/12): no bank file while bank details are on hold; the kitchen pays vendors itself and marks it paid.
+  approved: paySettings.bankDetailsRequired ? "Approved — send to the bank" : "Approved — pay the vendors",
+  sent: paySettings.bankDetailsRequired ? "Sent to the bank" : "Marked paid",
   paid: "Paid",
 };
 
@@ -295,7 +296,8 @@ export function bankFileCsv(run: PaymentRun, property: Property, vendors: Vendor
 }
 
 /** Plain-text remittance advice for one vendor. */
-export function remittanceText(run: PaymentRun, line: PaymentLine, property: Property, vendor: Vendor): string {
+/** `poOf` gives each vendor order's PO number (the one the vendor quoted on its invoice), shown beside it when it differs. */
+export function remittanceText(run: PaymentRun, line: PaymentLine, property: Property, vendor: Vendor, poOf?: (vendorOrderId: string) => string | undefined): string {
   // Each invoice in full, then what came off it (approved credits, credits still being decided), then the total.
   // Credit ids start with their vendor order id ("MB-3001-RW-C1"), which ties each credit to its invoice.
   const of = (voId: string, xs: { creditId: string; amount: number }[]) => xs.filter((x) => x.creditId.startsWith(`${voId}-C`));
@@ -305,7 +307,8 @@ export function remittanceText(run: PaymentRun, line: PaymentLine, property: Pro
     const credits = of(i.vendorOrderId, line.credits);
     const held = of(i.vendorOrderId, line.held);
     const full = cents(i.amount + credits.reduce((n, c) => n + c.amount, 0) + held.reduce((n, h) => n + h.amount, 0));
-    rows.push(`INV-${i.vendorOrderId}: ${money(full)}`);
+    const po = poOf?.(i.vendorOrderId);
+    rows.push(`INV-${i.vendorOrderId}${po && po !== i.vendorOrderId ? ` (PO ${po})` : ""}: ${money(full)}`);
     for (const c of credits) rows.push(`  less credit ${c.creditId}: −${money(c.amount)}`);
     for (const h of held) rows.push(`  held while credit ${h.creditId} is decided: −${money(h.amount)}`);
   }

@@ -119,7 +119,8 @@ export default function Driver() {
       </p>
       {handProps.length === 0 && (toCollect.length > 0 || notDropped.length > 0) && <Card className="mt-3 text-mist">Collect at Spanish Town first.</Card>}
       {handProps.map((pid) => {
-        const property = props.find((p) => p.id === pid)!;
+        // Never crash the run while the list of properties is still loading: fall back to the id.
+        const property: { name: string; phone?: string } = props.find((p) => p.id === pid) ?? { name: propName(pid) };
         return (
           <CountTask
             key={pid}

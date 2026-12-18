@@ -28,7 +28,7 @@ import {
   friendlyTime,
   greeting,
 } from "@/domain/dates";
-import { earliestDeliveryDate, orderCutoff } from "@/domain/planner";
+import { alsoOrderedWith, earliestDeliveryDate, orderCutoff } from "@/domain/planner";
 import { usd } from "@/domain/money";
 import { paySettings, plannerSettings } from "@/domain/settings";
 import { orderPendingCount as orderChangeCount, pendingCount } from "@/domain/answers";
@@ -188,7 +188,8 @@ export default function Home() {
             for{" "}
             {dayWord(next, now).toLowerCase() === "tomorrow"
               ? "tomorrow"
-              : formatDay(next)}{" "}
+              : formatDay(next)}
+            {alsoOrderedWith(next) && ` and ${formatDay(alsoOrderedWith(next)!)}`}{" "}
             · <span className="whitespace-nowrap">{countdown(orderCutoff(next), now)}</span>
           </span>
           <span className="inline-flex min-h-11 items-center rounded-xl bg-palm px-3.5 text-[14.5px] font-semibold whitespace-nowrap text-white">
