@@ -256,6 +256,9 @@ export function runStatus(property: Property, month: string, run: PaymentRun | u
   if (today > addDays(pay, 3)) return "late";
   if (today >= pay) return "due";
   if (today >= previewDateFor(property, month)) return "preview";
+  // Rehearsal kitchen (founder 17/12): its statement can be approved and paid straight away, so a trial order
+  // runs to the end in one sitting. Real kitchens wait for the month to close.
+  if (property.test) return "preview";
   return "open";
 }
 

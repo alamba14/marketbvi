@@ -132,7 +132,7 @@ export default function VendorToday() {
                   {vo.shipment.sailing ? ` for the ${friendlyTime(vo.shipment.sailing)} sailing` : ""}
                 </span>
               </div>
-              <DropOff vo={vo} actor={actor} propertyName={who(vo)} />
+              <DropOff vo={vo} actor={actor} propertyName={who(vo)} rehearsal={!!vendor?.test} />
             </section>
           ))}
         </>

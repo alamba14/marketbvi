@@ -13,7 +13,9 @@ import { PhotoInput } from "../PhotoInput";
 import { Button, Card } from "../ui";
 
 
-export function DropOff({ vo, actor, propertyName = "" }: { vo: VendorOrder; actor: Actor; propertyName?: string }) {
+/** `rehearsal`: a test vendor's order (src/domain/rehearsal.ts) can be dropped any time after confirming, so a whole
+ * trial order runs in one sitting (founder, 17/12). */
+export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { vo: VendorOrder; actor: Actor; propertyName?: string; rehearsal?: boolean }) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(0);
   const [receiver, setReceiver] = useState("");
@@ -66,7 +68,7 @@ export function DropOff({ vo, actor, propertyName = "" }: { vo: VendorOrder; act
         <p className="mt-3 text-sm font-semibold text-palm">✓ Delivered and checked in.</p>
       ) : dropped ? (
         <p className="mt-3 text-sm font-semibold text-palm">✓ Dropped. Follow it in On the way.</p>
-      ) : !open && new Date() < dropOpensAt(vo) ? (
+      ) : !open && !rehearsal && new Date() < dropOpensAt(vo) ? (
         <p className="mt-3 text-sm text-mist">
           Drop-off opens {formatDay(orderDay(vo.shipment.deliveryDate))} at {friendlyTime(plannerSettings.orderCutoff)}, for {formatDay(vo.shipment.deliveryDate)}.
         </p>

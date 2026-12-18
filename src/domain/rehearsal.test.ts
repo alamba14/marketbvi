@@ -24,3 +24,12 @@ describe("rehearsal kitchen and vendor", () => {
     expect(worldMismatch(testKitchen, testVendor)).toBeNull();
   });
 });
+
+// Founder 17/12: a rehearsal order runs start to finish in one sitting.
+import { runStatus } from "./settle";
+describe("rehearsal runs end to end now", () => {
+  it("the test kitchen's statement can be approved before the month closes; a real kitchen's can't", () => {
+    expect(runStatus(testKitchen, "2026-12", undefined, "2026-12-17")).toBe("preview");
+    expect(runStatus(properties[0], "2026-12", undefined, "2026-12-17")).toBe("open");
+  });
+});
