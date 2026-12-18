@@ -3,6 +3,15 @@
 **Live pilot with real kitchens and vendors: 18 December 2026 (founder, 4/12).** All 5 flows are live on marketbvi.vercel.app (Supabase, Google sign-in, roles, two-step codes, alerts, offline check-in, QR invites, setup screen). Left before the 18th: founder setup (sign-ups on, Twilio, setup visits entered in Kitchens and vendors, invites), the live rehearsal, and the pilot's payment mode (see "Pilot on 18/12").
 
 
+## Speed (18/12/2026, audit branch `audit-speed`)
+- Sign-in check no longer runs twice per data call: the middleware (edge → Supabase Auth in Oregon) now skips /api (each API route checks the user itself and refreshes the cookie there) and files (videos, icons, photos).
+- The server keeps the last orders snapshot too (orders, vendor orders, lines, events, charges, pay runs …) and reads it again only when one of its 13 tables changed (one ~4 ms fingerprint query). A pilot month (≈24,000 rows, 4 MB): 554 ms → 15 ms per read on PGlite (`BENCH=1 npx vitest run src/data/supabase/snapshotCache.test.ts`).
+- Every read (not only the catalog) answers "unchanged" when the browser already has the same answer: the 15 s refresh downloads nothing and screens don't redraw. Screens copy a shared answer before sorting it.
+- The Supabase browser library (~70 KB gzipped) loads only when a screen needs it (sign-in, photos, two-step); server client moved to `src/lib/supabaseServer.ts`.
+- Shop rows are memoised: adding an item redraws one row, not every row.
+- Videos and icons are cached a day on the phone.
+- Recommended, not done: self-host the fonts with next/font (render-blocking Google Fonts CSS from two extra hosts); keep DB connections between requests with Fluid compute + `attachDatabasePool` (@vercel/functions, a new dependency); RLS policies with `(select auth.uid())` (Supabase advisor; only matters for direct browser reads).
+
 ## Speed (13/12/2026)
 - The server keeps the catalog (10,208 products) in memory and reloads it only when a product, photo, vendor or property changes (one ~10 ms check instead of 1.4 MB per request).
 - Catalog lists are sent to the browser only when they changed ("unchanged" otherwise); identical reads at the same moment share one request.

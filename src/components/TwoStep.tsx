@@ -15,12 +15,12 @@ type State =
   | { kind: "intro" }
   | { kind: "setup"; factorId: string; qr: string; secret: string; uri: string };
 
-const mfa = () => supabaseBrowser().auth.mfa;
+const mfa = async () => (await supabaseBrowser()).auth.mfa;
 
 async function current(): Promise<State> {
-  const { data: level } = await mfa().getAuthenticatorAssuranceLevel();
+  const { data: level } = await (await mfa()).getAuthenticatorAssuranceLevel();
   if (level?.currentLevel === "aal2") return { kind: "ok" };
-  const { data } = await mfa().listFactors();
+  const { data } = await (await mfa()).listFactors();
   const verified = data?.totp.find((f) => f.status === "verified");
   return verified ? { kind: "verify", factorId: verified.id } : { kind: "intro" };
 }
@@ -62,9 +62,9 @@ function useTwoStepView(what: string): React.ReactNode | null {
     setError(null);
     try {
       // A setup that was started and never finished blocks a new one: clear it first.
-      const { data } = await mfa().listFactors();
-      for (const f of data?.all ?? []) if (f.factor_type === "totp" && f.status === "unverified") await mfa().unenroll({ factorId: f.id });
-      const { data: e, error } = await mfa().enroll({ factorType: "totp", friendlyName: `MarketBVI ${new Date().toISOString().slice(0, 10)}`, issuer: "MarketBVI" });
+      const { data } = await (await mfa()).listFactors();
+      for (const f of data?.all ?? []) if (f.factor_type === "totp" && f.status === "unverified") await (await mfa()).unenroll({ factorId: f.id });
+      const { data: e, error } = await (await mfa()).enroll({ factorType: "totp", friendlyName: `MarketBVI ${new Date().toISOString().slice(0, 10)}`, issuer: "MarketBVI" });
       if (error || !e) throw error ?? new Error("no factor");
       setState({ kind: "setup", factorId: e.id, qr: e.totp.qr_code, secret: e.totp.secret, uri: e.totp.uri });
     } catch {
@@ -79,7 +79,7 @@ function useTwoStepView(what: string): React.ReactNode | null {
     if (digits.length !== 6) return setError("Type the 6 numbers your authenticator app shows.");
     setBusy(true);
     setError(null);
-    const { error } = await mfa().challengeAndVerify({ factorId, code: digits });
+    const { error } = await (await mfa()).challengeAndVerify({ factorId, code: digits });
     setBusy(false);
     if (error) return setError("That code didn't work. Codes change every 30 seconds — type the one showing now.");
     setCode("");

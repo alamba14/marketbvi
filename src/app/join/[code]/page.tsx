@@ -36,7 +36,7 @@ export default function Join() {
         localStorage.removeItem(PENDING_INVITE);
         setInfo({ ok: false, why: "No signal. Open the link again when you have signal." });
       });
-    supabaseBrowser().auth.getUser().then(({ data }) => setSignedIn(!!data.user));
+    supabaseBrowser().then((s) => s.auth.getUser()).then(({ data }) => setSignedIn(!!data.user));
   }, [code]);
 
   // Back from Google for this invite: use it straight away. Already signed in before opening it: ask first (below).
@@ -62,7 +62,7 @@ export default function Join() {
 
   const google = async () => {
     localStorage.setItem(PENDING_INVITE, code); // the sign-in screen brings them back here
-    const { error } = await supabaseBrowser().auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/auth/callback` } });
+    const { error } = await (await supabaseBrowser()).auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/auth/callback` } });
     if (error) setError(error.message);
   };
 
