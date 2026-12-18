@@ -17,6 +17,7 @@ interface Invite {
   propertyId: string | null;
   vendorId: string | null;
   label: string | null;
+  phone?: string | null;
   expiresAt: string;
   maxUses: number;
   uses: number;
@@ -55,6 +56,7 @@ export default function Invites() {
   const [role, setRole] = useState<Role>("chef");
   const [place, setPlace] = useState("");
   const [label, setLabel] = useState("");
+  const [phone, setPhone] = useState("");
   const [days, setDays] = useState(7);
   const [uses, setUses] = useState(1);
   const [shown, setShown] = useState<Invite | null>(null);
@@ -89,6 +91,7 @@ export default function Invites() {
           <Icon name="back" size={20} /> Invites
         </button>
         <Title kicker={`${ROLE_LABEL[shown.role]} · ${placeName(shown)}${shown.label ? ` · ${shown.label}` : ""}`}>Scan to join MarketBVI</Title>
+        {shown.phone && <p className="-mt-1 mb-2 text-[14px] text-mist">Order alerts will go to WhatsApp {shown.phone} as soon as they join.</p>}
         <Qr code={shown.code} />
         <p className="mt-3 text-center text-[14px] text-mist">
           Open the phone camera and point it at the code. Valid until {formatTimestamp(shown.expiresAt)}, {shown.maxUses - shown.uses} use{shown.maxUses - shown.uses === 1 ? "" : "s"} left.
@@ -121,14 +124,14 @@ export default function Invites() {
         <div className="mt-1 grid gap-2">
           {WHO.map((w) => (
             <label key={w.group} className={cx("flex min-h-12 items-center gap-3 rounded-[14px] px-3", who === w.group ? "bg-sea ring-2 ring-palm" : "bg-sea/50")}>
-              <input type="radio" name="who" checked={who === w.group} onChange={() => { setWho(w.group); setRole(w.first); setPlace(""); setDays(w.first === "vendor_admin" ? 30 : 7); }} className="size-5 accent-palm" />
+              <input type="radio" name="who" checked={who === w.group} onChange={() => { setWho(w.group); setRole(w.first); setPlace(""); setDays(w.first === "vendor_admin" ? 90 : 7); }} className="size-5 accent-palm" />
               <span className="font-semibold">{w.label}</span>
             </label>
           ))}
         </div>
         <label className="mt-3 block text-[14px] font-semibold">
           Role
-          <select value={role} onChange={(e) => { const r = e.target.value as Role; setRole(r); setDays(r === "vendor_admin" ? 30 : 7); }} className="mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal">
+          <select value={role} onChange={(e) => { const r = e.target.value as Role; setRole(r); setDays(r === "vendor_admin" ? 90 : 7); }} className="mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal">
             {ROLES.filter((r) => r.group === who).map((r) => (
               <option key={r.role} value={r.role}>
                 {ROLE_LABEL[r.role]}
@@ -155,6 +158,11 @@ export default function Invites() {
           Who it&rsquo;s for (optional)
           <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Chef Marco" className="mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal" />
         </label>
+        <label className="mt-3 block text-[14px] font-semibold">
+          Their WhatsApp for order alerts (optional)
+          <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="+1 284 542 9196" className="mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal" />
+          <span className="mt-1 block text-[13px] font-normal text-mist">Goes on their profile with WhatsApp alerts on as soon as they join. Then tap Send test in People and access.</span>
+        </label>
         {group === "vendor" && (
           <p className="mt-3 rounded-xl bg-sand/60 px-3 py-2 text-[14px]">
             The QR only lets their people in. The vendor itself (days, drop point, minimum, bank, price list) is set up in{" "}
@@ -166,7 +174,7 @@ export default function Invites() {
             <label className="block text-[14px] font-semibold">
               Link works for
               <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal">
-                {[2, 7, 14, 30].map((d) => (
+                {[2, 7, 30, 90].map((d) => (
                   <option key={d} value={d}>
                     {d} days, until they sign in
                   </option>
@@ -215,7 +223,7 @@ export default function Invites() {
             const res = await fetch("/api/invites", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ role, propertyId: group === "property" ? place : undefined, vendorId: group === "vendor" ? place : undefined, label, days, maxUses: uses }),
+              body: JSON.stringify({ role, propertyId: group === "property" ? place : undefined, vendorId: group === "vendor" ? place : undefined, label, phone, days, maxUses: ONE_PERSON_ROLES.includes(role) ? 1 : uses }),
             });
             const body = await res.json();
             if (!res.ok) return setError(body.error);
