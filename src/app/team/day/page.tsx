@@ -81,7 +81,7 @@ export default function TeamDay() {
                     {late(vo.shipment.dropBy) ? <Pill tone="coral">Late, was due {friendlyTime(vo.shipment.dropBy)}</Pill> : <Pill>Waiting</Pill>}
                   </div>
                   {vendorPhone(vo) && (
-                    <a href={`tel:${vendorPhone(vo).replace(/\s/g, "")}`} className="mt-2 inline-flex min-h-10 items-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
+                    <a href={`tel:${vendorPhone(vo).replace(/\s/g, "")}`} className="mt-2 inline-flex min-h-11 items-center rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                       Call {vendorName(vo)}
                     </a>
                   )}
@@ -161,7 +161,7 @@ export default function TeamDay() {
                     navigator.clipboard?.writeText(text).catch(() => {});
                     setCopied(k);
                   }}
-                  className="mt-2 min-h-10 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]"
+                  className="mt-2 min-h-11 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]"
                 >
                   {copied === k ? "✓ Copied" : "Copy for WhatsApp"}
                 </button>
@@ -208,7 +208,7 @@ export default function TeamDay() {
                   </div>
                   {due ? <Pill tone="coral">2 h passed</Pill> : <Pill>Waiting</Pill>}
                 </div>
-                <button onClick={() => getRepo().logOrderEvent(vo.orderId, `Reminder: please check in ${vendorName(vo)}'s delivery`, actor)} className="mt-2 min-h-10 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
+                <button onClick={() => getRepo().logOrderEvent(vo.orderId, `Reminder: please check in ${vendorName(vo)}'s delivery`, actor)} className="mt-2 min-h-11 rounded-xl px-3 text-[14.5px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
                   Remind the kitchen
                 </button>
               </Card>

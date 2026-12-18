@@ -7,6 +7,7 @@ import { Icon } from "@/components/Icon";
 import { Button, Card, Empty, Pill, Screen } from "@/components/ui";
 import { usd } from "@/domain/money";
 import { poCsv, poDocument } from "@/domain/po";
+import { qtyUnit } from "@/domain/words";
 import { useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 
@@ -81,7 +82,7 @@ export default function PurchaseOrder() {
                 <td className="py-2">
                   {l.item}
                   <span className="block text-[12.5px] text-mist">
-                    {l.qty} {l.unit} × {usd(l.price)}
+                    {qtyUnit(l.qty, l.unit)} × {usd(l.price)}
                   </span>
                 </td>
                 <td className="py-2 text-right tabular">{usd(l.total)}</td>

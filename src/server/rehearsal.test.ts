@@ -39,4 +39,24 @@ describe("rehearsal data on the real database", () => {
       handle(svc, tester, "placeOrder", [{ propertyId: "test-kitchen", deliveryDate: "2099-01-05", lines: [{ productId: "rw-limes", qty: 1 }], notes: {} }, "x"]),
     ).rejects.toThrow("only from the test vendor");
   });
+  it("a real driver's run never shows the test kitchen's boxes; a driver who rehearses sees them", async () => {
+    const { sql } = await freshDb();
+    const statements = readFileSync("supabase/rehearsal.sql", "utf8").replace(/--.*$/gm, "").split(";").map((x) => x.trim()).filter(Boolean);
+    for (const one of statements) await sql.query(one);
+    const svc = createMarketService(pgStore(sql), await loadCatalog(sql), mockProcessor);
+    await handle(svc, tester, "placeOrder", [{ propertyId: "test-kitchen", deliveryDate: "2099-01-06", lines: [{ productId: "tv-limes", qty: 1 }], notes: {} }]);
+    await handle(svc, realChef, "placeOrder", [{ propertyId: "saba-rock", deliveryDate: "2099-01-06", lines: [{ productId: "rw-limes", qty: 1 }], notes: {} }]);
+    const driver: Ctx = { userId: "d1", name: "Leroy", memberships: [{ role: "driver", propertyId: null, vendorId: null }] };
+    const founder: Ctx = { userId: "d2", name: "Founder", memberships: [...driver.memberships, ...tester.memberships] };
+    const sees = async (c: Ctx) => ((await handle(svc, c, "listAllVendorOrders", [])) as { propertyId: string }[]).map((v) => v.propertyId);
+    const all = (await handle(svc, desk, "listAllVendorOrders", [])) as { propertyId: string; shipment: { route: string } }[];
+    expect(all.find((v) => v.propertyId === "test-kitchen")?.shipment.route).toBe("speedys_gun_creek");
+    expect(await sees(driver)).not.toContain("test-kitchen");
+    expect(await sees(driver)).toContain("saba-rock");
+    expect(await sees(founder)).toContain("test-kitchen");
+    // …and a real kitchen can't order the test vendor's products either.
+    await expect(
+      handle(svc, realChef, "placeOrder", [{ propertyId: "saba-rock", deliveryDate: "2099-01-06", lines: [{ productId: "tv-limes", qty: 1 }], notes: {} }]),
+    ).rejects.toThrow("isn't available");
+  }, 60_000);
 });

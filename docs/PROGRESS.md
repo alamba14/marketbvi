@@ -13,6 +13,14 @@
 - Join page: the line under the invite fits the role (vendor office / packing / driver), not the kitchen pitch. Invite screen no longer lists "bank" while bank details are on hold.
 - Server: a vendor's people no longer receive other vendors' bank, order emails, cc or customer numbers from listVendors (vendorPrivacy.test.ts).
 - Not changed: vendors have no list of past orders to look up a PO for invoicing (only Today, On the way, last 5 checked in) — v2 unless the pilot needs it; tour lines for kitchens' accounts still say "bank file" (kitchen side).
+## Kitchen, desk, driver and accounts audit (18/12/2026, branch audit-kitchen)
+- Real drivers never see the rehearsal (test) kitchen's boxes in their run; a driver who also holds a test role still does (handler, tested). The driver screen no longer crashes when a property isn't in its list yet.
+- Pay while bank details are on hold: "Approved — pay the vendors", "Marked paid" (was "send to the bank" / "Sent to the bank"); the walkthrough's pay-day line for accounts/purchasing/owner no longer mentions a bank file. Desk Pay day explains the 1st–3rd window (was "preview 2 days before pay day").
+- Home on Friday: "Order by 10 am today, for tomorrow and Monday 21/12" (`alsoOrderedWith` in planner.ts, tested).
+- An accepted new price shows the new line total on the order; PO lines say "2 cases" (was "2 case").
+- 44 px tap targets: tap-to-type quantity, Empty cart, All good, Remind approver and other desk buttons, the walkthrough's step and role menus.
+- Permission tests for every role (ordering, check-in, money, team, vendor, driver, two hats at two kitchens, two-step).
+- Open: MarketBVI's bank details for "Owed to MarketBVI" (kitchens see "By bank transfer" with no account to pay into); Sea World isn't in the demo data; the order sheet only flags a vendor that can't reach the kitchen (no barge) at checkout.
 
 ## Speed (13/12/2026)
 - The server keeps the catalog (10,208 products) in memory and reloads it only when a product, photo, vendor or property changes (one ~10 ms check instead of 1.4 MB per request).

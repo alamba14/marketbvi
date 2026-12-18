@@ -145,7 +145,7 @@ export default function TeamOrders() {
           </>
         )}
         .{" "}
-        <Link href="/team/todo" className="font-semibold text-palm underline underline-offset-[3px]">
+        <Link href="/team/todo" className="inline-flex min-h-11 items-center font-semibold text-palm underline underline-offset-[3px]">
           See the to-do list
         </Link>
       </p>

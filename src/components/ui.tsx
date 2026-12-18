@@ -168,13 +168,15 @@ export function Stepper({
             className="h-9 w-14 rounded-lg bg-sea text-center tabular font-bold"
           />
         ) : typeable ? (
-          <button onClick={() => setTyping(String(value))} aria-label={`Quantity ${value}${unit ? ` ${unit}` : ""}, tap to type`} className="min-h-9 tabular font-bold underline decoration-line decoration-dotted underline-offset-4">
-            {value}
+          // 44 px to tap (the number and its unit), reaching into the gaps beside − and + so the row doesn't grow.
+          <button onClick={() => setTyping(String(value))} aria-label={`Quantity ${value}${unit ? ` ${unit}` : ""}, tap to type`} className="-mx-1.5 flex min-h-11 min-w-11 flex-col items-center justify-center px-1.5">
+            <span className="tabular font-bold underline decoration-line decoration-dotted underline-offset-4">{value}</span>
+            {unit && <span className="-mt-0.5 text-[10.5px] text-mist">{unit}</span>}
           </button>
         ) : (
           <div className="tabular font-bold">{value}</div>
         )}
-        {unit && <div className="-mt-0.5 text-[10.5px] text-mist">{unit}</div>}
+        {unit && (typing !== null || !typeable) && <div className="-mt-0.5 text-[10.5px] text-mist">{unit}</div>}
       </div>
       <button onClick={() => onChange(value + 1)} disabled={disabled || (max !== undefined && value >= max)} aria-label="More" className={cx(sq, "bg-palm text-white disabled:opacity-30")}>
         +

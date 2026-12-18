@@ -112,3 +112,108 @@ describe("handler on a real Postgres", () => {
     await expect(handle(s, desk, "dropDatabase", [])).rejects.toThrow(/Not allowed/);
   }, 60_000);
 });
+
+describe("every role: what it needs and nothing more", () => {
+  const P = "saba-rock";
+  const at = (role: Ctx["memberships"][number]["role"]) => ctx(role, { propertyId: P });
+  const purchasing = at("purchasing");
+  const owner = at("owner");
+  const admin = ctx("admin");
+  const accountManager = ctx("account_manager");
+
+  it("ordering roles (chef, bartender, purchasing, owner) order and answer; accounts and receiving don't", () => {
+    for (const c of [chef, bartender, purchasing, owner]) {
+      expect(allowed(c, "placeOrder", [{ propertyId: P }])).toBe(true);
+      expect(allowed(c, "answerChange", [P])).toBe(true);
+    }
+    for (const c of [accounts, receiver]) {
+      expect(allowed(c, "placeOrder", [{ propertyId: P }])).toBe(false);
+      expect(allowed(c, "answerChange", [P])).toBe(false);
+    }
+  });
+
+  it("every kitchen role sees its orders and checks in", () => {
+    for (const c of [chef, bartender, purchasing, owner, accounts, receiver]) {
+      for (const m of ["listOrders", "listOrdersFull", "getOrder", "checkIn"]) {
+        expect(allowed(c, m, [P]), m).toBe(true);
+        expect(allowed(c, m, ["oil-nut-bay"]), m).toBe(false);
+      }
+    }
+  });
+
+  it("money (statements, approve, mark paid, card) is accounts, purchasing and owner only", () => {
+    for (const m of ["listPaymentRuns", "approvePaymentRun", "markRunSent", "getCard", "setCard", "listCardCharges"]) {
+      for (const c of [accounts, purchasing, owner]) {
+        expect(allowed(c, m, [P]), m).toBe(true);
+        expect(allowed(c, m, ["oil-nut-bay"]), m).toBe(false);
+      }
+      for (const c of [chef, bartender, receiver, riteway, packer, driver]) expect(allowed(c, m, [P]), m).toBe(false);
+    }
+  });
+
+  it("a role at one kitchen gives nothing at another (chef here + accounts there can't approve here)", () => {
+    const mixed: Ctx = { userId: "u", name: "Two hats", memberships: [{ role: "chef", propertyId: P, vendorId: null }, { role: "accounts", propertyId: "ikigai", vendorId: null }] };
+    expect(allowed(mixed, "approvePaymentRun", [P, "2026-12"])).toBe(false);
+    expect(allowed(mixed, "approvePaymentRun", ["ikigai", "2026-12"])).toBe(true);
+    expect(allowed(mixed, "placeOrder", [{ propertyId: "ikigai" }])).toBe(false);
+  });
+
+  it("MarketBVI never approves or marks a kitchen's pay run, and never marks a vendor's payment received", () => {
+    for (const c of [desk, admin, accountManager]) {
+      expect(allowed(c, "approvePaymentRun", [P, "2026-12"])).toBe(false);
+      expect(allowed(c, "markRunSent", [P, "run"])).toBe(false);
+      expect(allowed(c, "markReceived", ["riteway", "run"])).toBe(false);
+    }
+  });
+
+  it("every team role runs the desk: bank transfers, moves, problems, all orders", () => {
+    for (const c of [desk, admin, accountManager]) {
+      for (const m of ["markChargesPaid", "moveShipment", "listProblems", "sortProblem", "listAllOrders", "listAllVendorOrders", "decideCredit", "remindBuyer", "logOrderEvent", "runDueJobs"]) {
+        expect(allowed(c, m, []), m).toBe(true);
+      }
+    }
+    for (const c of [chef, accounts, receiver, riteway, packer, driver]) {
+      for (const m of ["markChargesPaid", "moveShipment", "decideCredit", "remindBuyer", "logOrderEvent", "runDueJobs", "runAdjustments"]) expect(allowed(c, m, []), m).toBe(false);
+    }
+  });
+
+  it("vendors: only their own orders; the office marks payments received, packers don't; no kitchen data", () => {
+    expect(allowed(riteway, "markReceived", ["riteway", "run"])).toBe(true);
+    expect(allowed(riteway, "markReceived", ["tico", "run"])).toBe(false);
+    expect(allowed(packer, "markReceived", ["riteway", "run"])).toBe(false);
+    expect(allowed(riteway, "getVendorOrder", ["tico", "x"])).toBe(false);
+    expect(allowed(riteway, "confirmVendorOrder", ["tico", "x"])).toBe(false);
+    expect(allowed(riteway, "answerCredit", ["tico", "x"])).toBe(false);
+    for (const m of ["listOrders", "getOrder", "placeOrder", "listAllOrders", "listAllVendorOrders", "listCardCharges", "listPaymentRuns"]) {
+      expect(allowed(riteway, m, m === "placeOrder" ? [{ propertyId: P }] : [P]), m).toBe(false);
+    }
+  });
+
+  it("drivers: their run and the no-boat call only", () => {
+    expect(allowed(driver, "listAllVendorOrders", [])).toBe(true);
+    for (const m of ["placeOrder", "checkIn", "answerChange", "confirmVendorOrder", "approvePaymentRun", "markChargesPaid", "moveShipment", "getOrder", "listVendorOrders"]) {
+      expect(allowed(driver, m, m === "placeOrder" ? [{ propertyId: P }] : m === "confirmVendorOrder" || m === "listVendorOrders" ? ["riteway"] : [P]), m).toBe(false);
+    }
+  });
+
+  it("approving and marking paid need the two-step code when two-step is on", async () => {
+    const { hasTwoStep, twoStep } = await import("./permissions");
+    expect([...twoStep].sort()).toEqual(["approvePaymentRun", "markRunSent", "setCard"]);
+    expect(hasTwoStep(accounts, { twoStepRequired: true })).toBe(false);
+    expect(hasTwoStep({ ...accounts, aal: "aal2" }, { twoStepRequired: true })).toBe(true);
+  });
+});
+
+describe("handler: what each role receives", () => {
+  it("drivers get no orders (only vendor orders, redacted); kitchens can't read another kitchen's order", async () => {
+    const { sql } = await freshDb();
+    const s = createMarketService(pgStore(sql), { properties, vendors, products }, mockProcessor);
+    const r = (await handle(s, chef, "placeOrder", [{ propertyId: "saba-rock", deliveryDate: "2027-03-02", lines: [{ productId: "rw-limes", qty: 1 }], notes: {} }])) as { order: { id: string } };
+    expect(await handle(s, driver, "listAllOrders", [])).toEqual([]);
+    const other = ctx("chef", { propertyId: "oil-nut-bay" });
+    await expect(handle(s, other, "getOrder", ["saba-rock", r.order.id])).rejects.toThrow(/Not allowed/);
+    // asking for its own property with another kitchen's order id finds nothing
+    expect(await handle(s, other, "getOrder", ["oil-nut-bay", r.order.id])).toBeNull();
+    await expect(handle(s, receiver, "placeOrder", [{ propertyId: "saba-rock", deliveryDate: "2027-03-02", lines: [{ productId: "rw-limes", qty: 1 }], notes: {} }])).rejects.toThrow(/Not allowed/);
+  }, 60_000);
+});
