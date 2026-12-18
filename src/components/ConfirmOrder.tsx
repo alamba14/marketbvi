@@ -18,6 +18,7 @@ import {
   type LineConfirmation,
 } from "@/domain/confirm";
 import { dayChip, formatDay, friendlyTime } from "@/domain/dates";
+import { boxLabel } from "@/domain/delivery";
 import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
 import type {
@@ -241,10 +242,7 @@ export function ConfirmOrder({
               {Array.from(
                 { length: Math.min(input.boxesPacked, 12) },
                 (_, i) => (
-                  <li key={i}>
-                    {vo.orderId} {propertyName} · via {vo.shipment.arrivesAt} ·{" "}
-                    {i + 1} of {input.boxesPacked}
-                  </li>
+                  <li key={i}>{boxLabel(vo, propertyName, i + 1, input.boxesPacked)}</li>
                 ),
               )}
               {input.boxesPacked > 12 && <li>…</li>}

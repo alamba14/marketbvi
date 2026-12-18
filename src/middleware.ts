@@ -1,4 +1,4 @@
-// Keeps the Supabase session cookie fresh on every request (real-database mode only).
+// Keeps the Supabase session cookie fresh on every page request (real-database mode only).
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -19,4 +19,9 @@ export async function middleware(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|icons/|sw.js|offline.html|manifest.webmanifest|api/cron|api/img).*)"] };
+// Not for /api: every API route checks the user itself (getCtx / supabaseServer), which refreshes the session
+// cookie there, so a second sign-in check here only added a round trip to Supabase Auth from the edge to every
+// call (18/12 speed audit). Not for files either (videos, icons, photos): no session needed.
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|api/|favicon.ico|icons/|videos/|sw.js|offline.html|manifest.webmanifest|.*\\.(?:mp4|jpg|jpeg|png|svg|webp|ico|txt|js|css)$).*)"],
+};

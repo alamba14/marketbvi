@@ -97,7 +97,7 @@ export function OrderSheet({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <button onClick={onEmpty} className="h-10 rounded-xl px-3 text-[13px] font-semibold text-coral shadow-[inset_0_0_0_1.5px_var(--color-coral)]">
+              <button onClick={onEmpty} className="h-11 rounded-xl px-3 text-[13px] font-semibold text-coral shadow-[inset_0_0_0_1.5px_var(--color-coral)]">
                 Empty cart
               </button>
               <button onClick={onClose} aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink">

@@ -101,7 +101,7 @@ export default function Payments() {
       <p className="mt-2 text-[13.5px] text-mist">Each kitchen pays you directly, 100% of every invoice less any credit you approved. MarketBVI never holds your money. When it arrives, tap Received.</p>
 
       <SectionLabel>Paid</SectionLabel>
-      {runs.length === 0 && <Empty title="No payments yet" icon={<Icon name="pay" size={26} />}>When a buyer approves its month-end run, you see the remittance advice here.</Empty>}
+      {runs.length === 0 && <Empty title="No payments yet" icon={<Icon name="pay" size={26} />}>When a kitchen pays you for a month, you see what it paid for here.</Empty>}
       <ul className="space-y-2">
         {runs.map((r) => {
           const property = props.find((p) => p.id === r.propertyId);
@@ -123,7 +123,7 @@ export default function Payments() {
                     {line.receivedAt ? <Pill tone="palm">Received</Pill> : late ? <Pill tone="coral">Late</Pill> : r.sentAt ? <Pill tone="mango">{paySettings.bankDetailsRequired ? "Sent by the bank" : "Paid by the kitchen"}</Pill> : <Pill>Approved — {status === "approved" ? "coming" : status}</Pill>}
                   </span>
                 </div>
-                {r.sentAt && property && vendor && <pre className="mt-2 rounded-xl bg-sea px-3 py-2.5 font-sans text-[13.5px] whitespace-pre-wrap">{remittanceText(r, line, property, vendor)}</pre>}
+                {r.sentAt && property && vendor && <pre className="mt-2 rounded-xl bg-sea px-3 py-2.5 font-sans text-[13.5px] whitespace-pre-wrap">{remittanceText(r, line, property, vendor, (id) => vos.find((v) => v.id === id)?.poNumber)}</pre>}
                 {r.sentAt && !line.receivedAt && (
                   <button
                     onClick={async () => {

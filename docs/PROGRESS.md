@@ -3,6 +3,33 @@
 **Live pilot with real kitchens and vendors: 18 December 2026 (founder, 4/12).** All 5 flows are live on marketbvi.vercel.app (Supabase, Google sign-in, roles, two-step codes, alerts, offline check-in, QR invites, setup screen). Left before the 18th: founder setup (sign-ups on, Twilio, setup visits entered in Kitchens and vendors, invites), the live rehearsal, and the pilot's payment mode (see "Pilot on 18/12").
 
 
+## Vendor journey + onboarding check before Sea World (18/12/2026)
+- Walkthrough as vendor office, step 10 (Pay day) now opens the vendor's own Payments with the month paid on its pay day, so "tap Received" works (was the kitchen's Pay screen).
+- PO number on "Waiting for the kitchen" (Today) and On the way rows; the remittance advice shows the kitchen's PO beside each invoice when it has its own series (IKG-1042).
+- Box labels are the same on the confirm screen and at the drop: "MB-9001 · Saba Rock · Gun Creek · 1 of 2" (`boxLabel`, no more "via your dock").
+- On the way: says orders appear once dropped (they did not appear after confirming, as the text said).
+- Credits: hours from settings, "comes off December 2026's payment" (not "this month's"), dispute box 16 px (no zoom on iPhone); photo Remove button 44 px.
+- Wording: "When a kitchen pays you for a month…" (no "month-end run / remittance advice"), "The kitchen hasn't paid this yet", "1 change waiting".
+- Join page: the line under the invite fits the role (vendor office / packing / driver), not the kitchen pitch. Invite screen no longer lists "bank" while bank details are on hold.
+- Server: a vendor's people no longer receive other vendors' bank, order emails, cc or customer numbers from listVendors (vendorPrivacy.test.ts).
+- Not changed: vendors have no list of past orders to look up a PO for invoicing (only Today, On the way, last 5 checked in) — v2 unless the pilot needs it; tour lines for kitchens' accounts still say "bank file" (kitchen side).
+## Kitchen, desk, driver and accounts audit (18/12/2026, branch audit-kitchen)
+- Real drivers never see the rehearsal (test) kitchen's boxes in their run; a driver who also holds a test role still does (handler, tested). The driver screen no longer crashes when a property isn't in its list yet.
+- Pay while bank details are on hold: "Approved — pay the vendors", "Marked paid" (was "send to the bank" / "Sent to the bank"); the walkthrough's pay-day line for accounts/purchasing/owner no longer mentions a bank file. Desk Pay day explains the 1st–3rd window (was "preview 2 days before pay day").
+- Home on Friday: "Order by 10 am today, for tomorrow and Monday 21/12" (`alsoOrderedWith` in planner.ts, tested).
+- An accepted new price shows the new line total on the order; PO lines say "2 cases" (was "2 case").
+- 44 px tap targets: tap-to-type quantity, Empty cart, All good, Remind approver and other desk buttons, the walkthrough's step and role menus.
+- Permission tests for every role (ordering, check-in, money, team, vendor, driver, two hats at two kitchens, two-step).
+- Open: MarketBVI's bank details for "Owed to MarketBVI" (kitchens see "By bank transfer" with no account to pay into); Sea World isn't in the demo data; the order sheet only flags a vendor that can't reach the kitchen (no barge) at checkout.
+## Speed (18/12/2026, audit branch `audit-speed`)
+- Sign-in check no longer runs twice per data call: the middleware (edge → Supabase Auth in Oregon) now skips /api (each API route checks the user itself and refreshes the cookie there) and files (videos, icons, photos).
+- The server keeps the last orders snapshot too (orders, vendor orders, lines, events, charges, pay runs …) and reads it again only when one of its 13 tables changed (one ~4 ms fingerprint query). A pilot month (≈24,000 rows, 4 MB): 554 ms → 15 ms per read on PGlite (`BENCH=1 npx vitest run src/data/supabase/snapshotCache.test.ts`).
+- Every read (not only the catalog) answers "unchanged" when the browser already has the same answer: the 15 s refresh downloads nothing and screens don't redraw. Screens copy a shared answer before sorting it.
+- The Supabase browser library (~70 KB gzipped) loads only when a screen needs it (sign-in, photos, two-step); server client moved to `src/lib/supabaseServer.ts`.
+- Shop rows are memoised: adding an item redraws one row, not every row.
+- Videos and icons are cached a day on the phone.
+- Recommended, not done: self-host the fonts with next/font (render-blocking Google Fonts CSS from two extra hosts); keep DB connections between requests with Fluid compute + `attachDatabasePool` (@vercel/functions, a new dependency); RLS policies with `(select auth.uid())` (Supabase advisor; only matters for direct browser reads).
+
 ## Speed (13/12/2026)
 - The server keeps the catalog (10,208 products) in memory and reloads it only when a product, photo, vendor or property changes (one ~10 ms check instead of 1.4 MB per request).
 - Catalog lists are sent to the browser only when they changed ("unchanged" otherwise); identical reads at the same moment share one request.

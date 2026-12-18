@@ -39,7 +39,7 @@ async function store(file: File, keepOffline: boolean): Promise<string> {
   const blob = await new Promise<Blob>((res, rej) => toCanvas(img, 1280).toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/jpeg", 0.72));
   const name = newPhotoName(new Date(), crypto.randomUUID());
   try {
-    const { error } = await supabaseBrowser().storage.from(PHOTO_BUCKET).upload(name, blob, { contentType: "image/jpeg" });
+    const { error } = await (await supabaseBrowser()).storage.from(PHOTO_BUCKET).upload(name, blob, { contentType: "image/jpeg" });
     if (error) throw error;
   } catch (e) {
     if (keepOffline) return onPhone();
@@ -60,7 +60,7 @@ export function PhotoInput({ value, onChange, label = "Add photo", keepOffline =
           📷 {busy ? "Saving photo…" : value ? "Retake" : label}
         </button>
         {value && !busy && (
-          <button type="button" onClick={() => onChange(undefined)} className="text-sm font-semibold text-coral">
+          <button type="button" onClick={() => onChange(undefined)} className="min-h-11 px-2 text-sm font-semibold text-coral">
             Remove
           </button>
         )}

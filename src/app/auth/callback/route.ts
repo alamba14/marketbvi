@@ -1,7 +1,7 @@
 // Google sign-in lands here: swap the one-time code for a session cookie, then go home.
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
-import { supabaseServer } from "@/lib/supabase";
+import { supabaseServer } from "@/lib/supabaseServer";
 
 export const dynamic = "force-dynamic";
 

@@ -1,6 +1,6 @@
 // Who is calling: the Supabase user from the session cookie + their memberships from Postgres.
 import { cookies } from "next/headers";
-import { supabaseServer } from "@/lib/supabase";
+import { supabaseServer } from "@/lib/supabaseServer";
 import type { Sql } from "@/data/supabase/pgStore";
 import type { Ctx, Membership } from "./permissions";
 

@@ -177,3 +177,14 @@ describe("nothing to deliver (round 5)", () => {
     expect(nextStage(vo)).toBeNull();
   });
 });
+
+describe("box labels (the same on the confirm screen and at the drop)", () => {
+  it("order, kitchen, where it goes, which box — never 'your dock' from the vendor's side", async () => {
+    const { boxLabel } = await import("./delivery");
+    const gc = { orderId: "MB-9001", shipment: { arrivesAt: "Gun Creek" } } as VendorOrder;
+    expect(boxLabel(gc, "Saba Rock", 1, 2)).toBe("MB-9001 · Saba Rock · Gun Creek · 1 of 2");
+    const barge = { orderId: "MB-9002", shipment: { arrivesAt: "your dock" } } as VendorOrder;
+    expect(boxLabel(barge, "Oil Nut Bay", 3, 3)).toBe("MB-9002 · Oil Nut Bay · the kitchen's dock · 3 of 3");
+    expect(boxLabel(gc, "", 1, 1)).toBe("MB-9001 · Gun Creek · 1 of 1");
+  });
+});
