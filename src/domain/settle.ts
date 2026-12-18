@@ -264,8 +264,9 @@ export const runStatusLabel: Record<RunStatus, string> = {
   preview: "Preview — approve by pay day",
   due: "Pay day — approve now",
   late: "Late",
-  approved: "Approved — send to the bank",
-  sent: "Sent to the bank",
+  // Trial (15/12): no bank file while bank details are on hold; the kitchen pays vendors itself and marks it paid.
+  approved: paySettings.bankDetailsRequired ? "Approved — send to the bank" : "Approved — pay the vendors",
+  sent: paySettings.bankDetailsRequired ? "Sent to the bank" : "Marked paid",
   paid: "Paid",
 };
 

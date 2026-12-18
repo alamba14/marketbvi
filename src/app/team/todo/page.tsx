@@ -88,7 +88,7 @@ export default function TeamTodo() {
           <span>
             {BLOCKS.find(([b]) => b === stage)?.[1]} · {BLOCKS.find(([b]) => b === stage)?.[2]}
           </span>
-          <button onClick={() => setStage(null)} className="min-h-10 font-semibold text-palm">
+          <button onClick={() => setStage(null)} className="min-h-11 font-semibold text-palm">
             Show all
           </button>
         </p>

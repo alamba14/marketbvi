@@ -213,7 +213,7 @@ export default function Pay() {
               [
                 "bg-palm",
                 run?.sentAt ? (bankFile ? "Sent to the bank" : "Paid") : run ? "Approved" : "Next pay day",
-                run?.sentAt ? "waiting for the vendors to confirm" : run ? "send it to the bank" : today < preview ? "checked in so far this month" : "checked in, ready to approve",
+                run?.sentAt ? "waiting for the vendors to confirm" : run ? (bankFile ? "send it to the bank" : "pay each vendor, then tap We\u2019ve paid the vendors") : today < preview ? "checked in so far this month" : "checked in, ready to approve",
                 run ? run.total : toPay,
               ],
               [
@@ -261,7 +261,7 @@ export default function Pay() {
                   key={m}
                   onClick={() => setPicked(m)}
                   className={cx(
-                    "min-h-10 shrink-0 rounded-full px-3.5 text-[14.5px] font-medium",
+                    "min-h-11 shrink-0 rounded-full px-3.5 text-[14.5px] font-medium",
                     m === month ? "bg-ink text-white" : "bg-white",
                   )}
                 >
@@ -635,7 +635,7 @@ function ChargeRow({ c, onRetry }: { c: CardCharge; onRetry: () => void }) {
             </p>
             <button
               onClick={onRetry}
-              className="mt-2 min-h-10 rounded-xl bg-coral px-3 text-sm font-semibold text-white"
+              className="mt-2 min-h-11 rounded-xl bg-coral px-3 text-sm font-semibold text-white"
             >
               Retry now
             </button>

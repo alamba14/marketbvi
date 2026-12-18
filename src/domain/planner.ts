@@ -15,6 +15,13 @@ export function earliestDeliveryDate(now: Date = new Date(), s: Settings = plann
   return d;
 }
 
+/** The next delivery day ordered on the same day as `iso` (Friday's order covers Saturday and Monday), or null. */
+export function alsoOrderedWith(iso: string): string | null {
+  let d = addDays(iso, 1);
+  while (!isDeliveryDay(d)) d = addDays(d, 1);
+  return orderDay(d) === orderDay(iso) ? d : null;
+}
+
 /** Monday to Saturday, except days MarketBVI doesn't work (settings.marketClosedDays). */
 export const isDeliveryDay = (iso: string): boolean => weekdayOf(iso) !== 0 && !marketClosedOn(iso);
 
