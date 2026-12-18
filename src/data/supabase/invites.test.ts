@@ -35,6 +35,11 @@ describe("QR invites (founder, 4/12)", () => {
     expect(Date.parse(acc.expiresAt) - Date.now()).toBeLessThanOrEqual(2 * 86_400_000 + 5_000);
     expect((await createInvite(sql, { role: "order_desk", maxUses: 20, createdBy: ADMIN })).maxUses).toBe(1);
     expect((await createInvite(sql, { role: "receiver", propertyId: "saba-rock", maxUses: 5, createdBy: ADMIN })).maxUses).toBe(5);
+    // Vendor office (founder 18/12): 1 person, up to 30 days, so a vendor's manager can be set up weeks ahead
+    const vo = await createInvite(sql, { role: "vendor_admin", vendorId: "riteway", maxUses: 5, days: 60, createdBy: ADMIN });
+    expect(vo.maxUses).toBe(1);
+    expect(Date.parse(vo.expiresAt) - Date.now()).toBeGreaterThan(29 * 86_400_000);
+    expect(Date.parse(vo.expiresAt) - Date.now()).toBeLessThanOrEqual(30 * 86_400_000 + 5_000);
     await expect(createInvite(sql, { role: "boss" as never, createdBy: ADMIN })).rejects.toThrow("Pick a role");
     // the database refuses them too (migration 0013)
     await expect(sql.query("insert into invites (code, role, expires_at) values ('X1', 'boss', now() + interval '1 day')")).rejects.toThrow();

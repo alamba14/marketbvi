@@ -26,10 +26,15 @@ const iso = (d: string | Date) => new Date(d).toISOString();
 const toInvite = (r: Row): Invite => ({ code: r.code, role: r.role, propertyId: r.property_id, vendorId: r.vendor_id, label: r.label, createdAt: iso(r.created_at), expiresAt: iso(r.expires_at), maxUses: r.max_uses, uses: r.uses, revoked: r.revoked });
 
 const INVITABLE: readonly Role[] = [...BUYER_ROLES, ...VENDOR_ROLES, "driver", "order_desk", "account_manager"];
+/** Longest an unused invite can wait. Vendor office (founder 18/12): a vendor's manager may be set up weeks ahead,
+ * so up to 30 days, still for 1 person. Other money and team roles: 2 days. Once used, access never expires. */
+export const VENDOR_OFFICE_INVITE_MAX_DAYS = 30;
 export const inviteLimits = (role: Role, days?: number, maxUses?: number) =>
-  ONE_PERSON_ROLES.includes(role)
-    ? { days: Math.min(Math.max(days ?? 2, 1), 2), maxUses: 1 }
-    : { days: Math.min(Math.max(days ?? 7, 1), 30), maxUses: Math.min(Math.max(maxUses ?? 1, 1), 50) };
+  role === "vendor_admin"
+    ? { days: Math.min(Math.max(days ?? 14, 1), VENDOR_OFFICE_INVITE_MAX_DAYS), maxUses: 1 }
+    : ONE_PERSON_ROLES.includes(role)
+      ? { days: Math.min(Math.max(days ?? 2, 1), 2), maxUses: 1 }
+      : { days: Math.min(Math.max(days ?? 7, 1), 30), maxUses: Math.min(Math.max(maxUses ?? 1, 1), 50) };
 
 export async function createInvite(sql: Sql, i: { role: Role; propertyId?: string | null; vendorId?: string | null; label?: string; days?: number; maxUses?: number; createdBy: string }): Promise<Invite> {
   if (i.role === "admin") throw new Error("Admins are added by hand in People and access, never by invite");

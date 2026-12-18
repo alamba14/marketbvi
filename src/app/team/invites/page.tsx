@@ -4,7 +4,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { Button, Card, Screen, Title } from "@/components/ui";
+import { Button, Card, cx, Screen, Title } from "@/components/ui";
 import { formatTimestamp } from "@/domain/dates";
 import { BUYER_ORDER, ONE_PERSON_ROLES, ROLE_LABEL } from "@/domain/roles";
 import type { Role } from "@/domain/types";
@@ -23,7 +23,13 @@ interface Invite {
   revoked: boolean;
 }
 
-const ROLES: { role: Role; group: "property" | "vendor" | "none" }[] = [
+type Group = "property" | "vendor" | "none";
+const WHO: { group: Group; label: string; first: Role }[] = [
+  { group: "property", label: "A hotel or restaurant", first: "chef" },
+  { group: "vendor", label: "A vendor", first: "vendor_admin" },
+  { group: "none", label: "MarketBVI team", first: "driver" },
+];
+const ROLES: { role: Role; group: Group }[] = [
   ...(["chef", "bartender", "purchasing", "accounts", "owner", "receiver"] as Role[]).map((role) => ({ role, group: "property" as const })),
   { role: "vendor_admin", group: "vendor" },
   { role: "vendor_staff", group: "vendor" },
@@ -45,6 +51,7 @@ function Qr({ code }: { code: string }) {
 export default function Invites() {
   const { data: props = [] } = useRepo((r) => r.listProperties(), []);
   const { data: vendors = [] } = useRepo((r) => r.listVendors(), []);
+  const [who, setWho] = useState<Group>("property");
   const [role, setRole] = useState<Role>("chef");
   const [place, setPlace] = useState("");
   const [label, setLabel] = useState("");
@@ -110,12 +117,23 @@ export default function Invites() {
       </Link>
       <Title sub="Show the QR on your phone. They scan it, sign in with Google and get this role straight away. Admins are never added by invite.">Invite with a QR code</Title>
       <Card>
-        <label className="block text-[14px] font-semibold">
+        <p className="text-[14px] font-semibold">Who are you inviting?</p>
+        <div className="mt-1 grid gap-2">
+          {WHO.map((w) => (
+            <label key={w.group} className={cx("flex min-h-12 items-center gap-3 rounded-[14px] px-3", who === w.group ? "bg-sea ring-2 ring-palm" : "bg-sea/50")}>
+              <input type="radio" name="who" checked={who === w.group} onChange={() => { setWho(w.group); setRole(w.first); setPlace(""); setDays(w.first === "vendor_admin" ? 30 : 7); }} className="size-5 accent-palm" />
+              <span className="font-semibold">{w.label}</span>
+            </label>
+          ))}
+        </div>
+        <label className="mt-3 block text-[14px] font-semibold">
           Role
-          <select value={role} onChange={(e) => { setRole(e.target.value as Role); setPlace(""); }} className="mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal">
-            {ROLES.map((r) => (
+          <select value={role} onChange={(e) => { const r = e.target.value as Role; setRole(r); setDays(r === "vendor_admin" ? 30 : 7); }} className="mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal">
+            {ROLES.filter((r) => r.group === who).map((r) => (
               <option key={r.role} value={r.role}>
-                {ROLE_LABEL[r.role]}{BUYER_ORDER.includes(r.role) ? " (orders)" : ""}
+                {ROLE_LABEL[r.role]}
+                {BUYER_ORDER.includes(r.role) ? " (orders)" : ""}
+                {r.role === "vendor_admin" ? " (everything)" : r.role === "vendor_staff" ? " (orders and drop-off only)" : ""}
               </option>
             ))}
           </select>
@@ -143,7 +161,23 @@ export default function Invites() {
             <Link href="/team/setup" className="font-semibold text-palm underline">Kitchens and vendors</Link>, where you can see if it&rsquo;s ready.
           </p>
         )}
-        {ONE_PERSON_ROLES.includes(role) ? (
+        {role === "vendor_admin" ? (
+          <div className="mt-3">
+            <label className="block text-[14px] font-semibold">
+              Link works for
+              <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="mt-1 min-h-12 w-full rounded-[14px] bg-sea px-3 font-normal">
+                {[2, 7, 14, 30].map((d) => (
+                  <option key={d} value={d}>
+                    {d} days, until they sign in
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="mt-2 text-[14px] text-mist">
+              For 1 person: the vendor&rsquo;s manager. Once they&rsquo;ve signed in, their access stays for good, until you remove it in People and access.
+            </p>
+          </div>
+        ) : ONE_PERSON_ROLES.includes(role) ? (
           <p className="mt-3 text-[14px] text-mist">
             {ROLE_LABEL[role]} sees money or every kitchen, so this invite is for 1 person and lasts 2 days. Show the QR to them only.
           </p>
