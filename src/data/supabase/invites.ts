@@ -109,3 +109,12 @@ export async function redeemInvite(sql: Sql, code: string, userId: string): Prom
   await withPhone(r.phone);
   return { role: r.role, propertyId: r.property_id, vendorId: r.vendor_id };
 }
+
+/** No Google account: the invite creates an email + password login (migration 0027 checks the invite again). */
+export async function createInvitedLogin(sql: Sql, a: { code: string; email: string; password: string; name: string }): Promise<string> {
+  const [r] = await sql.query<{ id: string }>(
+    "select marketbvi_private.create_invited_login($1, $2, $3, $4) as id",
+    [a.code.toUpperCase(), a.email, a.password, a.name],
+  );
+  return r.id;
+}

@@ -1,5 +1,6 @@
 "use client";
-// The page a QR invite opens: see what you're invited as, sign in with Google, and you're in.
+// The page a QR invite opens: see what you're invited as, sign in with Google (or, with no Google account,
+// create an email + password login right here), and you're in.
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -70,6 +71,34 @@ export default function Join() {
       });
   }, [signedIn, info, state, code, router, signOutLocal, cameBack, confirmed]);
 
+  // No Google: create an email + password login with this invite (the server also gives the role), then sign in.
+  const [own, setOwn] = useState(false);
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [showPw, setShowPw] = useState(false);
+  const createLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setState("joining");
+    try {
+      const r = await fetch(`/api/invites/${encodeURIComponent(code)}/account`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.error);
+      localStorage.removeItem(PENDING_INVITE);
+      const { error } = await (await supabaseBrowser()).auth.signInWithPassword({ email: form.email.trim(), password: form.password });
+      if (error) throw new Error("Your login is ready. Sign in with your email and password.");
+      setState("joined");
+      signOutLocal(); // pick the new role on the next screen
+      setTimeout(() => router.replace("/"), 1200);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't create your login");
+      setState("idle");
+    }
+  };
+
   const google = async () => {
     localStorage.setItem(PENDING_INVITE, code); // the sign-in screen brings them back here
     const { error } = await (await supabaseBrowser()).auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/auth/callback` } });
@@ -122,13 +151,70 @@ export default function Join() {
               </Button>
               <p className="mt-2 text-center text-[13.5px] text-mist">You&rsquo;re already signed in. This adds the role to your account.</p>
             </>
+          ) : signedIn === false && own ? (
+            <form onSubmit={createLogin} className="mt-4 space-y-3">
+              <p className="font-semibold">Create your login</p>
+              {(
+                [
+                  ["name", "Your name", "text", "name"],
+                  ["email", "Email", "email", "email"],
+                ] as const
+              ).map(([k, label, type, auto]) => (
+                <label key={k} className="block">
+                  <span className="text-[14px] font-semibold">{label}</span>
+                  <input
+                    type={type}
+                    autoComplete={auto}
+                    required
+                    value={form[k]}
+                    onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                    className="mt-1 h-12 w-full rounded-xl border border-ink/15 bg-white px-3 text-[16px]"
+                  />
+                </label>
+              ))}
+              <label className="block">
+                <span className="text-[14px] font-semibold">Choose a password</span>
+                <div className="mt-1 flex gap-2">
+                  <input
+                    type={showPw ? "text" : "password"}
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    className="h-12 min-w-0 flex-1 rounded-xl border border-ink/15 bg-white px-3 text-[16px]"
+                  />
+                  <button type="button" onClick={() => setShowPw(!showPw)} className="min-h-11 rounded-xl px-3 text-[14px] font-semibold text-palm">
+                    {showPw ? "Hide" : "Show"}
+                  </button>
+                </div>
+                <span className="mt-1 block text-[13px] text-mist">At least 8 characters. You&rsquo;ll sign in with this email and password.</span>
+              </label>
+              {error && <p className="font-semibold text-coral">{error}</p>}
+              <Button size="big" type="submit">Create login and join</Button>
+              <p className="text-center text-[13.5px] text-mist">
+                <button type="button" onClick={() => setOwn(false)} className="min-h-11 font-semibold text-palm underline">Use Google instead</button>
+              </p>
+            </form>
           ) : signedIn === false ? (
             <>
               <Button size="big" onClick={google}>
                 Continue with Google
               </Button>
-              <p className="mt-2 text-center text-[13.5px] text-mist">
-                Use the Google account you&rsquo;ll use at work. No Google? <Link href="/?email=1" onClick={() => localStorage.removeItem(PENDING_INVITE)} className="font-semibold text-palm underline">Sign in with email and password</Link> instead.
+              <p className="mt-2 text-center text-[13.5px] text-mist">Use the Google account you&rsquo;ll use at work.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setOwn(true);
+                }}
+                className="mt-2 min-h-11 w-full rounded-xl text-[15px] font-semibold text-palm underline"
+              >
+                No Google? Create a login with your email
+              </button>
+              <p className="mt-1 text-center text-[13px] text-mist">
+                Already have a MarketBVI password?{" "}
+                <Link href="/?email=1" onClick={() => localStorage.removeItem(PENDING_INVITE)} className="font-semibold text-palm underline">Sign in</Link>, then open this invite again.
               </p>
               {error && <p className="mt-2 font-semibold text-coral">{error}</p>}
             </>
