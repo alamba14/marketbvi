@@ -1,4 +1,4 @@
--- 0029 (founder 20/12): a vendor's products follow their own system automatically, every morning.
+-- 0031 (founder 20/12): a vendor's products follow their own system automatically, every morning.
 -- One row per vendor: where to read (their Shopify shop, or a spreadsheet link), the last run, and the changes
 -- that wait for the vendor's OK (price moves over 20%, products no longer in their system).
 create table if not exists vendor_syncs (
