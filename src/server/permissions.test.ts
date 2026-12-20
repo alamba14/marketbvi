@@ -106,6 +106,18 @@ describe("handler on a real Postgres", () => {
     expect(vos[0].shipment.goods).toBe(0);
   }, 60_000);
 
+  it("drivers never get a first sign-off waiting for approval (it carries new prices and the vendor's note)", async () => {
+    const vo = {
+      id: "MB-1-RW", orderId: "MB-1", vendorId: "riteway", propertyId: "saba-rock", status: "sent", lines: [], credits: [], checkpoints: [], checkIn: null,
+      note: "", vendorNote: "", confirmedBy: null, shipment: { route: "speedys_gun_creek", deliveryDate: "2099-01-01", goods: 10 },
+      confirmDraft: { by: "Tony", at: "2099-01-01T00:00:00Z", input: { lines: { l1: { qtyConfirmed: 1, change: { kind: "price", newPrice: 99 } } }, boxesPacked: 1, heavyBoxesPacked: 0, newDayOffer: null, vendorNote: "secret" } },
+    };
+    const fake = { listProperties: async () => [], listVendors: async () => [], listAllVendorOrders: async () => [vo] } as never;
+    const vos = (await handle(fake, driver, "listAllVendorOrders", [])) as { confirmDraft?: unknown }[];
+    expect(vos).toHaveLength(1);
+    expect(vos[0].confirmDraft ?? null).toBeNull();
+  });
+
   it("refuses unknown and demo-only actions", async () => {
     const s = await svc();
     await expect(handle(s, desk, "resetDemo", [])).rejects.toThrow();
