@@ -12,6 +12,7 @@ import { getCtx } from "@/server/context";
 import { holdConnection, serverSql } from "@/server/db";
 import { handle, HttpError } from "@/server/handler";
 import { catalogReads, isRead } from "@/data/http/cacheable";
+import { recordActivity } from "@/server/activity";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,11 @@ async function answer(req: Request, { params }: { params: Promise<{ method: stri
     const svc = createMarketService(pgStore(sql), cat.catalog, mockProcessor);
     const result = await handle(svc, ctx, method, Array.isArray(body.args) ? body.args : []);
     if (version) return NextResponse.json({ result: result ?? null, version });
-    if (!isRead(method)) return NextResponse.json({ result: result ?? null });
+    if (!isRead(method)) {
+      // Activity: a change that went through counts as "did something real" for this person.
+      await recordActivity(sql, { userId: ctx.userId, kind: "action", what: method });
+      return NextResponse.json({ result: result ?? null });
+    }
     // Other reads (orders, charges …): the version is a fingerprint of the answer itself.
     const json = JSON.stringify(result ?? null);
     const tag = `h:${createHash("sha1").update(json).digest("base64url")}`;

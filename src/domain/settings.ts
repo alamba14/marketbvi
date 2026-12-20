@@ -155,6 +155,21 @@ export type FeeSettings = typeof feeSettings;
  * Text alerts (founder, 3/12: alerts are in v1). One text per thing, never twice; nothing is sent
  * between awakeTo and awakeFrom (it waits until morning, if it still matters then).
  */
+/** Activity screen (founder 20/12): how people are labelled and how often the app writes a visit down. */
+export const activitySettings = {
+  /** Hooked: active on at least this many of the last 7 days. */
+  hookedDays: 3,
+  /** Gone quiet: nothing for this many days. */
+  quietAfterDays: 7,
+  /** Never came back: one day only, and that was more than this many days ago (newcomers are "Exploring" first). */
+  newGraceDays: 3,
+  /** The browser writes the same screen down at most once in this many minutes. */
+  screenEveryMinutes: 30,
+  /** A search with no products is written down after the words stay this long (ms) — not every letter typed. */
+  searchSettleMs: 1500,
+  maxSearchLength: 60,
+};
+
 export const alertSettings = {
   awakeFrom: "06:30",
   awakeTo: "21:45",

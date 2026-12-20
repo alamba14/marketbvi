@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppShell } from "@/components/InstallApp";
 import { TourBar } from "@/components/demo/TourBar";
+import { ActivityPing } from "@/components/ActivityPing";
 
 export const metadata: Metadata = {
   title: "MarketBVI",
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="antialiased print:bg-white">
         <AppShell />
         <TourBar />
+        <ActivityPing />
         {children}
       </body>
     </html>

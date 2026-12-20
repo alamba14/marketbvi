@@ -1,5 +1,5 @@
 "use client";
-import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { OrderSheet } from "@/components/OrderSheet";
 import { ProductIcon } from "@/components/ProductIcon";
 import { Icon } from "@/components/Icon";
@@ -11,6 +11,8 @@ import { useCart, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 import { queryWords, searchWords, wordsMatch } from "@/domain/search";
 import { formatDay, todayISO } from "@/domain/dates";
+import { activitySettings } from "@/domain/settings";
+import { pingSearch } from "@/lib/activity";
 import { usualText, usuals, type Usual } from "@/domain/usuals";
 
 export default function Shop() {
@@ -70,6 +72,16 @@ export default function Shop() {
     }
     return { visible, groups };
   }, [query, wordsOf, showMine, mine, productById, products, vendorFilter, byVendor, vendorById]);
+
+  // Activity: what people search for, and whether anything came up (nothing found in all products = something
+  // kitchens want that no vendor lists). Written down once the words have stayed put for a moment.
+  const searchAll = !showMine && vendorFilter === "all" && products.length > 0;
+  const found = visible.length > 0;
+  useEffect(() => {
+    if (!searchAll || query.trim().length < 3) return;
+    const t = setTimeout(() => pingSearch(query, found), activitySettings.searchSettleMs);
+    return () => clearTimeout(t);
+  }, [query, found, searchAll]);
 
   const lines = cart?.lines ?? [];
   const goods = lines.reduce((n, l) => n + (productById.get(l.productId)?.price ?? 0) * l.qty, 0);
