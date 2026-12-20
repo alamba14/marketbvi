@@ -765,6 +765,278 @@ alter table card_charges add column paid_at timestamptz;
 alter table card_charges add column paid_ref text;   -- the bank transfer reference
 alter table card_charges add column paid_by text;    -- who at the order desk recorded it
 
+-- ════════ 0022_sea_world_prices.sql ════════
+-- 0022 Sea World (Mr Fish): real vendor + trade prices for the launch kitchens (founder, 15/12).
+-- Sources: "Sea World Fresh Price List - BVI" week of 14/12/2026 (27 fresh items, delivered Tortola, prices move weekly)
+-- and quote for Biras Creek (Ikigai, The Mangrove) dated 15/12/2026, valid to 22/12/2026 (60 sushi/Asian items).
+-- Delivery days, minimum order, bank and holidays still to confirm on the onboarding call.
+insert into vendors (id, name, short, drop_points, delivery_days, minimum_order, phone, order_email, order_cc, late_orders, closed_on_holidays)
+values ('mr-fish', 'Sea World (Mr Fish)', 'MF', '{speedys_road_town}', '{1,2,3,4,5,6}', 0, '+12845429196',
+  'jr.nobles@seaworldpr.com', '{anthony.bridgewater@seaworldpr.com,danny@seaworldpr.com}', false, false)
+on conflict (id) do update set name = excluded.name, short = excluded.short, phone = excluded.phone,
+  order_email = excluded.order_email, order_cc = excluded.order_cc;
+
+insert into products (id, vendor_id, name, sku, category, pack, unit, price, catch_weight, heavy) values
+  ('mf-003101', 'mr-fish', 'Tuna loin, fresh, handcut #1, bloodline out', '003101', 'seafood', 'per lb', 'lb', 28.99, true, false),
+  ('mf-001031', 'mr-fish', 'Mahi mahi, fresh, head off and gutted', '001031', 'seafood', 'per lb', 'lb', 15.49, true, false),
+  ('mf-003102', 'mr-fish', 'Mahi mahi fillet, skin on, fresh handcut', '003102', 'seafood', 'per lb', 'lb', 20.99, true, false),
+  ('mf-003128', 'mr-fish', 'Mahi mahi fillet, skin off, fresh handcut', '003128', 'seafood', 'per lb', 'lb', 21.99, true, false),
+  ('mf-001091', 'mr-fish', 'Salmon fillet, skin on, fresh Chilean', '001091', 'seafood', 'per lb', 'lb', 15.99, true, false),
+  ('mf-001167', 'mr-fish', 'Salmon, whole, Canadian or Chilean', '001167', 'seafood', 'per lb', 'lb', 12.99, true, false),
+  ('mf-003100', 'mr-fish', 'Salmon fillet, handcut, Canadian or Chilean', '003100', 'seafood', 'per lb', 'lb', 16.99, true, false),
+  ('mf-001391', 'mr-fish', 'Snapper, whole, 1-2 lb', '001391', 'seafood', 'per lb', 'lb', 15.99, true, false),
+  ('mf-001392', 'mr-fish', 'Snapper, whole, 1-2 lb, scaled', '001392', 'seafood', 'per lb', 'lb', 16.99, true, false),
+  ('mf-001124', 'mr-fish', 'Snapper, whole, 2-6 lb', '001124', 'seafood', 'per lb', 'lb', 16.49, true, false),
+  ('mf-003105', 'mr-fish', 'Snapper fillet, skin on, fresh handcut', '003105', 'seafood', 'per lb', 'lb', 25.99, true, false),
+  ('mf-003131', 'mr-fish', 'Grouper fillet, fresh handcut', '003131', 'seafood', 'per lb', 'lb', 38.49, true, false),
+  ('mf-001046', 'mr-fish', 'Grouper, whole, fresh', '001046', 'seafood', 'per lb', 'lb', 17.49, true, false),
+  ('mf-003142', 'mr-fish', 'Swordfish loin, fresh handcut', '003142', 'seafood', 'per lb', 'lb', 21.49, true, false),
+  ('mf-001051', 'mr-fish', 'Halibut, whole, fresh, wild', '001051', 'seafood', 'per lb', 'lb', 25.99, true, false),
+  ('mf-003135', 'mr-fish', 'Halibut fillet, skin on, fresh, wild', '003135', 'seafood', 'per lb', 'lb', 37.99, true, false),
+  ('mf-001197', 'mr-fish', 'Wahoo, fresh, head off and gutted', '001197', 'seafood', 'per lb', 'lb', 17.49, true, false),
+  ('mf-003144', 'mr-fish', 'Wahoo loin, fresh handcut', '003144', 'seafood', 'per lb', 'lb', 23.99, true, false),
+  ('mf-001022', 'mr-fish', 'Cod fillet, fresh, 16-32 oz', '001022', 'seafood', 'per lb', 'lb', 25.99, true, false),
+  ('mf-001145', 'mr-fish', 'Trout, whole, boneless', '001145', 'seafood', 'per lb', 'lb', 17.99, true, false),
+  ('mf-003169', 'mr-fish', 'Branzino 600-800 g, scaled and gutted', '003169', 'seafood', 'per lb', 'lb', 17.99, true, false),
+  ('mf-001079', 'mr-fish', 'Mussels, fresh PEI', '001079', 'seafood', '10 lb bag', 'bag', 85.99, false, true),
+  ('mf-001450', 'mr-fish', 'Scallops U/12, dry', '001450', 'seafood', 'per lb (8 lb box)', 'lb', 42.99, true, false),
+  ('mf-001014', 'mr-fish', 'Clams, fresh littleneck', '001014', 'seafood', 'each (bag of 25)', 'each', 1.69, false, false),
+  ('mf-001019', 'mr-fish', 'Clams, fresh topneck', '001019', 'seafood', 'each (bag of 25)', 'each', 1.89, false, false),
+  ('mf-001085', 'mr-fish', 'Oysters, fresh Bluepoint', '001085', 'seafood', 'each (box of 100)', 'each', 2.79, false, false),
+  ('mf-001077', 'mr-fish', 'Oysters, fresh Virginia', '001077', 'seafood', 'each (box of 25)', 'each', 2.19, false, false),
+  ('mf-305224780', 'mr-fish', 'Sriracha, Huy Fong', '305224780', 'dry', '12 x 28 oz', 'case', 69.99, false, false),
+  ('mf-101290780', 'mr-fish', 'Langostino 10/15, head on', '101290780', 'frozen', '6 x 4 lb, per lb', 'lb', 14.99, true, false),
+  ('mf-304038780', 'mr-fish', 'Squid tubes U-10', '304038780', 'frozen', '10 lb, per lb', 'lb', 5.99, true, false),
+  ('mf-305471780', 'mr-fish', 'Bonito flakes', '305471780', 'dry', '3 oz', 'each', 11.99, false, false),
+  ('mf-305123780', 'mr-fish', 'Pork gyoza (DNI)', '305123780', 'frozen', '4 x 1.89 lb bag', 'case', 64.99, false, false),
+  ('mf-801607780', 'mr-fish', 'Shrimp shumai (DNI)', '801607780', 'frozen', 'tray of 240 pcs', 'case', 102.00, false, false),
+  ('mf-302019780', 'mr-fish', 'Shrimp tempura, breaded 16/20 (DNI)', '302019780', 'frozen', 'case', 'case', 117.99, false, false),
+  ('mf-302021780', 'mr-fish', 'Shrimp tempura, breaded 21/25 (DNI)', '302021780', 'frozen', 'case', 'case', 98.99, false, false),
+  ('mf-801303780', 'mr-fish', 'Vegetable gyoza (DNI)', '801303780', 'frozen', '192 pcs', 'each', 84.99, false, false),
+  ('mf-305174780', 'mr-fish', 'Oyster sauce, Lee Kum Kee', '305174780', 'dry', '6 x 5 lb', 'case', 84.99, false, true),
+  ('mf-305096780', 'mr-fish', 'Bao buns', '305096780', 'frozen', '20 x 10 pcs', 'case', 150.99, false, false),
+  ('mf-305472780', 'mr-fish', 'Bonito flakes', '305472780', 'dry', '1 lb', 'each', 24.99, false, false),
+  ('mf-305121780', 'mr-fish', 'Chili garlic sauce', '305121780', 'dry', '24 x 8 oz', 'case', 61.99, false, false),
+  ('mf-305020780', 'mr-fish', 'Dashi kombu, dried', '305020780', 'dry', '2.2 lb', 'each', 44.99, false, false),
+  ('mf-305023780', 'mr-fish', 'Ebi, cooked shrimp 5L', '305023780', 'frozen', '30 pcs', 'each', 12.99, false, false),
+  ('mf-305446780', 'mr-fish', 'Edamame in pod', '305446780', 'frozen', '24 x 14.1 oz', 'case', 67.99, false, false),
+  ('mf-305005780', 'mr-fish', 'Edamame, shelled', '305005780', 'frozen', '20 x 400 g', 'case', 69.99, false, false),
+  ('mf-305030780', 'mr-fish', 'Fish sauce (blue)', '305030780', 'dry', '12 x 23.6 oz', 'case', 87.99, false, false),
+  ('mf-309234780', 'mr-fish', 'Crispy fried onions', '309234780', 'dry', '15 x 1 lb', 'case', 71.99, false, false),
+  ('mf-305416780', 'mr-fish', 'Furikake nori komi', '305416780', 'dry', '1.1 lb', 'each', 31.99, false, false),
+  ('mf-305039780', 'mr-fish', 'Hamachi (yellowtail)', '305039780', 'frozen', 'about 4.2 lb, per lb', 'lb', 21.49, true, false),
+  ('mf-305058780', 'mr-fish', 'Hondashi', '305058780', 'dry', '2.2 lb', 'each', 31.99, false, false),
+  ('mf-305043780', 'mr-fish', 'Idako (baby octopus)', '305043780', 'frozen', '4.4 lb', 'each', 113.99, false, false),
+  ('mf-309224780', 'mr-fish', 'Ika sansai (squid salad)', '309224780', 'frozen', '4.4 lb', 'each', 49.99, false, false),
+  ('mf-305048780', 'mr-fish', 'Ikura (salmon roe)', '305048780', 'frozen', '2.2 lb', 'each', 187.99, false, false),
+  ('mf-305264780', 'mr-fish', 'Kimchi sauce', '305264780', 'dry', '2.64 lb', 'each', 22.49, false, false),
+  ('mf-305074780', 'mr-fish', 'Masago', '305074780', 'frozen', '2.2 lb, per lb', 'lb', 12.99, true, false),
+  ('mf-305087780', 'mr-fish', 'Nori, half sheet, gold', '305087780', 'dry', '10 x 100 sheets', 'case', 139.99, false, false),
+  ('mf-305437780', 'mr-fish', 'Nori, full sheet, blue', '305437780', 'dry', '10 x 50 sheets', 'case', 182.99, false, false),
+  ('mf-305436780', 'mr-fish', 'Nori, full sheet, gold', '305436780', 'dry', '10 x 50 sheets', 'case', 214.99, false, false),
+  ('mf-305079780', 'mr-fish', 'Nori, full sheet, Tokuyo', '305079780', 'dry', '10 x 50 sheets', 'case', 131.49, false, false),
+  ('mf-305088780', 'mr-fish', 'Panko', '305088780', 'dry', '20 lb', 'case', 62.99, false, true),
+  ('mf-305120780', 'mr-fish', 'Pickled ginger', '305120780', 'dry', '20 lb', 'each', 72.99, false, true),
+  ('mf-305196780', 'mr-fish', 'Sushi rice, Nishiki', '305196780', 'dry', '50 lb', 'each', 99.99, false, true),
+  ('mf-305475780', 'mr-fish', 'Rice paper, 25 cm', '305475780', 'dry', '44 x 12 oz', 'case', 185.99, false, false),
+  ('mf-305300780', 'mr-fish', 'Rice sticks, medium', '305300780', 'dry', '30 x 14 oz', 'case', 105.99, false, false),
+  ('mf-305041780', 'mr-fish', 'Sambal oelek', '305041780', 'dry', '8.5 lb', 'each', 25.99, false, false),
+  ('mf-309225780', 'mr-fish', 'Seaweed salad', '309225780', 'frozen', '4.4 lb', 'each', 34.99, false, false),
+  ('mf-401435780', 'mr-fish', 'Sesame oil, Kadoya', '401435780', 'dry', '54 oz', 'each', 29.49, false, false),
+  ('mf-305426780', 'mr-fish', 'Sesame seeds, roasted black', '305426780', 'dry', '5 lb', 'each', 35.99, false, false),
+  ('mf-305427780', 'mr-fish', 'Sesame seeds, roasted white', '305427780', 'dry', '5 lb', 'each', 30.99, false, false),
+  ('mf-305000780', 'mr-fish', 'Shichimi togarashi', '305000780', 'dry', 'each', 'each', 27.99, false, false),
+  ('mf-305526780', 'mr-fish', 'Soy crepes, green', '305526780', 'dry', '15 x 20 sheets', 'case', 213.37, false, false),
+  ('mf-305525780', 'mr-fish', 'Soy crepes, pink', '305525780', 'dry', '15 x 20 sheets', 'case', 213.37, false, false),
+  ('mf-305527780', 'mr-fish', 'Soy crepes, sesame', '305527780', 'dry', '6 x 20 sheets', 'case', 112.24, false, false),
+  ('mf-305244780', 'mr-fish', 'Soy sauce, gluten free', '305244780', 'dry', '64 oz', 'each', 17.99, false, false),
+  ('mf-305207780', 'mr-fish', 'Soy sauce, light, Kikkoman', '305207780', 'dry', '5 gal', 'each', 112.99, false, true),
+  ('mf-305206780', 'mr-fish', 'Soy sauce, regular, Kikkoman', '305206780', 'dry', '5 gal', 'each', 86.99, false, true),
+  ('mf-305509780', 'mr-fish', 'Soy sauce, Yamasa dispensers', '305509780', 'dry', '6 x 5 oz', 'case', 18.99, false, false),
+  ('mf-305412780', 'mr-fish', 'Sweet chili sauce', '305412780', 'dry', '12 x 32 oz', 'case', 72.99, false, false),
+  ('mf-305456780', 'mr-fish', 'Sweet soy sauce', '305456780', 'dry', '1.13 gal', 'each', 40.99, false, false),
+  ('mf-305474780', 'mr-fish', 'Sweet soy sauce', '305474780', 'dry', '12 x 20 oz', 'case', 90.99, false, false),
+  ('mf-305194780', 'mr-fish', 'Tempura batter mix', '305194780', 'dry', '30 lb', 'case', 72.99, false, true),
+  ('mf-305522780', 'mr-fish', 'Tempura flakes', '305522780', 'dry', '12 x 35.27 oz', 'case', 179.99, false, false),
+  ('mf-305147780', 'mr-fish', 'Tobiko, black', '305147780', 'frozen', '1.1 lb', 'each', 29.99, false, false),
+  ('mf-305145780', 'mr-fish', 'Tobiko, orange', '305145780', 'frozen', '1.1 lb', 'each', 31.99, false, false),
+  ('mf-953003780', 'mr-fish', 'Tobiko, red', '953003780', 'frozen', '1.1 lb', 'each', 30.99, false, false),
+  ('mf-305115780', 'mr-fish', 'Tobiko, wasabi', '305115780', 'frozen', '1.1 lb', 'each', 31.99, false, false),
+  ('mf-305009780', 'mr-fish', 'Tobiko, yuzu', '305009780', 'frozen', '1.1 lb', 'each', 36.99, false, false),
+  ('mf-305520780', 'mr-fish', 'Tofu, firm', '305520780', 'dry', '12 x 10.8 oz', 'case', 30.99, false, false)
+on conflict (vendor_id, sku) do update set name = excluded.name, category = excluded.category, pack = excluded.pack,
+  unit = excluded.unit, price = excluded.price, catch_weight = excluded.catch_weight, heavy = excluded.heavy,
+  removed_at = null, updated_at = now();
+
+-- ════════ 0023_sea_world_rules_price_lists.sql ════════
+-- 0023 Weekly price lists + Sea World's first answers (founder, 15/12).
+-- Vendors whose prices move every week (fresh fish, market prices) name the day the new list is due;
+-- that morning the vendor's people and the order desk get a reminder (src/domain/alerts.ts, "price_list").
+alter table vendors add column if not exists price_list_day smallint check (price_list_day between 1 and 6);
+
+-- Sea World (Mr Fish): delivers Monday to Friday, drop at Speedy's Road Town (to confirm), no minimum (to confirm),
+-- closed on public holidays, new fresh-fish list every Monday.
+update vendors set delivery_days = '{1,2,3,4,5}', closed_on_holidays = true, minimum_order = 0, price_list_day = 1
+  where id = 'mr-fish';
+
+-- Scallops as the sheet lists them: $42.99 per 1/8 lb box ("PER 1/8lb"), not per lb.
+update products set pack = '8 lb box', unit = 'box', catch_weight = false, updated_at = now()
+  where vendor_id = 'mr-fish' and sku = '001450';
+
+-- ════════ 0024_purchase_orders.sql ════════
+-- 0024 Purchase orders (founder, 15/12): one number the kitchen's accounts, the vendor and MarketBVI all use.
+-- Kitchens: how they number POs (MarketBVI's MB-3001-MF, their own series IKG-1042, or typed at checkout).
+alter table properties add column if not exists po_mode text not null default 'marketbvi' check (po_mode in ('marketbvi', 'series', 'chef'));
+alter table properties add column if not exists po_prefix text;
+alter table properties add column if not exists po_start integer check (po_start >= 1);
+-- Vendors: their own customer number for each kitchen ({"ikigai": "BIRAS-01"}), printed on every PO and order.
+alter table vendors add column if not exists customer_numbers jsonb not null default '{}'::jsonb;
+-- Each vendor's part of an order carries the kitchen's PO number (null = the vendor order id, MB-3001-MF).
+alter table vendor_orders add column if not exists po_number text;
+create index if not exists vendor_orders_po on vendor_orders (property_id, po_number);
+
+-- ════════ 0025_sea_world_four_items.sql ════════
+-- 0025 Sea World (Mr Fish): four items Biras Creek buys that were not on the 15/12 lists (founder, 16/12).
+-- Prices from Sea World's invoices to Biras Creek (0063974-IN 6/11/2026, 0064140-IN 10/11/2026); the next weekly list updates them.
+insert into products (id, vendor_id, name, sku, category, pack, unit, price, catch_weight, heavy) values
+  ('mf-305122780', 'mr-fish', 'Pickled ginger, white', '305122780', 'dry', '20 lb', 'each', 70.99, false, true),
+  ('mf-305177780', 'mr-fish', 'Wasabi powder', '305177780', 'dry', '2.2 lb', 'each', 13.99, false, false),
+  ('mf-305455780', 'mr-fish', 'Yuzu extract', '305455780', 'dry', '6.7 oz', 'each', 16.99, false, false),
+  ('mf-307499780', 'mr-fish', 'Sea bass portions, 6 oz', '307499780', 'frozen', '10 lb box, per lb', 'lb', 43.99, true, false)
+on conflict (vendor_id, sku) do update set name = excluded.name, category = excluded.category, pack = excluded.pack,
+  unit = excluded.unit, price = excluded.price, catch_weight = excluded.catch_weight, heavy = excluded.heavy,
+  removed_at = null, updated_at = now();
+
+-- ════════ 0026_invite_phone.sql ════════
+-- 0026 Invites carry the person's phone for alerts (founder 18/12): set up a vendor's manager in one meeting.
+-- When the invite is used, the phone goes on their profile with WhatsApp alerts on.
+alter table invites add column if not exists phone text;
+
+-- ════════ 0027_invite_password_login.sql ════════
+-- 0027: someone with a valid invite and no Google account creates their own email + password login
+-- on the invite page (founder 19/12, after Tony at Sea World had to be set up by hand).
+-- One narrow function, in a schema the browser API can't reach: it checks the invite, then creates the
+-- login exactly like a Supabase email sign-up with the email already confirmed (the invite is the proof).
+-- The app's server (marketbvi_app) may call it and nothing else in the auth schema.
+create schema if not exists marketbvi_private;
+revoke all on schema marketbvi_private from public;
+
+create or replace function marketbvi_private.create_invited_login(p_code text, p_email text, p_password text, p_name text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := gen_random_uuid();
+  e text := lower(trim(p_email));
+begin
+  if not exists (
+    select 1 from public.invites
+     where code = upper(p_code) and not revoked and expires_at > now() and uses < max_uses
+  ) then
+    raise exception 'invite not valid';
+  end if;
+  if e !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then raise exception 'email not valid'; end if;
+  if length(coalesce(p_password, '')) < 8 then raise exception 'password too short'; end if;
+  if exists (select 1 from auth.users where lower(email) = e) then raise exception 'email taken'; end if;
+
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change, email_change_token_current, reauthentication_token)
+  values ('00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', e,
+    extensions.crypt(p_password, extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object('name', trim(p_name), 'full_name', trim(p_name)), now(), now(),
+    '', '', '', '', '', '');
+  insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), uid, uid::text,
+    jsonb_build_object('sub', uid::text, 'email', e, 'email_verified', true, 'phone_verified', false),
+    'email', now(), now(), now());
+  return uid;
+end
+$$;
+
+revoke all on function marketbvi_private.create_invited_login(text, text, text, text) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    execute 'revoke all on function marketbvi_private.create_invited_login(text, text, text, text) from anon, authenticated';
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'marketbvi_app') then
+    execute 'grant usage on schema marketbvi_private to marketbvi_app';
+    execute 'grant execute on function marketbvi_private.create_invited_login(text, text, text, text) to marketbvi_app';
+  end if;
+end
+$$;
+
+-- ════════ 0028_two_person_confirm_pack_photo.sql ════════
+-- 0028 (founder 20/12, Sea World meeting):
+-- • A vendor can ask for two sign-offs: one person confirms (quantities, boxes, packing photo), a second person
+--   approves before the order counts as confirmed. The first sign-off waits in vendor_orders.confirm_draft.
+-- • An optional photo of the packed boxes, taken when the vendor confirms (packer → driver handover).
+alter table vendors add column if not exists two_person_confirm boolean not null default false;
+alter table vendor_orders add column if not exists confirm_draft jsonb;
+alter table vendor_orders add column if not exists pack_photo text;
+
+-- Sea World (Mr Fish): Tony and JR both sign off each order.
+update vendors set two_person_confirm = true where id = 'mr-fish';
+
+-- ════════ 0029_activity.sql ════════
+-- 0029 (founder 20/12): Activity — who uses the app, how often, and what for.
+-- One row per person, day (America/Tortola), kind and thing; repeat visits add to `hits`.
+--   kind 'screen'      what = screen name ("Shop", "Today (vendor)")       written by the browser, ≤ once per 30 min
+--   kind 'action'      what = the write call ("placeOrder", "confirm")     written by the server after it succeeds
+--   kind 'search_none' what = search words that found no product            written by the browser
+-- Only the server reads or writes it (admins see it on /team/activity): no access with the public key.
+create table if not exists activity (
+  user_id uuid not null,
+  day date not null,
+  kind text not null check (kind in ('screen', 'action', 'search_none')),
+  what text not null check (length(what) between 1 and 80),
+  hits integer not null default 1,
+  first_at timestamptz not null default now(),
+  last_at timestamptz not null default now(),
+  device text check (device in ('phone', 'computer')),
+  standalone boolean not null default false,
+  primary key (user_id, day, kind, what)
+);
+create index if not exists activity_day on activity (day);
+alter table activity enable row level security;
+revoke all on activity from anon, authenticated;
+
+-- ════════ 0030_activity_searches.sql ════════
+-- 0030 (founder 20/12): keep every Shop search with who made it, not only the ones that found nothing.
+--   kind 'search' = searched and products came up; 'search_none' = nothing found (as before).
+alter table activity drop constraint if exists activity_kind_check;
+alter table activity add constraint activity_kind_check check (kind in ('screen', 'action', 'search', 'search_none'));
+
+-- ════════ 0031_whatsapp_inbox.sql ════════
+-- 0031 Messages inbox (founder, 20/12). Replies to the alert number (WhatsApp or text) come in through Twilio's
+-- webhook (/api/whatsapp/incoming) and are kept here; the order desk reads them and answers from Messages.
+-- One row per message, in or out. Read only through the app's server (no direct reads).
+create table if not exists inbox_messages (
+  id            bigserial primary key,
+  created_at    timestamptz not null default now(),
+  direction     text not null check (direction in ('in', 'out')),
+  channel       text not null check (channel in ('whatsapp', 'sms')),
+  phone         text not null,                       -- the other person's number, as +1284…
+  user_id       uuid references auth.users(id) on delete set null, -- who it is, when the number is someone's in People and access
+  name          text,                                -- their name in the app, else their WhatsApp name
+  body          text not null default '',
+  media         jsonb not null default '[]'::jsonb,  -- [{ url, type }] at Twilio (shown through /api/messages/media)
+  provider_id   text unique,                         -- Twilio's message id: the same webhook twice is saved once
+  in_reply_to   bigint references alerts(id) on delete set null, -- the last alert this person got before writing
+  sent_by       uuid references auth.users(id) on delete set null, -- out: who answered (null = the automatic reply)
+  sent_by_name  text,
+  status        text not null default 'received' check (status in ('received', 'sent', 'failed')),
+  error         text,
+  read_at       timestamptz                          -- in: when the order desk opened it
+);
+create index if not exists inbox_messages_phone on inbox_messages (phone, created_at desc);
+create index if not exists inbox_messages_unread on inbox_messages (created_at) where direction = 'in' and read_at is null;
+alter table inbox_messages enable row level security;
+
 -- ════════ seed.sql ════════
 -- Generated by scripts/gen-seed-sql.mts from src/data/mock/seed.ts — do not edit by hand.
 -- DEMO data: prices are public retail, properties are pilot targets (not signed), bank accounts are fake and masked.

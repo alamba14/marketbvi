@@ -124,3 +124,12 @@ phone in People and access. Until these three Vercel environment variables exist
 
 WhatsApp: needs a WhatsApp sender approved by Meta and approved message templates for messages sent first by
 us. Until then keep people on Text.
+
+### Replies (Messages inbox)
+So replies reach the order desk (Messages tab), in the Twilio console set **"A message comes in"** to
+`https://marketbvi.vercel.app/api/whatsapp/incoming`, HTTP POST, in two places:
+- Messaging → Senders → WhatsApp senders → the +1 629 sender → Endpoint configuration (WhatsApp replies)
+- Phone Numbers → Manage → Active numbers → +1 629 567 3819 → Messaging configuration (text replies)
+
+Requests are accepted only with Twilio's signature (made with `TWILIO_AUTH_TOKEN`). If the app is ever reached
+under another address, set `TWILIO_WEBHOOK_URL` in Vercel to the exact address Twilio calls.
