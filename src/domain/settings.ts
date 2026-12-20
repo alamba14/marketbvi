@@ -206,3 +206,18 @@ export const contactSettings = {
 export const securitySettings = {
   twoStepRequired: false as boolean,
 };
+
+/** Automatic product sync from a vendor's own system (founder 20/12: Shopify first, a spreadsheet link for others). */
+export const syncSettings = {
+  /** Each morning, Tortola time, from this hour: one run per vendor per day. */
+  runFrom: "05:00",
+  /** A price moving more than this (up or down) waits for the vendor's OK instead of going live. */
+  holdPriceChangeOver: 0.2,
+  /** Shopify serves at most 250 products a page; pages read before stopping (25,000 products). */
+  shopifyPageSize: 250,
+  shopifyMaxPages: 100,
+  /** Each web request gives up after this long. */
+  fetchTimeoutMs: 15_000,
+  /** Largest file read from a spreadsheet link. */
+  maxBytes: 5_000_000,
+};
