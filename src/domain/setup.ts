@@ -53,6 +53,8 @@ export interface VendorSetup {
   customerNumbers?: Record<string, string>;
   /** Weekly price list due on this day (1 = Monday … 6 = Saturday); null = prices don't change weekly. */
   priceListDay?: Weekday | null;
+  /** Two sign-offs for every confirmation: one person confirms, a different person approves. */
+  twoPersonConfirm?: boolean;
 }
 
 /** What a vendor needs before orders can flow through consolidation, pay day and the order desk.
@@ -118,7 +120,7 @@ export function checkVendor(v: VendorSetup): VendorSetup {
   if (priceListDay !== null && !(Number.isInteger(priceListDay) && priceListDay >= 1 && priceListDay <= 6)) throw new Error("The price list day is Monday to Saturday");
   const customerNumbers = Object.fromEntries(Object.entries(v.customerNumbers ?? {}).map(([k, n]) => [k, n.trim()]).filter(([, n]) => n));
   if (Object.values(customerNumbers).some((n) => String(n).length > 30)) throw new Error("A customer number is 30 characters at most");
-  return { ...v, ...rule, ownDeliveryEta, priceListDay, customerNumbers, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
+  return { ...v, ...rule, twoPersonConfirm: !!v.twoPersonConfirm, ownDeliveryEta, priceListDay, customerNumbers, id: v.id ?? idFor(name), name, short, dropPoints, deliveryDays, minimumOrder: Math.round(v.minimumOrder * 100) / 100, phone, bankName: v.bankName.trim() };
 }
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
@@ -127,7 +129,8 @@ const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 export function checkOrderRule(v: Pick<VendorSetup, "lateOrders" | "closedOnHolidays" | "orderEmail" | "orderCc">) {
   const orderEmail = (v.orderEmail ?? "").trim().toLowerCase();
   if (orderEmail && !EMAIL.test(orderEmail)) throw new Error("Their order email doesn't look right");
-  const orderCc = [...new Set((v.orderCc ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  // One email per box, or several pasted into one (commas, semicolons, spaces or new lines between them).
+  const orderCc = [...new Set((v.orderCc ?? []).flatMap((e) => e.split(/[\s,;]+/)).map((e) => e.trim().toLowerCase()).filter(Boolean))];
   const bad = orderCc.find((e) => !EMAIL.test(e));
   if (bad) throw new Error(`${bad} doesn't look like an email`);
   return { lateOrders: !!v.lateOrders, closedOnHolidays: !!v.closedOnHolidays, orderEmail, orderCc: orderCc.filter((e) => e !== orderEmail) };
@@ -144,4 +147,5 @@ export const fromVendor = (v: Vendor): VendorSetup => ({
   closedOnHolidays: !!v.closedOnHolidays, orderEmail: v.orderEmail ?? "", orderCc: v.orderCc ?? [], ownDeliveryEta: v.ownDeliveryEta ?? "",
   priceListDay: v.priceListDay ?? null,
   customerNumbers: v.customerNumbers ?? {},
+  twoPersonConfirm: !!v.twoPersonConfirm,
 });

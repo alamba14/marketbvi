@@ -5,7 +5,7 @@
 import { answerSettings } from "@/domain/settings";
 import { lastCallFor, minimumShortfalls, planOrder, vendorConfirmBy } from "@/domain/planner";
 import { gunCreekShare, usd } from "@/domain/money";
-import { applyConfirmation, changeCount, weighedLines, weighedNote, chargesForVendorOrders, describeChange } from "@/domain/confirm";
+import { applyConfirmation, confirmStep, proposeConfirmation, changeCount, weighedLines, weighedNote, chargesForVendorOrders, describeChange } from "@/domain/confirm";
 import { answerDeadline, answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder, ruleName } from "@/domain/answers";
 import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types";
 import { adjustmentsDue, settled, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
@@ -252,10 +252,21 @@ const service: MarketService = {
       throw new Error(`The delivery day (${formatDay(vo.shipment.deliveryDate)}) has passed. Call the order desk to move this order to another day.`);
     const now = new Date().toISOString();
     const late = Date.parse(now) > Date.parse(vo.confirmBy);
-    const next = applyConfirmation(vo, input, vendor, actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : actor.who, now, weighedLines(products));
+    const step = confirmStep(vo, input, vendor, actor.who, !!actor.onBehalfOf);
+    const order = db.orders.find((o) => o.id === vo.orderId)!;
+    if (step === "propose") {
+      // First of two sign-offs (the vendor asked for two): kept aside, nothing changes for the kitchen yet.
+      const proposed = proposeConfirmation(vo, input, vendor, actor.who, now, weighedLines(products));
+      const vendorOrders = db.vendorOrders.map((v) => (v.id === proposed.id ? proposed : v));
+      const text = `${vendor.name}: ${actor.who} packed and confirmed · waiting for a second person at ${vendor.name} to approve`;
+      const updated = { ...order, events: [...order.events, { at: now, who: actor.who, text }] };
+      await store.commit(db, { ...db, vendorOrders, orders: db.orders.map((o) => (o.id === order.id ? updated : o)) });
+      return proposed;
+    }
+    const who = actor.onBehalfOf ? `${actor.who} for ${actor.onBehalfOf}` : step === "approve" ? `${vo.confirmDraft!.by}, approved by ${actor.who}` : actor.who;
+    const next = applyConfirmation(vo, input, vendor, who, now, weighedLines(products));
     const vendorOrders = db.vendorOrders.map((v) => (v.id === next.id ? next : v));
 
-    const order = db.orders.find((o) => o.id === vo.orderId)!;
     const n = changeCount(next);
     const changes = next.lines.map(describeChange).filter(Boolean) as string[];
     if (next.newDayOffer) changes.push(`Can't make ${formatDay(next.shipment.deliveryDate)} — offers ${formatDay(next.newDayOffer)}`);
@@ -265,7 +276,8 @@ const service: MarketService = {
       (n ? ` with ${n} change${n === 1 ? "" : "s"}: ${changes.join("; ")}` : "") +
       (next.lines.map(weighedNote).filter(Boolean).length ? ` · ${next.lines.map(weighedNote).filter(Boolean).join("; ")}` : "") +
       ` · ${next.boxesPacked} box${next.boxesPacked === 1 ? "" : "es"} packed` +
-      (next.vendorNote ? ` · “${next.vendorNote}”` : "");
+      (next.vendorNote ? ` · “${next.vendorNote}”` : "") +
+      (step === "approve" ? ` · confirmed by ${vo.confirmDraft!.by}, approved by ${actor.who}` : "");
     const updated = refreshOrder(order, vendorOrders, [{ at: now, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text }]);
     await store.commit(db, chargeDueOrderDays({ ...db, vendorOrders, orders: db.orders.map((o) => (o.id === order.id ? updated : o)) }, new Date()).db);
     return next;

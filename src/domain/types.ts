@@ -76,6 +76,8 @@ export interface Vendor {
   customerNumbers?: Record<string, string>;
   /** Sends a new price list every week on this day (fresh fish, market prices): reminders go out that morning (founder, 15/12). */
   priceListDay?: Weekday;
+  /** Two sign-offs for every confirmation: one person confirms, a different person approves (Sea World, 20/12). */
+  twoPersonConfirm?: boolean;
   /** Where the order desk sends this vendor's combined order, as it would any customer's. */
   orderEmail?: string;
   orderCc?: string[];
@@ -353,6 +355,19 @@ export interface Problem {
   resolution?: string;
 }
 
+/** A confirmation waiting for its second sign-off (the same shape the confirm screen sends). */
+export interface ConfirmDraft {
+  input: {
+    lines: Record<string, { qtyConfirmed: number; change: LineChange | null }>;
+    boxesPacked: number;
+    heavyBoxesPacked: number;
+    newDayOffer: string | null;
+    vendorNote: string;
+  };
+  by: string;
+  at: string;
+}
+
 export interface VendorOrder {
   id: string; // MB-3001-RW
   /** The kitchen's PO number for this vendor's part of the order (their series or typed by the chef). Absent = the id. */
@@ -373,6 +388,10 @@ export interface VendorOrder {
   newDayOffer: string | null;
   newDayAnswer: DayAnswer | null;
   vendorNote: string;
+  /** Photo of the packed boxes, taken when the vendor confirms (optional; JPEG data URL). */
+  packPhoto?: string;
+  /** Two-sign-off vendors: the first person's confirmation, waiting for a second person to approve. */
+  confirmDraft?: ConfirmDraft | null;
   /** Times the order desk sent a reminder. */
   reminders: number;
   /** Flow 4: box count chain after "packed" (packed = boxesPacked). */

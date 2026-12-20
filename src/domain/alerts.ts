@@ -90,6 +90,13 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
     add("confirm_reminder", g.map((v) => `confirm_reminder:${v.id}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
       `MarketBVI reminder: ${names(g.map((v) => `PO ${poNumber(v)} (${pName(v.propertyId)})`))} still to confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} today: ${url}/vendor`);
 
+  // Two sign-offs (Sea World): the first person confirmed, the vendor's other people approve. Sent with the approved
+  // "orders to confirm" template, so it needs no new template at Meta.
+  const toApprove = live.filter((v) => v.confirmDraft && fresh(v.confirmDraft.at, s.freshHours) && !sent.has(`approve:${v.id}:${v.confirmDraft.at}`));
+  for (const g of groupBy(toApprove, (v) => v.vendorId))
+    add("confirm_reminder", g.map((v) => `approve:${v.id}:${v.confirmDraft!.at}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
+      `MarketBVI: ${names(g.map((v) => `PO ${poNumber(v)} (${pName(v.propertyId)}) confirmed by ${v.confirmDraft!.by}`))}. A second person at ${vName(g[0].vendorId)} needs to approve it before it goes to the kitchen: ${url}/vendor`);
+
   // Kitchens: changes to answer (each confirmation once), then the 9 pm reminder per order.
   const withChanges = live.filter((v) => pendingCount(v) > 0 && t < answerDeadline(v).getTime());
   for (const g of groupBy(withChanges.filter((v) => !sent.has(`changes:${v.id}:${v.confirmedAt}`)), (v) => v.orderId)) {

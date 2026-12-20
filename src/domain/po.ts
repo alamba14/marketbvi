@@ -4,6 +4,7 @@
 import { lineToSend } from "./answers";
 import { formatDay, formatTimestamp } from "./dates";
 import { usd } from "./money";
+import { qtyUnit } from "./words";
 import type { PoSetup, Product, Property, Vendor, VendorOrder } from "./types";
 
 export const DEFAULT_PO: PoSetup = { mode: "marketbvi", prefix: "", start: 1 };
@@ -105,3 +106,32 @@ export function poCsv(d: PoDocument): string {
 }
 
 export const poTotalText = (d: PoDocument) => usd(d.goods);
+
+/**
+ * The order as an email to the vendor and everyone they copy (founder 20/12: Sea World wants Anthony, JR and Nesta to
+ * get every order). The app sends no email itself: the order desk opens this in its own mail app and sends it.
+ */
+export function orderEmailLink(vo: VendorOrder, vendor: Pick<Vendor, "name" | "orderEmail" | "orderCc" | "customerNumbers">, propertyName: string, drop: string, confirmBy: string): string | null {
+  if (!vendor.orderEmail) return null;
+  const po = poNumber(vo);
+  const account = vendor.customerNumbers?.[vo.propertyId];
+  const live = vo.lines.filter((l) => l.qtyOrdered > 0);
+  const body = [
+    `PO ${po} for ${propertyName}`,
+    `Delivery ${formatDay(vo.shipment.deliveryDate)}: drop at ${drop}${account ? ` · your account ${account}` : ""}`,
+    "",
+    ...live.map((l) => `${qtyUnit(l.qtyOrdered, l.unit)}  ${l.name}${l.pack ? ` (${l.pack})` : ""}`),
+    ...(vo.note ? ["", `Note from the kitchen: ${vo.note}`] : []),
+    "",
+    `Please confirm by ${confirmBy} in the MarketBVI app, or reply to this email.`,
+    `Please quote PO ${po} on your invoice.`,
+    "",
+    "MarketBVI order desk",
+  ].join("\n");
+  const q = [
+    ...(vendor.orderCc?.length ? [`cc=${encodeURIComponent(vendor.orderCc.join(","))}`] : []),
+    `subject=${encodeURIComponent(`MarketBVI order PO ${po} · ${propertyName} · ${formatDay(vo.shipment.deliveryDate)}`)}`,
+    `body=${encodeURIComponent(body)}`,
+  ].join("&");
+  return `mailto:${encodeURIComponent(vendor.orderEmail)}?${q}`;
+}

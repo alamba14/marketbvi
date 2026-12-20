@@ -80,3 +80,21 @@ describe("the purchase order", () => {
     expect(csv[1]).toMatch(/^"SBR-1042","MB-\d+-RW","Confirmed by vendor",/);
   });
 });
+
+describe("order email (founder 20/12: Sea World copies JR and Nesta)", () => {
+  it("opens the desk's mail app with the vendor, every copy, the PO and the lines", async () => {
+    const { orderEmailLink } = await import("./po");
+    const vo = {
+      id: "MB-3024-MF", propertyId: "ikigai", note: "", shipment: { deliveryDate: "2026-12-22" },
+      lines: [{ qtyOrdered: 2, unit: "case", name: "Salmon fillet", pack: "10 lb" }, { qtyOrdered: 0, unit: "lb", name: "Removed", pack: "" }],
+    } as never;
+    const url = orderEmailLink(vo, { name: "Sea World", orderEmail: "anthony@seaworldpr.com", orderCc: ["jr@seaworldpr.com", "nesta@seaworldpr.com"], customerNumbers: { ikigai: "B179" } }, "Ikigai", "Speedy's Road Town by 10:00", "1:00 pm Monday 21/12")!;
+    expect(url.startsWith("mailto:anthony%40seaworldpr.com?cc=jr%40seaworldpr.com%2Cnesta%40seaworldpr.com&subject=")).toBe(true);
+    const body = decodeURIComponent(url.split("body=")[1]);
+    expect(body).toContain("PO MB-3024-MF for Ikigai");
+    expect(body).toContain("your account B179");
+    expect(body).toContain("2 cases  Salmon fillet (10 lb)");
+    expect(body).not.toContain("Removed");
+    expect(orderEmailLink(vo, { name: "X" }, "Ikigai", "", "")).toBeNull();
+  });
+});

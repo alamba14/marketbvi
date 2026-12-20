@@ -5,6 +5,7 @@ import { ContactUs } from "@/components/ContactUs";
 // Contracted driver: the day's Spanish Town pickups and Gun Creek hand-overs. No prices, no money.
 import { useMemo, useState } from "react";
 import { CountTask } from "@/components/CountTask";
+import { Photo } from "@/components/Photo";
 import { DayChips, deliveryDaysOf } from "@/components/DayChips";
 import { Card, Pill, Screen, Title } from "@/components/ui";
 import { getRepo } from "@/data/repo";
@@ -101,6 +102,12 @@ export default function Driver() {
               <li key={v.id}>
                 {propName(v.propertyId)} · {vendorName(v)} · {plural(v.boxesPacked ?? 0, "box", "boxes")}
                 {cold(v) ? " · cold" : ""}
+                {v.packPhoto && (
+                  <details className="mt-1">
+                    <summary className="min-h-11 cursor-pointer font-semibold text-palm">Photo of the packed boxes</summary>
+                    <Photo value={v.packPhoto} alt={`${vendorName(v)}: the packed boxes`} className="mt-1 h-40 w-full rounded-xl object-cover" />
+                  </details>
+                )}
               </li>
             ))}
           </ul>

@@ -32,6 +32,7 @@ import type {
 import { creditTotal, readyToCheckIn, reasonLabel } from "@/domain/delivery";
 import Link from "next/link";
 import { BoxChain } from "./BoxChain";
+import { Photo } from "./Photo";
 import { Icon } from "./Icon";
 import { poNumber } from "@/domain/po";
 import { vendorStatusLabel } from "./status";
@@ -238,6 +239,9 @@ export function OrderVendorCards({
               <p className="text-[13.5px] text-mist">
                 {vo.boxesPacked} box{vo.boxesPacked === 1 ? "" : "es"} packed
               </p>
+            )}
+            {vo.packPhoto && vo.confirmedAt && !removed && (
+              <Photo value={vo.packPhoto} alt={`${vendorName(vo.vendorId)}: the packed boxes`} className="mt-2 h-32 w-full rounded-xl object-cover" />
             )}
             {vo.vendorNote && (
               <p className="mt-2 rounded-xl bg-sea px-3 py-2.5 text-[14px]">

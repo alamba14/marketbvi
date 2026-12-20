@@ -31,10 +31,14 @@ export interface ConfirmInput {
   heavyBoxesPacked: number;
   newDayOffer: string | null;
   vendorNote: string;
+  /** Optional photo of the packed boxes (JPEG data URL). */
+  packPhoto?: string;
 }
 
-/** Start state for the confirm screen: everything as ordered. */
+/** Start state for the confirm screen: everything as ordered — or, waiting for a second sign-off, what the first
+ *  person confirmed, so the second person checks exactly that. */
 export function draftConfirmation(vo: VendorOrder): ConfirmInput {
+  if (vo.confirmDraft) return { ...vo.confirmDraft.input, lines: { ...vo.confirmDraft.input.lines } };
   return {
     lines: Object.fromEntries(vo.lines.map((l) => [l.id, { qtyConfirmed: l.qtyConfirmed ?? l.qtyOrdered, change: l.change }])),
     boxesPacked: vo.boxesPacked ?? vo.shipment.estBoxes,
@@ -112,6 +116,40 @@ export function newDayOptions(vo: VendorOrder, vendor: Vendor, count = 4): strin
   return out;
 }
 
+/** The same confirmation, whatever the photo: lines, boxes, another day, note. */
+export function sameConfirmation(a: ConfirmInput, b: ConfirmInput): boolean {
+  const key = (c: ConfirmInput) =>
+    JSON.stringify([
+      Object.keys(c.lines).sort().map((id) => [id, c.lines[id].qtyConfirmed, c.lines[id].change ?? null]),
+      c.boxesPacked, c.heavyBoxesPacked, c.newDayOffer ?? null, (c.vendorNote ?? "").trim(),
+    ]);
+  return key(a) === key(b);
+}
+
+/**
+ * What a confirmation does for this vendor (Sea World, 20/12: two people sign off each order):
+ * - "confirm": one sign-off is enough (most vendors; the order desk confirming for the vendor by phone).
+ * - "propose": the first sign-off: saved, waiting for a different person to approve. The kitchen still sees it as
+ *   not yet confirmed.
+ * - "approve": a different person sends exactly what was proposed: confirmed.
+ * Someone who changes a proposal makes a new proposal of their own, for the other person to approve.
+ */
+export function confirmStep(vo: VendorOrder, input: ConfirmInput, vendor: Vendor, who: string, onBehalf = false): "confirm" | "propose" | "approve" {
+  if (!vendor.twoPersonConfirm || onBehalf) return "confirm";
+  const d = vo.confirmDraft;
+  if (d && d.by !== who && sameConfirmation(d.input, input)) return "approve";
+  return "propose";
+}
+
+/** The first of two sign-offs: checked like a confirmation, kept aside until a second person approves it. */
+export function proposeConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: Vendor, who: string, at: string, weighed: Weighed = none): VendorOrder {
+  const errors = validateConfirmation(vo, input, vendor, weighed);
+  if (errors.length) throw new Error(errors.join(". "));
+  const { packPhoto, ...rest } = input;
+  const photo = packPhoto ?? vo.packPhoto;
+  return { ...vo, confirmDraft: { input: { ...rest, vendorNote: rest.vendorNote.trim() }, by: who, at }, ...(photo ? { packPhoto: photo } : {}) };
+}
+
 /** Apply a valid confirmation. Throws if invalid (the repo calls this; the UI validates first). */
 export function applyConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: Vendor, who: string, at: string, weighed: Weighed = none): VendorOrder {
   const errors = validateConfirmation(vo, input, vendor, weighed);
@@ -122,8 +160,11 @@ export function applyConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: 
     const same = JSON.stringify(c.change) === JSON.stringify(l.change);
     return { ...l, qtyConfirmed: c.qtyConfirmed, change: c.change, answer: same ? l.answer : null };
   });
+  const { confirmDraft: _waiting, ...base } = vo; // a second sign-off, if any, is done
+  const photo = input.packPhoto ?? vo.packPhoto;
   const next: VendorOrder = {
-    ...vo,
+    ...base,
+    ...(photo ? { packPhoto: photo } : {}),
     lines,
     boxesPacked: input.boxesPacked,
     heavyBoxesPacked: input.heavyBoxesPacked,

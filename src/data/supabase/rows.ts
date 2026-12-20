@@ -55,6 +55,8 @@ export function vendorOrderToRows(vo: VendorOrder): VendorOrderRows {
       confirmed_at: vo.confirmedAt, confirmed_by: vo.confirmedBy, new_day_offer: vo.newDayOffer,
       new_day_answer: vo.newDayAnswer ? JSON.stringify(vo.newDayAnswer) : null, vendor_note: vo.vendorNote, reminders: vo.reminders,
       po_number: vo.poNumber ?? null,
+      confirm_draft: vo.confirmDraft ? JSON.stringify(vo.confirmDraft) : null,
+      pack_photo: vo.packPhoto ?? null,
     },
     lines: vo.lines.map((l) => ({
       id: l.id, vendor_order_id: vo.id, product_id: l.productId, name: l.name, pack: l.pack, unit: l.unit, qty_ordered: l.qtyOrdered, qty_confirmed: l.qtyConfirmed,
@@ -99,6 +101,8 @@ export function rowsToVendorOrder(r: VendorOrderRows): VendorOrder {
     boxesPacked: num(v.boxes_packed), heavyBoxesPacked: num(v.heavy_boxes_packed), newDayOffer: day(v.new_day_offer),
     newDayAnswer: v.new_day_answer ? json(v.new_day_answer) : null, vendorNote: String(v.vendor_note ?? ""), reminders: num(v.reminders) ?? 0,
     ...(v.po_number ? { poNumber: String(v.po_number) } : {}),
+    ...(v.confirm_draft ? { confirmDraft: json(v.confirm_draft) } : {}),
+    ...(v.pack_photo ? { packPhoto: String(v.pack_photo) } : {}),
     checkpoints: r.checkpoints.map(
       (c): BoxCheckpoint => clean({ stage: c.stage as BoxCheckpoint["stage"], count: num(c.count)!, at: ts(c.at)!, by: String(c.recorded_by), receiver: opt(c.receiver as string | null), photo: opt(c.photo_path as string | null), tempF: opt(num(c.temp_f)) ?? undefined }),
     ),
@@ -183,6 +187,7 @@ export const rowToVendor = (r: Row): Vendor => ({
   ...(r.customer_numbers && Object.keys(r.customer_numbers as object).length ? { customerNumbers: (typeof r.customer_numbers === "string" ? JSON.parse(r.customer_numbers) : r.customer_numbers) as Record<string, string> } : {}),
   ...(r.price_list_day != null ? { priceListDay: Number(r.price_list_day) as Vendor["deliveryDays"][number] } : {}),
   ...(r.order_email ? { orderEmail: String(r.order_email) } : {}),
+  ...(r.two_person_confirm ? { twoPersonConfirm: true } : {}),
   ...(arr(r.order_cc).length ? { orderCc: arr(r.order_cc).map(String) } : {}),
 });
 export const rowToProduct = (r: Row): Product => ({

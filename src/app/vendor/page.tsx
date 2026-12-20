@@ -89,8 +89,14 @@ export default function VendorToday() {
                   {vo.lines.length > 4 && <li className="py-2 text-[14px] text-mist">and {vo.lines.length - 4} more</li>}
                 </ul>
                 {vo.note && <p className="my-2 rounded-xl bg-mango-soft px-3 py-2.5 text-[14px]">{vo.note}</p>}
+                {vo.confirmDraft && (
+                  <p className="my-2 rounded-xl bg-mango-soft px-3 py-2.5 text-[14px]">
+                    <b>{vo.confirmDraft.by === session?.userName ? "You" : vo.confirmDraft.by} confirmed it.</b>{" "}
+                    {vo.confirmDraft.by === session?.userName ? "Waiting for a second person to approve." : "Needs your approval."}
+                  </p>
+                )}
                 <Link href={`/vendor/orders/${vo.id}`} className="mt-3 flex min-h-12 w-full items-center justify-center rounded-2xl bg-palm font-semibold text-white">
-                  Pack and confirm, {usd(finalGoods(vo))}
+                  {!vo.confirmDraft ? "Pack and confirm" : vo.confirmDraft.by !== session?.userName ? "Check and approve" : "See your confirmation"}, {usd(finalGoods(vo))}
                 </Link>
               </section>
             );
