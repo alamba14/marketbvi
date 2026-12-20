@@ -53,9 +53,9 @@ export default function AddProducts() {
     <AddScreen back="/vendor/products" backLabel="Products" title="Add products" sub="Pick the easiest way for you. You can change it any time.">
       <div className="divide-y divide-line overflow-hidden rounded-card bg-white">
         <Row href="/vendor/products/add/one" icon="plus" title="One product" sub="Type in the name, pack and price" />
-        <Row href="/vendor/products/add/connect?kind=shopify" icon="shop" title="Connect Shopify" sub={on("shopify") ? status : "Prices and stock update every morning"} on={on("shopify")} />
-        <Row href="/vendor/products/add/connect?kind=sheet" icon="list" title="Connect a spreadsheet" sub={on("sheet") ? status : "Google Sheets or a file link, read every morning"} on={on("sheet")} />
         <Row href="/vendor/products/add/upload" icon="box" title="Upload a file" sub="Your Shopify export, Excel or CSV" />
+        <Row href="/vendor/products/add/connect?kind=sheet" icon="list" title="Connect a spreadsheet" sub={on("sheet") ? status : "Google Sheets or a file link, read every morning"} on={on("sheet")} />
+        <Row href="/vendor/products/add/connect?kind=shopify" icon="shop" title="Connect Shopify" sub={on("shopify") ? status : "Prices and stock update every morning"} on={on("shopify")} />
       </div>
       <p className="mt-5 mb-2 text-[14px] font-semibold text-mist">Easier for you?</p>
       <div className="divide-y divide-line overflow-hidden rounded-card bg-white">
