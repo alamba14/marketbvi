@@ -116,19 +116,28 @@ export function checkFields(f: Partial<ProductFields>): string | null {
 /** Compare the uploaded sheet with the vendor's live products. Nothing is guessed: rows with a problem are listed and left alone. */
 export function planSheet(csv: string, live: Product[], vendor: { id: string; short: string }): SheetPlan {
   const parsed = parseCsv(csv) as unknown as Record<string, string>[];
-  const plan: SheetPlan = { add: [], change: [], missing: [], problems: [], unchanged: 0 };
-  if (!parsed.length) return plan;
+  if (!parsed.length) return { add: [], change: [], missing: [], problems: [], unchanged: 0 };
   const cols = Object.keys(parsed[0]).map((c) => c.trim().toLowerCase());
   const shopify = isShopifyExport(cols);
   if (!shopify && (!cols.includes("product") || !cols.includes("price")))
     throw new Error("This isn't your products sheet. Upload your list from the app (Download your list) or your Shopify product export, as it is.");
-  let rows: { row: number; r: Record<string, string> }[];
   if (shopify) {
     const conv = fromShopify(parsed);
-    rows = conv.rows;
-    plan.shopify = true;
-    plan.notActive = conv.notActive;
-  } else rows = parsed.map((raw, i) => ({ row: i + 2, r: raw })); // the spreadsheet's row number (row 1 is the headings)
+    return planRows(conv.rows, live, vendor, { shopify: true, notActive: conv.notActive });
+  }
+  return planRows(parsed.map((raw, i) => ({ row: i + 2, r: raw })), live, vendor); // the spreadsheet's row number (row 1 is the headings)
+}
+
+/** Rows in the sheet's shape (code, product, category, pack, price, stock) → the plan. Shared by the upload and the
+ *  automatic sync, so both match products the same way. `shopify`: rows came from Shopify (types stay MarketBVI's). */
+export function planRows(
+  rows: { row: number; r: Record<string, string> }[],
+  live: Product[],
+  vendor: { id: string; short: string },
+  opts: { shopify?: boolean; notActive?: number } = {},
+): SheetPlan {
+  const shopify = !!opts.shopify;
+  const plan: SheetPlan = { add: [], change: [], missing: [], problems: [], unchanged: 0, ...(shopify ? { shopify: true, notActive: opts.notActive ?? 0 } : {}) };
   const bySku = new Map(live.map((p) => [p.sku.toLowerCase(), p]));
   const byName = new Map(live.map((p) => [`${p.name}|${p.pack}`.toLowerCase(), p]));
   // Looser matches, so the same product written a little differently isn't added twice.
@@ -161,7 +170,7 @@ export function planSheet(csv: string, live: Product[], vendor: { id: string; sh
         text: /^\$?\s*\d+,\d{1,2}$/.test((r.price ?? "").trim())
           ? `${label}: write the price with a dot, e.g. 58.50`
           : /^\$?\s*0*(\.0*)?$/.test((r.price ?? "").trim())
-            ? `${label}: no price ($0)${shopify ? " in Shopify" : ""}. Add the price, then upload again`
+            ? `${label}: no price ($0)${shopify ? " in Shopify" : ""}. Add the price and it comes in with the next update`
             : `${label}: no price, or not a number`,
       });
     // A blank stock cell keeps the product's stock as it is (in stock for a new product).
@@ -212,3 +221,39 @@ export function uploadCsv(table: string[][]): string {
     : head.map((_, i) => i);
   return [head, ...rows.slice(1)].map((r) => keep.map((i) => csvCell(r[i] ?? "")).join(",")).join("\n") + "\n";
 }
+
+/** What the vendor sees before saving (upload preview and the sync's first check): counts and short samples. */
+export function planSummary(plan: SheetPlan) {
+  const stock = { in: "In stock", low: "Running low", out: "Out" } as const;
+  const other = (c: Change) => c.before.availability !== c.after.availability || c.before.pack !== c.after.pack || c.before.name !== c.after.name || c.before.unit !== c.after.unit || c.before.category !== c.after.category;
+  return {
+    add: plan.add.length, change: plan.change.length, unchanged: plan.unchanged, missing: plan.missing.length,
+    addSample: plan.add.slice(0, 8).map((p) => `${p.name}, ${p.pack} — $${p.price.toFixed(2)}`),
+    priceSample: plan.change.filter((c) => c.before.price !== c.after.price).slice(0, 8).map((c) => ({
+      name: c.after.name, before: c.before.price, after: c.after.price, bigRise: c.bigRise,
+      // A big drop is as worth checking as a big rise (a shop's walk-in price, a typo): founder 20/12, Mangia.
+      bigDrop: c.before.price > 0 && c.after.price < c.before.price * 0.8,
+    })),
+    bigRises: plan.change.filter((c) => c.bigRise).length,
+    // Everything else that changes (stock, pack, name, unit, type), so nothing flips unseen.
+    otherSample: plan.change
+      .filter(other)
+      .map((c) => {
+        const what: string[] = [];
+        if (c.before.availability !== c.after.availability) what.push(`${stock[c.before.availability]} → ${stock[c.after.availability]}`);
+        if (c.before.pack !== c.after.pack) what.push(`pack ${c.before.pack || "—"} → ${c.after.pack}`);
+        if (c.before.name !== c.after.name) what.push(`name was “${c.before.name}”`);
+        if (c.before.unit !== c.after.unit) what.push(`sold by ${c.before.unit} → ${c.after.unit}`);
+        if (c.before.category !== c.after.category) what.push("type changed");
+        return `${c.after.name}: ${what.join(", ")}`;
+      })
+      .slice(0, 10),
+    otherCount: plan.change.filter(other).length,
+    missingSample: plan.missing.slice(0, 8).map((p) => p.name),
+    problems: plan.problems.slice(0, 30),
+    problemCount: plan.problems.length,
+    shopify: !!plan.shopify,
+    notActive: plan.notActive ?? 0,
+  };
+}
+export type PlanSummary = ReturnType<typeof planSummary>;

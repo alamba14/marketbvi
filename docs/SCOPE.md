@@ -24,6 +24,8 @@ Money rules for v1 (all settings, not code): service charge 15% on every order (
 
 **Added by the founder (8/12/2026):** **My list** in Shop — each kitchen's usual products from its own past orders, with a one-tap usual amount. Saved lists, Order again, favourites and standing orders still wait for v2. **Vendors keep their own products** (stock, prices, add, remove, upload a whole list).
 
+**Added by the founder (20/12/2026):** **Product sync from the vendor's own system** — a vendor connects its Shopify shop (its public product list) or a spreadsheet link (Google Sheets, Excel or CSV); every morning new products, stock and price moves under 20% go live by themselves; bigger price moves and products no longer in their system wait for the vendor's OK. The vendor confirms the prices are what restaurants pay. Other systems (Square, QuickBooks, NetSuite, Revel, MarketMan) only when a vendor asks for one. The Shopify export upload keeps working as before.
+
 ## Waits for v2 (do not build)
 - AI voice/text order assistant (E13)
 - Charter yachts and villas (MarketBVI as seller, card checkout)

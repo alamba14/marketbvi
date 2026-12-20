@@ -38,7 +38,7 @@ describe("Shopify product export (Mangia, 18/12)", () => {
       ["olive-oil/1L", "Olive Oil", "1L", "dry", 18, "in"],
       ["olive-oil/5L", "Olive Oil", "5L", "dry", 70, "in"], // a variant row takes the product's title
     ]);
-    expect(plan.problems).toEqual([{ row: 8, text: "Branded Napkins: no price ($0) in Shopify. Add the price, then upload again" }]);
+    expect(plan.problems).toEqual([{ row: 8, text: "Branded Napkins: no price ($0) in Shopify. Add the price and it comes in with the next update" }]);
   });
 
   it("the same export as CSV works too, and only the columns we read are sent", async () => {
@@ -77,5 +77,25 @@ describe("Shopify product export (Mangia, 18/12)", () => {
     expect(shopifyCategory("Health & Beauty > Personal Care > Oral Care > Toothpaste")).toBe("supplies");
     expect(shopifyCategory("Uncategorized", "Dogarina Prosecco Spumante")).toBe("wine_spirits");
     expect(shopifyCategory("", "Cling film")).toBeNull();
+  });
+});
+
+describe("Shopify's CSV export exactly as Shopify writes it (founder 20/12: it has to work)", () => {
+  it("descriptions with line breaks, commas and quotes; Windows line endings; the byte-order mark", () => {
+    const head = "Handle,Title,Body (HTML),Vendor,Product Category,Type,Tags,Published,Option1 Name,Option1 Value,Variant SKU,Variant Inventory Tracker,Variant Inventory Qty,Variant Inventory Policy,Variant Price,Image Src,Gift Card,Status";
+    const rows = [
+      `taralli,Taralli Crackers - 500g,"<p>Crunchy, ""real""</p>\r\n<p>From Puglia,\r\nItaly</p>",Mangia,"Food, Beverages & Tobacco > Food Items > Snack Foods",,"snacks, italian",true,Title,Default Title,B,shopify,12,deny,7.50,https://x/1.jpg,false,active`,
+      `taralli,,,,,,,,,,,,,,,https://x/2.jpg,,`,
+      `pinot-grigio,Pinot Grigio IGT,,Mangia,"Food, Beverages & Tobacco > Beverages > Alcoholic Beverages > Wine",,,true,Title,Default Title,b,shopify,0,deny,12.99,,false,active`,
+    ];
+    const csv = "\uFEFF" + [head, ...rows].join("\r\n") + "\r\n";
+    const sent = uploadCsv(parseCsvTable(csv));
+    const plan = planSheet(sent, [], vendor);
+    expect(plan.shopify).toBe(true);
+    expect(plan.problems).toEqual([]);
+    expect(plan.add.map((p) => [p.sku, p.name, p.pack, p.price, p.availability])).toEqual([
+      ["taralli", "Taralli Crackers", "500g", 7.5, "in"],
+      ["pinot-grigio", "Pinot Grigio IGT", "Each", 12.99, "out"],
+    ]);
   });
 });

@@ -2,7 +2,7 @@
 // POST { vendorId, action } → change | add | remove | sheet (preview) | applySheet.
 // Who: the vendor's office (everything), its packing staff (stock only), MarketBVI's order desk and admins (to help).
 import { NextResponse, type NextRequest } from "next/server";
-import { checkFields, newProduct, planSheet, slug, toSheet, type ProductFields } from "@/domain/vendorSheet";
+import { checkFields, newProduct, planSheet, planSummary, slug, toSheet, type ProductFields } from "@/domain/vendorSheet";
 import { applyVendorPlan, changeOne, removeOne, vendorProducts } from "@/data/supabase/vendorProducts";
 import type { Category, Product } from "@/domain/types";
 import { getCtx } from "@/server/context";
@@ -86,30 +86,7 @@ export async function POST(req: NextRequest) {
         if (!body.csv || body.csv.length > 5_000_000) return err("Attach your products sheet (Excel or CSV, up to 5 MB)");
         const plan = planSheet(body.csv, await vendorProducts(sql, vendorId), v);
         if (body.action === "sheet")
-          return NextResponse.json({
-            add: plan.add.length, change: plan.change.length, unchanged: plan.unchanged, missing: plan.missing.length,
-            addSample: plan.add.slice(0, 8).map((p) => `${p.name}, ${p.pack} — $${p.price.toFixed(2)}`),
-            priceSample: plan.change.filter((c) => c.before.price !== c.after.price).slice(0, 8).map((c) => ({ name: c.after.name, before: c.before.price, after: c.after.price, bigRise: c.bigRise })),
-            bigRises: plan.change.filter((c) => c.bigRise).length,
-            // Everything else that changes (stock, pack, name, unit, type), so nothing flips unseen.
-            otherSample: plan.change
-              .map((c) => {
-                const what: string[] = [];
-                const stock = { in: "In stock", low: "Running low", out: "Out" } as const;
-                if (c.before.availability !== c.after.availability) what.push(`${stock[c.before.availability]} → ${stock[c.after.availability]}`);
-                if (c.before.pack !== c.after.pack) what.push(`pack ${c.before.pack || "—"} → ${c.after.pack}`);
-                if (c.before.name !== c.after.name) what.push(`name was “${c.before.name}”`);
-                if (c.before.unit !== c.after.unit) what.push(`sold by ${c.before.unit} → ${c.after.unit}`);
-                if (c.before.category !== c.after.category) what.push("type changed");
-                return what.length ? `${c.after.name}: ${what.join(", ")}` : null;
-              })
-              .filter(Boolean)
-              .slice(0, 10),
-            otherCount: plan.change.filter((c) => c.before.availability !== c.after.availability || c.before.pack !== c.after.pack || c.before.name !== c.after.name || c.before.unit !== c.after.unit || c.before.category !== c.after.category).length,
-            missingSample: plan.missing.slice(0, 8).map((p) => p.name),
-            problems: plan.problems.slice(0, 30), problemCount: plan.problems.length,
-            shopify: !!plan.shopify, notActive: plan.notActive ?? 0,
-          });
+          return NextResponse.json(planSummary(plan));
         const r = await applyVendorPlan(sql, vendorId, { ...plan, remove: body.removeMissing ? plan.missing : [] }, who);
         return NextResponse.json(r);
       }

@@ -9,7 +9,9 @@ import { Button, Card, Pill, Screen, SectionLabel, Title, cx } from "@/component
 import { categoryLabel } from "@/components/labels";
 import { parseCsvTable } from "@/domain/catalogImport";
 import { usd } from "@/domain/money";
-import { uploadCsv } from "@/domain/vendorSheet";
+import { uploadCsv, type PlanSummary } from "@/domain/vendorSheet";
+import { PlanPreview } from "@/components/vendor/PlanPreview";
+import { ProductSync } from "@/components/vendor/ProductSync";
 import { looksLikeXlsx, readXlsx } from "@/lib/xlsx";
 import type { Category, Product } from "@/domain/types";
 import { dataSource } from "@/lib/supabase";
@@ -23,13 +25,7 @@ const STOCK: { v: Product["availability"]; label: string }[] = [
 const CATS = Object.keys(categoryLabel) as Category[];
 const PAGE = 40;
 
-interface SheetPreview {
-  add: number; change: number; unchanged: number; missing: number; bigRises: number; problemCount: number;
-  addSample: string[]; missingSample: string[]; otherSample: string[]; otherCount: number;
-  priceSample: { name: string; before: number; after: number; bigRise: boolean }[];
-  problems: { row: number; text: string }[];
-  shopify?: boolean; notActive?: number;
-}
+type SheetPreview = PlanSummary;
 
 async function call(body: object) {
   const res = await fetch("/api/vendor/products", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -164,6 +160,8 @@ export default function VendorProducts() {
               <Icon name="plus" size={18} /> Add a product
             </Button>
           )}
+          <SectionLabel>Keep in sync with your own system</SectionLabel>
+          <ProductSync vendorId={vendorId} onChanged={load} />
           <SectionLabel>Many changes at once</SectionLabel>
           <Sheet vendorId={vendorId} onDone={async (msg) => { setNote(msg); await load(); }} />
         </>
@@ -316,6 +314,7 @@ function Sheet({ vendorId, onDone }: { vendorId: string; onDone: (msg: string) =
   }
 
   const nothing = preview && !preview.add && !preview.change && !(removeMissing && preview.missing);
+  const saveCount = preview ? preview.add + preview.change + (removeMissing ? preview.missing : 0) : 0;
   return (
     <Card>
       <ol className="list-decimal space-y-1 pl-5 text-[14.5px]">
@@ -357,53 +356,10 @@ function Sheet({ vendorId, onDone }: { vendorId: string; onDone: (msg: string) =
       </label>
       {error && <p className="mt-2 text-[14px] font-semibold text-coral">{error}</p>}
       {preview && (
-        <div className="mt-3 space-y-2 text-[14.5px]">
-          {preview.shopify && (
-            <p className="text-mist">
-              Read as your Shopify export{preview.notActive ? ` (${preview.notActive} draft or archived product${preview.notActive === 1 ? "" : "s"} left out)` : ""}.
-            </p>
-          )}
-          <p className="font-semibold">
-            {preview.add} new · {preview.change} changed · {preview.unchanged} the same
-          </p>
-          {preview.addSample.length > 0 && <p className="text-mist">New: {preview.addSample.join("; ")}{preview.add > preview.addSample.length ? " …" : ""}</p>}
-          {preview.priceSample.length > 0 && (
-            <ul className="text-mist">
-              {preview.priceSample.map((x) => (
-                <li key={x.name} className={cx(x.bigRise && "font-semibold text-coral")}>
-                  {x.name}: {usd(x.before)} → {usd(x.after)}{x.bigRise ? " (up more than 20%, please check)" : ""}
-                </li>
-              ))}
-            </ul>
-          )}
-          {preview.otherSample.length > 0 && (
-            <div className="text-mist">
-              <p className="font-semibold text-ink">Other changes ({preview.otherCount}):</p>
-              <ul>
-                {preview.otherSample.map((t) => (
-                  <li key={t}>{t}</li>
-                ))}
-                {preview.otherCount > preview.otherSample.length && <li>…</li>}
-              </ul>
-            </div>
-          )}
-          {preview.problemCount > 0 && (
-            <div className="rounded-xl bg-sand p-2.5">
-              <p className="font-semibold">{preview.problemCount} row{preview.problemCount === 1 ? "" : "s"} left as they were:</p>
-              <ul>{preview.problems.map((p) => <li key={p.row}>Row {p.row}: {p.text}</li>)}</ul>
-            </div>
-          )}
-          {preview.missing > 0 && (
-            <label className="flex min-h-11 items-start gap-2.5 rounded-xl bg-sea p-2.5">
-              <input type="checkbox" checked={removeMissing} onChange={(e) => setRemoveMissing(e.target.checked)} className="mt-1 h-5 w-5 accent-[var(--color-palm)]" />
-              <span>
-                Also remove the <b>{preview.missing}</b> product{preview.missing === 1 ? "" : "s"} not on your sheet ({preview.missingSample.join(", ")}{preview.missing > preview.missingSample.length ? " …" : ""}).
-                <span className="block text-[13px] text-mist">Leave this off if your sheet is only part of your list.</span>
-              </span>
-            </label>
-          )}
-          <Button full disabled={busy || !!nothing} onClick={apply}>
-            {busy ? "Saving…" : nothing ? "Nothing to change" : "Save these changes"}
+        <div>
+          <PlanPreview preview={preview} removeMissing={removeMissing} onRemoveMissing={setRemoveMissing} />
+          <Button full className="mt-3" disabled={busy || !!nothing} onClick={apply}>
+            {busy ? "Saving…" : nothing ? "Nothing to change" : `Save ${saveCount} change${saveCount === 1 ? "" : "s"}`}
           </Button>
         </div>
       )}

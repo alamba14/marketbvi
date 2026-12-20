@@ -8,6 +8,7 @@ import { pgStore } from "@/data/supabase/pgStore";
 import { runAlerts, twilioSender } from "@/server/alerts";
 import { serverSql } from "@/server/db";
 import { findPhotos } from "@/server/photos";
+import { dueSyncs, runSync } from "@/server/productSync";
 import { suggestPhotos } from "@/server/photoSuggest";
 import { refreshTemplates } from "@/server/whatsapp";
 
@@ -29,10 +30,24 @@ export async function GET(req: Request) {
   } catch (e) {
     alerts = { error: e instanceof Error ? e.message : "alerts failed" };
   }
+  // Product sync from vendors' own systems: each morning, one or two vendors per run (never breaks the jobs).
+  let syncs: unknown = null;
+  try {
+    const due = await dueSyncs(sql);
+    const done: string[] = [];
+    for (const v of due) {
+      if (Date.now() - started > 25_000) break;
+      const s = await runSync(sql, v);
+      done.push(`${v.id}: ${s.lastStatus}`);
+    }
+    syncs = done;
+  } catch (e) {
+    syncs = { error: e instanceof Error ? e.message : "sync failed" };
+  }
   // Product photos, a few each run (never breaks the jobs).
   let photos: unknown = null;
   try {
-    photos = await findPhotos(sql, 60, 30_000);
+    photos = await findPhotos(sql, 60, Math.max(3_000, Math.min(30_000, 48_000 - (Date.now() - started))));
   } catch (e) {
     photos = { error: e instanceof Error ? e.message : "photos failed" };
   }
@@ -47,5 +62,5 @@ export async function GET(req: Request) {
   } catch (e) {
     byName = { error: e instanceof Error ? e.message : "photos by name failed" };
   }
-  return NextResponse.json({ ok: true, changed, alerts, photos, byName });
+  return NextResponse.json({ ok: true, changed, alerts, syncs, photos, byName });
 }
