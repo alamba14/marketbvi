@@ -14,10 +14,11 @@ import {
   maxWeight,
   weighedLines,
   validateConfirmation,
+  sameConfirmation,
   type ConfirmInput,
   type LineConfirmation,
 } from "@/domain/confirm";
-import { dayChip, formatDay, friendlyTime } from "@/domain/dates";
+import { dayChip, formatDay, formatTime, friendlyTime } from "@/domain/dates";
 import { boxLabel } from "@/domain/delivery";
 import { usd } from "@/domain/money";
 import { plannerSettings } from "@/domain/settings";
@@ -28,6 +29,7 @@ import type {
   Vendor,
   VendorOrder,
 } from "@/domain/types";
+import { PhotoInput } from "./PhotoInput";
 import { ProductIcon } from "./ProductIcon";
 import { Button, Card, Pill, Stepper, cx } from "./ui";
 
@@ -88,6 +90,11 @@ export function ConfirmOrder({
     })),
   };
   const final = { ...input, newDayOffer: offerDay ? input.newDayOffer : null };
+  // Two sign-offs (the vendor asked for them): who signed first, and whether this send approves it.
+  const twoStep = !!vendor.twoPersonConfirm && !actor.onBehalfOf;
+  const draft = twoStep ? vo.confirmDraft ?? null : null;
+  const mine = !!draft && draft.by === actor.who;
+  const approving = !!draft && !mine && sameConfirmation(draft.input, final);
   const errors = validateConfirmation(vo, final, vendor, weighedLines(products));
   const n = changeCount(preview);
   const tickCount = vo.lines.filter((l) => ticked[l.id]).length;
@@ -109,6 +116,23 @@ export function ConfirmOrder({
 
   return (
     <>
+      {twoStep && (
+        <Card className={cx("mb-3", draft && !mine ? "bg-mango-soft" : "")}>
+          {!draft ? (
+            <p className="text-[15px]">
+              <span className="font-semibold">Two sign-offs.</span> When you confirm, a second person at {vendor.name} approves it before it goes to {propertyName}.
+            </p>
+          ) : mine ? (
+            <p className="text-[15px]">
+              <span className="font-semibold">You confirmed this at {formatTime(new Date(draft.at))}.</span> Waiting for a second person at {vendor.name} to approve it. You can still change it.
+            </p>
+          ) : (
+            <p className="text-[15px]">
+              <span className="font-semibold">{draft.by} confirmed this at {formatTime(new Date(draft.at))}.</span> Check it and approve: it goes to {propertyName} when you do. If you change anything, it goes back to {draft.by} to approve.
+            </p>
+          )}
+        </Card>
+      )}
       <Card>
         <div className="flex items-end justify-between">
           <h2 className="text-lg font-bold">What to pack</h2>
@@ -249,6 +273,14 @@ export function ConfirmOrder({
             </ul>
           </details>
         )}
+        <div className="mt-4">
+          <PhotoInput
+            value={input.packPhoto ?? vo.packPhoto}
+            onChange={(photo) => setInput((s) => ({ ...s, packPhoto: photo }))}
+            label="Photo of the packed boxes (optional)"
+          />
+          <p className="mt-1 text-xs text-mist">The driver and {propertyName} see it with the order.</p>
+        </div>
       </Card>
 
       {tried && (errors.length > 0 || serverError) && (
@@ -268,14 +300,21 @@ export function ConfirmOrder({
             className="h-14 text-base"
           >
             {saving
-              ? "Confirming…"
-              : n
-                ? `Confirm order with ${n} change${n === 1 ? "" : "s"}`
-                : "Confirm order"}
+              ? "Saving…"
+              : approving
+                ? `Approve and send to ${propertyName}`
+                : draft && !mine
+                  ? `Send my changes to ${draft.by} to approve`
+                  : mine
+                    ? "Update my confirmation"
+                    : n
+                    ? `Confirm order with ${n} change${n === 1 ? "" : "s"}`
+                    : "Confirm order"}
           </Button>
           <p className="mt-1 text-center text-xs text-mist">
-            {propertyName} sees every change at once and answers by{" "}
-            {friendlyTime(plannerSettings.changesAnswerBy)}.
+            {twoStep && !approving
+              ? `A second person at ${vendor.name} approves it before ${propertyName} sees it.`
+              : `${propertyName} sees every change at once and answers by ${friendlyTime(plannerSettings.changesAnswerBy)}.`}
           </p>
         </div>
       </div>

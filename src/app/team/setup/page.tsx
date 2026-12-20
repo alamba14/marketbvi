@@ -230,6 +230,8 @@ function VendorForm({ start, counts, isNew, kitchens, onSaved, onCancel }: { sta
   const [v, setV] = useState(start);
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof VendorSetup>(k: K, val: VendorSetup[K]) => setV((x) => ({ ...x, [k]: val }));
+  // "No code needed": a vendor with no customer numbers yet starts ticked; untick to type them.
+  const [noCodes, setNoCodes] = useState(() => !Object.values(v.customerNumbers ?? {}).some((n) => n.trim()));
   const toggleDrop = (d: VendorSetup["dropPoints"][number]) => set("dropPoints", v.dropPoints.includes(d) ? v.dropPoints.filter((x) => x !== d) : [...v.dropPoints, d]);
   return (
     <Card className="mt-3">
@@ -287,6 +289,13 @@ function VendorForm({ start, counts, isNew, kitchens, onSaved, onCancel }: { sta
         <input type="checkbox" checked={v.closedOnHolidays} onChange={(e) => set("closedOnHolidays", e.target.checked)} className="size-5 accent-palm" />
         Closed on public holidays
       </label>
+      <label className="mt-3 flex min-h-11 items-start gap-2.5 font-semibold">
+        <input type="checkbox" checked={!!v.twoPersonConfirm} onChange={(e) => set("twoPersonConfirm", e.target.checked)} className="mt-0.5 size-5 accent-palm" />
+        <span>
+          Two people sign off each order
+          <span className="block text-[13px] font-normal text-mist">One person confirms what&rsquo;s packed, a different person approves it before the kitchen sees it. Give both a login.</span>
+        </span>
+      </label>
       <label className={lbl}>
         New price list every week (we remind them and the order desk that morning)
         <select
@@ -304,17 +313,50 @@ function VendorForm({ start, counts, isNew, kitchens, onSaved, onCancel }: { sta
         Order email (where the order desk sends their orders)
         <input value={v.orderEmail} onChange={(e) => set("orderEmail", e.target.value)} inputMode="email" className={input} placeholder="orders@vendor.com" />
       </label>
-      <label className={lbl}>
-        Copy to (comma-separated)
-        <input value={v.orderCc.join(", ")} onChange={(e) => set("orderCc", e.target.value.split(","))} inputMode="email" className={input} />
-      </label>
+      <div className={lbl}>
+        Also send every order to
+        {(v.orderCc.length ? v.orderCc : [""]).map((e, i, all) => (
+          <div key={i} className="mt-1.5 flex gap-2">
+            <input
+              value={e}
+              onChange={(ev) => set("orderCc", all.map((x, j) => (j === i ? ev.target.value : x)))}
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              aria-label={`Copy email ${i + 1}`}
+              className={cx(input, "mt-0 min-w-0 flex-1")}
+              placeholder="name@vendor.com"
+            />
+            {(all.length > 1 || e) && (
+              <button type="button" onClick={() => set("orderCc", all.filter((_, j) => j !== i))} className="min-h-11 rounded-xl px-3 text-[14px] font-semibold text-coral" aria-label={`Remove ${e || "this email"}`}>
+                Remove
+              </button>
+            )}
+          </div>
+        ))}
+        <button type="button" onClick={() => set("orderCc", [...(v.orderCc.length ? v.orderCc : [""]), ""])} className="mt-1.5 min-h-11 text-[14px] font-semibold text-palm">
+          + Add another email
+        </button>
+      </div>
       <label className={lbl}>
         Phone (the order desk calls it)
         <input value={v.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" className={input} placeholder="340 1234" />
       </label>
       <h3 className="mt-5 font-display text-[17px] font-bold">Their customer numbers</h3>
-      <p className="text-[13px] text-mist">The number they use for each kitchen in their own system. It goes on every PO and order, so they find it straight away. Leave blank if they don&rsquo;t use one.</p>
-      {kitchens.filter((k) => !k.test && k.id).map((k) => (
+      <p className="text-[13px] text-mist">The number they use for each kitchen in their own system. It goes on every PO and order, so they find it straight away.</p>
+      <label className="mt-2 flex min-h-11 items-center gap-2.5 font-semibold">
+        <input
+          type="checkbox"
+          checked={noCodes}
+          onChange={(e) => {
+            setNoCodes(e.target.checked);
+            if (e.target.checked) set("customerNumbers", {});
+          }}
+          className="size-5 accent-palm"
+        />
+        No code needed (they don&rsquo;t use customer numbers)
+      </label>
+      {!noCodes && kitchens.filter((k) => !k.test && k.id).map((k) => (
         <label key={k.id} className="mt-2 grid grid-cols-[1fr_1fr] items-center gap-2 text-[15px] font-semibold">
           {k.name}
           <input

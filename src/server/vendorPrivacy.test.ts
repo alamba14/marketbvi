@@ -27,3 +27,21 @@ describe("a vendor never sees another vendor's private details (rule 6)", () => 
     expect(got.every((v) => v.customerNumbers?.["saba-rock"])).toBe(true);
   });
 });
+
+describe("a first sign-off waiting for the vendor's second person stays the vendor's (Sea World, 20/12)", () => {
+  const vo = { id: "MB-1-RW", vendorId: "riteway", propertyId: "saba-rock", lines: [], confirmDraft: { by: "Tony", at: "2026-12-21T15:00:00Z", input: { lines: {}, boxesPacked: 2, heavyBoxesPacked: 0, newDayOffer: null, vendorNote: "" } } };
+  const cached = { order: { id: "MB-1", propertyId: "saba-rock" }, vendorOrders: [vo] };
+  const svc2 = { getOrder: async () => cached, getVendorOrder: async () => vo } as unknown as MarketService;
+
+  it("the kitchen gets the order without it (and the cached snapshot is left untouched)", async () => {
+    const got = (await handle(svc2, chef, "getOrder", ["saba-rock", "MB-1"])) as typeof cached;
+    expect(got.vendorOrders[0]).not.toHaveProperty("confirmDraft");
+    expect(got.vendorOrders[0].id).toBe("MB-1-RW");
+    expect(cached.vendorOrders[0].confirmDraft?.by).toBe("Tony");
+  });
+
+  it("the vendor's people see it, to approve it", async () => {
+    const got = (await handle(svc2, office, "getVendorOrder", ["riteway", "MB-1-RW"])) as typeof vo;
+    expect(got.confirmDraft?.by).toBe("Tony");
+  });
+});

@@ -124,5 +124,24 @@ export async function handle(svc: MarketService, ctx: Ctx, method: string, rawAr
     return redactForDriver(vos);
   }
   if (isDriver(ctx) && !isTeam(ctx) && method === "listAllOrders") return [];
+  // A first sign-off waiting for the vendor's second person is the vendor's own business: kitchens see the
+  // order as not yet confirmed, without the proposed changes (Sea World two sign-offs, 20/12).
+  if (!isTeam(ctx) && !ctx.memberships.some((m) => m.vendorId)) return withoutDrafts(result);
   return result;
+}
+
+/** A copy without confirmDraft anywhere (the result may be the store's cached snapshot: never mutate it). */
+function withoutDrafts(x: unknown): unknown {
+  if (Array.isArray(x)) return x.some(hasDraft) ? x.map(withoutDrafts) : x;
+  if (x && typeof x === "object" && hasDraft(x)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(x)) if (k !== "confirmDraft") out[k] = withoutDrafts(v);
+    return out;
+  }
+  return x;
+}
+function hasDraft(x: unknown): boolean {
+  if (Array.isArray(x)) return x.some(hasDraft);
+  if (!x || typeof x !== "object") return false;
+  return Object.entries(x).some(([k, v]) => (k === "confirmDraft" && v != null) || ((k === "vendorOrders" || k === "vendorOrder") && hasDraft(v)));
 }
