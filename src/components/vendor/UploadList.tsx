@@ -67,9 +67,8 @@ export function UploadList({ vendorId, onDone }: { vendorId: string; onDone: (ms
   const nothing = preview && !preview.add && !preview.change && !(removeMissing && preview.missing);
   const saveCount = preview ? preview.add + preview.change + (removeMissing ? preview.missing : 0) : 0;
   return (
-    <Card className="mt-3">
-      <p className="font-display text-[19px] font-bold">Upload a price list</p>
-      <p className="mt-0.5 text-[14.5px] text-mist">
+    <Card>
+      <p className="text-[14.5px] text-mist">
         Your Shopify export as it is, or{" "}
         <a href={`/api/vendor/products?vendorId=${encodeURIComponent(vendorId)}&format=csv`} className="font-semibold text-palm underline underline-offset-[3px]">
           your list from here

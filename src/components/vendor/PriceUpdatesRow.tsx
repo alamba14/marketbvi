@@ -16,12 +16,14 @@ export function PriceUpdatesRow({ vendorId }: { vendorId: string }) {
       .then((b) => setSync(b.sync ?? null))
       .catch(() => setSync(null));
   }, [vendorId]);
-  if (sync === undefined) return <div className="h-[68px] animate-pulse rounded-card bg-white" />;
+  // Founder 20/12: Products stays the list. This shows only when the vendor has something to do.
+  if (!sync?.enabled) return null;
 
   const on = !!sync?.enabled;
   const toCheck = (sync?.held?.change.length ?? 0) + (sync?.held?.missing.length ? 1 : 0);
   const failed = on && sync?.lastStatus === "error";
   const where = sync?.kind === "sheet" ? "your spreadsheet" : "Shopify";
+  if (!failed && !toCheck) return null;
   const [title, sub, tone] = !on
     ? ["Keep prices up to date", "Connect Shopify or upload a list", "plain"]
     : failed
@@ -31,7 +33,7 @@ export function PriceUpdatesRow({ vendorId }: { vendorId: string }) {
         : [`Connected to ${where}`, sync!.lastRunAt ? `Updated ${formatTimestamp(sync!.lastRunAt).replace(/ (am|pm)$/, "\u00a0$1")}` : "Updates every morning", "palm"];
 
   return (
-    <Link href="/vendor/products/update" className={cx("flex min-h-[68px] items-center gap-3 rounded-card px-4 py-3", tone === "mango" ? "bg-mango-soft" : "bg-white")}>
+    <Link href={`/vendor/products/add/connect?kind=${sync!.kind}`} className={cx("mb-3 flex min-h-[68px] items-center gap-3 rounded-card px-4 py-3", tone === "mango" ? "bg-mango-soft" : "bg-white")}>
       <span
         className={cx(
           "grid size-10 shrink-0 place-items-center rounded-full",

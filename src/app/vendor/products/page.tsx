@@ -2,14 +2,14 @@
 // Vendors keep their own products (founder, 8/12). One product: tap it → stock, price, pack, remove.
 // Many: download the list, change it in Excel or Numbers, upload → see what changes → confirm.
 // Packing staff change stock only. Kitchens see every change straight away.
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ProductIcon } from "@/components/ProductIcon";
 import { Icon } from "@/components/Icon";
-import { Button, Card, Pill, Screen, SectionLabel, Title, cx } from "@/components/ui";
-import { categoryLabel } from "@/components/labels";
+import { Button, Card, Pill, Screen, Title, cx } from "@/components/ui";
 import { usd } from "@/domain/money";
 import { PriceUpdatesRow } from "@/components/vendor/PriceUpdatesRow";
-import type { Category, Product } from "@/domain/types";
+import type { Product } from "@/domain/types";
 import { dataSource } from "@/lib/supabase";
 import { useSession } from "@/state/stores";
 
@@ -18,7 +18,6 @@ const STOCK: { v: Product["availability"]; label: string }[] = [
   { v: "low", label: "Running low" },
   { v: "out", label: "Out" },
 ];
-const CATS = Object.keys(categoryLabel) as Category[];
 const PAGE = 40;
 
 
@@ -42,7 +41,6 @@ export default function VendorProducts() {
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -58,6 +56,11 @@ export default function VendorProducts() {
   useEffect(() => {
     if (dataSource === "supabase" && vendorId) void load();
   }, [load, vendorId]);
+  // Back from Products → + (a product added, a list saved): say what happened.
+  useEffect(() => {
+    const done = new URLSearchParams(window.location.search).get("done");
+    if (done) setNote(done);
+  }, []);
 
   async function save(body: object, done: string) {
     setBusy(true);
@@ -91,7 +94,18 @@ export default function VendorProducts() {
 
   return (
     <Screen>
-      <Title sub={products ? `${products.length} products. Kitchens see every change straight away.` : "Loading…"}>Products</Title>
+      <Title
+        sub={products ? `${products.length} products. Kitchens see every change straight away.` : "Loading…"}
+        right={
+          canEdit ? (
+            <Link href="/vendor/products/add" aria-label="Add products" className="grid size-12 shrink-0 place-items-center rounded-full bg-palm text-white shadow-sm">
+              <Icon name="plus" size={24} />
+            </Link>
+          ) : undefined
+        }
+      >
+        Products
+      </Title>
       {error && <Card className="mb-3 bg-coral-soft text-coral">{error}</Card>}
       {note && (
         <Card className="mb-3 flex items-start justify-between gap-3 bg-sea">
@@ -102,11 +116,7 @@ export default function VendorProducts() {
         </Card>
       )}
 
-      {canEdit && (
-        <div className="mb-3">
-          <PriceUpdatesRow vendorId={vendorId} />
-        </div>
-      )}
+      {canEdit && <PriceUpdatesRow vendorId={vendorId} />}
       <label className="flex items-center gap-2.5 rounded-2xl bg-white px-3.5 text-mist">
         <Icon name="search" size={20} />
         <input
@@ -150,18 +160,6 @@ export default function VendorProducts() {
       )}
       {products && visible.length === 0 && <p className="py-6 text-mist">Nothing matches. Try another word or the code.</p>}
 
-      {canEdit && (
-        <>
-          <SectionLabel>Add a product</SectionLabel>
-          {adding ? (
-            <AddForm busy={busy} onCancel={() => setAdding(false)} onAdd={(fields) => save({ action: "add", fields }, `${fields.name} added. Kitchens can order it now.`).then((ok) => ok && setAdding(false))} />
-          ) : (
-            <Button variant="secondary" full onClick={() => setAdding(true)}>
-              <Icon name="plus" size={18} /> Add a product
-            </Button>
-          )}
-        </>
-      )}
     </Screen>
   );
 }
@@ -227,39 +225,3 @@ function Editor({ p, canEdit, busy, onSave, onRemove }: { p: Product; canEdit: b
   );
 }
 
-function AddForm({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (f: Partial<Product> & { name: string }) => void; onCancel: () => void }) {
-  const [f, setF] = useState({ name: "", pack: "", unit: "case", price: "", category: "dry" as Category });
-  const ok = f.name.trim() && Number(f.price) > 0 && f.unit.trim();
-  return (
-    <Card>
-      <label className="block text-[13.5px] font-semibold text-mist">
-        Name
-        <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Limes" className={cx(input, "mt-1 font-normal text-ink")} />
-      </label>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <label className="text-[13.5px] font-semibold text-mist">
-          Pack
-          <input value={f.pack} onChange={(e) => setF({ ...f, pack: e.target.value })} placeholder="Case 40 lb" className={cx(input, "mt-1 font-normal text-ink")} />
-        </label>
-        <label className="text-[13.5px] font-semibold text-mist">
-          Sold by
-          <input value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} placeholder="case, bottle, lb" className={cx(input, "mt-1 font-normal text-ink")} />
-        </label>
-        <label className="text-[13.5px] font-semibold text-mist">
-          Price
-          <input value={f.price} inputMode="decimal" onChange={(e) => setF({ ...f, price: e.target.value.replace(/[^\d.]/g, "") })} placeholder="0.00" className={cx(input, "mt-1 font-normal text-ink tabular")} />
-        </label>
-        <label className="text-[13.5px] font-semibold text-mist">
-          Type
-          <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value as Category })} className={cx(input, "mt-1 font-normal text-ink")}>
-            {CATS.map((c) => <option key={c} value={c}>{categoryLabel[c]}</option>)}
-          </select>
-        </label>
-      </div>
-      <div className="mt-3 flex justify-end gap-2">
-        <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
-        <Button size="sm" disabled={!ok || busy} onClick={() => onAdd({ name: f.name.trim(), pack: f.pack.trim(), unit: f.unit.trim(), price: Number(f.price), category: f.category })}>Add product</Button>
-      </div>
-    </Card>
-  );
-}
