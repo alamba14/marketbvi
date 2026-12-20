@@ -220,7 +220,12 @@ function top(map: Map<string, number>, n = 99) {
 
 /** Works out the Activity screen for the `days` up to and including `today` (YYYY-MM-DD, Tortola). */
 export function buildActivity(input: { today: string; days: number; people: ActivityPerson[]; rows: ActivityRow[]; facts: ActivityFacts; places: ActivityPlace[] }): ActivityView {
-  const { today, days, rows, facts } = input;
+  const { today, days, facts } = input;
+  // A pause while typing ("ebi no" then "ebi nobashi") is one search: drop words the same person typed longer that day.
+  const isSearch = (r: ActivityRow) => r.kind === "search" || r.kind === "search_none";
+  const rows = input.rows.filter(
+    (r) => !isSearch(r) || !input.rows.some((o) => isSearch(o) && o.userId === r.userId && o.day === r.day && o.what.length > r.what.length && o.what.startsWith(r.what)),
+  );
   const from = addDays(today, -(days - 1));
   const prevFrom = addDays(from, -days);
   const weekFrom = addDays(today, -6);

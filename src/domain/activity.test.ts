@@ -128,7 +128,7 @@ describe("activity: the days before recording started", () => {
       { who: "alamba14", at: "2026-12-18T19:00:00Z", text: "Order sent to 2 vendors" },
     ],
   };
-  const v = buildActivity({ today, days: 7, people, rows: [row("ayumi", "2026-12-20", "search", "salmon", 2), row("hemraj", "2026-12-20", "search_none", "nobashi")], facts, places: [mangia, ikigai] });
+  const v = buildActivity({ today, days: 7, people, rows: [row("ayumi", "2026-12-20", "search", "salmon", 2), row("hemraj", "2026-12-20", "search_none", "ebi no"), row("hemraj", "2026-12-20", "search_none", "ebi nobashi")], facts, places: [mangia, ikigai] });
   const p = (u: string) => v.people.find((x) => x.userId === u)!;
 
   it("counts the days the app was open from sign-in renewals", () => {
@@ -150,7 +150,7 @@ describe("activity: the days before recording started", () => {
   it("lists every search with who made it, nothing found marked", () => {
     expect(v.searches).toEqual([
       { what: "salmon", hits: 2, found: true, who: ["ayumi"] },
-      { what: "nobashi", hits: 1, found: false, who: ["Hemraj Harridial"] },
+      { what: "ebi nobashi", hits: 1, found: false, who: ["Hemraj Harridial"] }, // "ebi no" was a pause while typing
     ]);
     expect(p("ayumi").searches).toEqual([{ what: "salmon", hits: 2, found: true }]);
   });
