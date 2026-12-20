@@ -184,6 +184,19 @@ export const alertSettings = {
   appUrl: "https://marketbvi.vercel.app",
 } as const;
 
+/** Messages inbox (founder, 20/12): replies to the alert number, read and answered by the order desk. */
+export const inboxSettings = {
+  /** WhatsApp lets a business write freely only this long after the person's last message. */
+  whatsappWindowHours: 24,
+  /** A reply is linked to the last alert the person got within this many hours. */
+  linkAlertHours: 72,
+  /** First answer to someone who writes in, so they know it's read. Not again within autoReplyQuietHours. */
+  autoReply: "Thanks, this reached the MarketBVI order desk. We'll answer you here. For anything urgent, call +1 284 341 8724.",
+  autoReplyQuietHours: 12,
+  /** Longest answer the order desk can send (WhatsApp and text both take 1,600). */
+  maxReplyLength: 1600,
+} as const;
+
 /** Confirming orders. */
 export const confirmSettings = {
   /** By-weight items (fish, meat by the lb): the vendor enters the real weight. Within this share of what was

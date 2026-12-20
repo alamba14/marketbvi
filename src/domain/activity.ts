@@ -78,6 +78,7 @@ const SCREENS: Record<string, string> = {
   "/team/day": "Desk: Delivery day",
   "/team/pay": "Desk: Pay day",
   "/team/problems": "Desk: Problems",
+  "/team/messages": "Desk: Messages",
   "/team/answer/:id": "Desk: Answer",
   "/team/confirm/:id": "Desk: Confirm",
   "/team/setup": "Admin: Kitchens and vendors",
