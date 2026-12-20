@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { getRepo } from "@/data/repo";
 import type { Property, Session, Vendor } from "@/domain/types";
+import { lastEmail, rememberLogin } from "@/lib/rememberLogin";
 import { supabaseBrowser } from "@/lib/supabase";
 import type { Membership } from "@/server/permissions";
 import { ROLE_LABEL } from "@/domain/roles";
@@ -95,6 +96,12 @@ export function RealSignIn() {
   // "/?email=1" (from the invite page's "No Google?" link) opens the email form straight away.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("email") === "1") setEmailOpen(true);
+    // Signed in with a password on this phone before: the email form opens with their email filled in.
+    const last = lastEmail();
+    if (last) {
+      setEmail(last);
+      setEmailOpen(true);
+    }
   }, []);
 
   // Back from Google after scanning a QR invite: return to the invite to finish joining. Only when Google actually
@@ -197,6 +204,7 @@ export function RealSignIn() {
       setBusy(false);
       return;
     }
+    await rememberLogin(email, password);
     if (!(await loadMe()))
       setError("Signed in, but we couldn't load your account. Try again.");
     setBusy(false);

@@ -11,6 +11,7 @@ import { ROLE_LABEL } from "@/domain/roles";
 import { friendlyTime } from "@/domain/dates";
 import { plannerSettings } from "@/domain/settings";
 import type { Role } from "@/domain/types";
+import { rememberLogin } from "@/lib/rememberLogin";
 import { dataSource, supabaseBrowser } from "@/lib/supabase";
 import { useSession } from "@/state/stores";
 
@@ -90,6 +91,7 @@ export default function Join() {
       localStorage.removeItem(PENDING_INVITE);
       const { error } = await (await supabaseBrowser()).auth.signInWithPassword({ email: form.email.trim(), password: form.password });
       if (error) throw new Error("Your login is ready. Sign in with your email and password.");
+      await rememberLogin(form.email, form.password, form.name);
       setState("joined");
       signOutLocal(); // pick the new role on the next screen
       setTimeout(() => router.replace("/"), 1200);
@@ -157,7 +159,7 @@ export default function Join() {
               {(
                 [
                   ["name", "Your name", "text", "name"],
-                  ["email", "Email", "email", "email"],
+                  ["email", "Email", "email", "username"],
                 ] as const
               ).map(([k, label, type, auto]) => (
                 <label key={k} className="block">

@@ -119,7 +119,7 @@ export default function Invites() {
       <Link href="/team/people" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm">
         <Icon name="back" size={20} /> People and access
       </Link>
-      <Title sub="Show the QR on your phone. They scan it, sign in with Google and get this role straight away. Admins are never added by invite.">Invite with a QR code</Title>
+      <Title sub="Show the QR on your phone. They scan it, sign in with Google (or create an email and password if they have no Google) and get this role straight away. Admins are never added by invite.">Invite with a QR code</Title>
       <Card>
         <p className="text-[14px] font-semibold">Who are you inviting?</p>
         <div className="mt-1 grid gap-2">
