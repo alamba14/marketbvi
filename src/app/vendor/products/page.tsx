@@ -7,12 +7,8 @@ import { ProductIcon } from "@/components/ProductIcon";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Pill, Screen, SectionLabel, Title, cx } from "@/components/ui";
 import { categoryLabel } from "@/components/labels";
-import { parseCsvTable } from "@/domain/catalogImport";
 import { usd } from "@/domain/money";
-import { uploadCsv, type PlanSummary } from "@/domain/vendorSheet";
-import { PlanPreview } from "@/components/vendor/PlanPreview";
-import { ProductSync } from "@/components/vendor/ProductSync";
-import { looksLikeXlsx, readXlsx } from "@/lib/xlsx";
+import { PriceUpdatesRow } from "@/components/vendor/PriceUpdatesRow";
 import type { Category, Product } from "@/domain/types";
 import { dataSource } from "@/lib/supabase";
 import { useSession } from "@/state/stores";
@@ -25,7 +21,6 @@ const STOCK: { v: Product["availability"]; label: string }[] = [
 const CATS = Object.keys(categoryLabel) as Category[];
 const PAGE = 40;
 
-type SheetPreview = PlanSummary;
 
 async function call(body: object) {
   const res = await fetch("/api/vendor/products", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -107,6 +102,11 @@ export default function VendorProducts() {
         </Card>
       )}
 
+      {canEdit && (
+        <div className="mb-3">
+          <PriceUpdatesRow vendorId={vendorId} />
+        </div>
+      )}
       <label className="flex items-center gap-2.5 rounded-2xl bg-white px-3.5 text-mist">
         <Icon name="search" size={20} />
         <input
@@ -132,7 +132,7 @@ export default function VendorProducts() {
               <ProductIcon category={p.category} name={p.name} size={40} product={p} />
               <span className="min-w-0 flex-1">
                 <span className="block leading-snug font-semibold">{p.name}</span>
-                <span className="block text-[13.5px] text-mist">{p.pack} · code {p.sku}</span>
+                <span className="block text-[13.5px] text-mist">{p.pack}</span>
               </span>
               <span className="text-right">
                 <span className="block font-semibold tabular">{usd(p.price)}</span>
@@ -160,9 +160,6 @@ export default function VendorProducts() {
               <Icon name="plus" size={18} /> Add a product
             </Button>
           )}
-          <SectionLabel>Keep prices up to date</SectionLabel>
-          <ProductSync vendorId={vendorId} onChanged={load} />
-          <Sheet vendorId={vendorId} onDone={async (msg) => { setNote(msg); await load(); }} />
         </>
       )}
     </Screen>
@@ -177,7 +174,9 @@ function Editor({ p, canEdit, busy, onSave, onRemove }: { p: Product; canEdit: b
   const dirty = Number(price) !== p.price || pack.trim() !== p.pack || name.trim() !== p.name;
   return (
     <div className="mb-3 rounded-2xl bg-white p-3">
-      <p className="mb-1.5 text-[13.5px] font-semibold text-mist">Stock</p>
+      <p className="mb-1.5 flex justify-between text-[13.5px] font-semibold text-mist">
+        Stock <span className="font-normal">Code {p.sku}</span>
+      </p>
       <div className="grid grid-cols-3 gap-1.5">
         {STOCK.map((s) => (
           <button
@@ -261,102 +260,6 @@ function AddForm({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (f: Partial<
         <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
         <Button size="sm" disabled={!ok || busy} onClick={() => onAdd({ name: f.name.trim(), pack: f.pack.trim(), unit: f.unit.trim(), price: Number(f.price), category: f.category })}>Add product</Button>
       </div>
-    </Card>
-  );
-}
-
-/** The uploaded file (Excel or CSV, ours or Shopify's) → the CSV the server reads. */
-async function sheetText(f: File): Promise<string> {
-  const buf = await f.arrayBuffer();
-  if (looksLikeXlsx(buf)) return uploadCsv(await readXlsx(buf));
-  const text = new TextDecoder().decode(buf);
-  return uploadCsv(parseCsvTable(text));
-}
-
-function Sheet({ vendorId, onDone }: { vendorId: string; onDone: (msg: string) => void }) {
-  const [csv, setCsv] = useState<string | null>(null);
-  const [file, setFile] = useState("");
-  const [preview, setPreview] = useState<SheetPreview | null>(null);
-  const [removeMissing, setRemoveMissing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function check(text: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      const p: SheetPreview = await call({ vendorId, action: "sheet", csv: text });
-      setPreview(p);
-      setRemoveMissing(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't read the sheet.");
-      setPreview(null);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function apply() {
-    if (!csv) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await call({ vendorId, action: "applySheet", csv, removeMissing });
-      onDone(`Done: ${r.added} added, ${r.changed} changed${r.removed ? `, ${r.removed} removed` : ""}.${r.bigRises ? ` ${r.bigRises} price${r.bigRises === 1 ? "" : "s"} went up more than 20%; the order desk will double-check.` : ""}`);
-      setPreview(null);
-      setCsv(null);
-      setFile("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't save the sheet.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const nothing = preview && !preview.add && !preview.change && !(removeMissing && preview.missing);
-  const saveCount = preview ? preview.add + preview.change + (removeMissing ? preview.missing : 0) : 0;
-  return (
-    <Card className="mt-3">
-      <p className="font-display text-[19px] font-bold">Upload a price list</p>
-      <p className="mt-0.5 text-[14.5px] text-mist">
-        Your Shopify export as it is, or{" "}
-        <a href={`/api/vendor/products?vendorId=${encodeURIComponent(vendorId)}&format=csv`} className="font-semibold text-palm underline underline-offset-[3px]">
-          your list from here
-        </a>{" "}
-        with your changes. Excel or CSV.
-      </p>
-      <label className="mt-3 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
-        {busy && !preview ? "Reading your list…" : file || "Choose file"}
-        <input
-          type="file"
-          accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          className="hidden"
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            e.target.value = "";
-            if (!f) return;
-            setFile(f.name);
-            let text: string;
-            try {
-              text = await sheetText(f);
-            } catch {
-              setPreview(null);
-              setCsv(null);
-              return setError("Couldn't open this file. Save it as Excel (.xlsx) or CSV and upload it again.");
-            }
-            setCsv(text);
-            await check(text);
-          }}
-        />
-      </label>
-      {error && <p className="mt-2 text-[14px] font-semibold text-coral">{error}</p>}
-      {preview && (
-        <div>
-          <PlanPreview preview={preview} removeMissing={removeMissing} onRemoveMissing={setRemoveMissing} />
-          <Button full className="mt-3" disabled={busy || !!nothing} onClick={apply}>
-            {busy ? "Saving…" : nothing ? "Nothing to change" : `Save ${saveCount} change${saveCount === 1 ? "" : "s"}`}
-          </Button>
-        </div>
-      )}
     </Card>
   );
 }
