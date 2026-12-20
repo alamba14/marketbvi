@@ -97,6 +97,16 @@ describe("vendor confirmation", () => {
     expect(newDayOptions(vo, st)).toEqual(["2026-12-03", "2026-12-05", "2026-12-08", "2026-12-10"]);
   });
 
+  it("another day is never a day MarketBVI is closed (25 and 26 December)", () => {
+    const xmas = { ...vo, shipment: { ...vo.shipment, deliveryDate: "2026-12-24" } };
+    expect(newDayOptions(xmas, gf)).not.toContain("2026-12-25");
+    expect(newDayOptions(xmas, gf)).not.toContain("2026-12-26");
+    expect(newDayOptions(xmas, gf)[0]).toBe("2026-12-28");
+    const input = draftConfirmation(xmas);
+    input.newDayOffer = "2026-12-25";
+    expect(validateConfirmation(xmas, input, gf)[0]).toMatch(/No deliveries on Friday 25\/12/);
+  });
+
   it("charges use packed boxes once confirmed", () => {
     const input = draftConfirmation(vo);
     input.boxesPacked = 5;
