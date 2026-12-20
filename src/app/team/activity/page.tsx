@@ -67,6 +67,7 @@ function Person({ p, open, onToggle, days }: { p: PersonView; open: boolean; onT
             <Fact label={`Days active (${days === 1 ? "today" : `${days} days`})`} value={`${p.daysActive} · ${p.daysActiveEver} in all`} />
             <Fact label="Uses" value={p.device} />
             <Fact label="On home screen" value={p.homeScreen ? "Yes" : "No"} />
+            <Fact label="App open (about hourly)" value={`${p.opens} ${p.opens === 1 ? "time" : "times"}`} />
             <Fact label="Orders placed" value={String(p.ordersPlaced)} />
             <Fact label="Texts sent to them" value={String(p.textsSent)} />
           </div>
@@ -78,10 +79,18 @@ function Person({ p, open, onToggle, days }: { p: PersonView; open: boolean; onT
           )}
           <p className="mt-3 text-[13px] font-bold text-mist">What they did</p>
           {p.actions.length ? p.actions.map((a) => <Line key={a.what} left={a.what} right={`${a.hits}×`} />) : <p className="text-mist">Nothing yet in this time.</p>}
-          {p.searchesMissed.length > 0 && (
+          {p.searches.length > 0 && (
             <>
-              <p className="mt-3 text-[13px] font-bold text-mist">Searched, nothing found</p>
-              <p>{p.searchesMissed.join(", ")}</p>
+              <p className="mt-3 text-[13px] font-bold text-mist">Searched for</p>
+              {p.searches.map((x) => (
+                <div key={`${x.found}:${x.what}`} className="flex items-center justify-between gap-3 border-t border-line py-1.5 first:border-t-0">
+                  <span className="min-w-0 truncate">{x.what}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {!x.found && <Pill tone="coral">Nothing found</Pill>}
+                    <span className="tabular text-mist">{x.hits}×</span>
+                  </span>
+                </div>
+              ))}
             </>
           )}
           <p className="mt-3 text-[12.5px] text-mist">{p.email}</p>
@@ -274,14 +283,31 @@ export default function ActivityScreen() {
             )}
           </Card>
 
-          <SectionLabel>Searched, nothing found</SectionLabel>
-          <Card>
-            <p className="mb-1.5 text-[13.5px] text-mist">What kitchens look for that no vendor lists.</p>
-            {data.searchesMissed.length ? data.searchesMissed.map((s) => <Line key={s.what} left={s.what} right={`${s.hits}×`} />) : <p className="text-mist">Nothing yet.</p>}
+          <SectionLabel>Searches</SectionLabel>
+          <Card className="!py-1">
+            <p className="pt-2 pb-1 text-[13.5px] text-mist">
+              What people look for in Shop, and who. <span className="font-semibold text-coral">Nothing found</span> = no vendor lists it.
+            </p>
+            {data.searches.length ? (
+              <ul>
+                {data.searches.map((x) => (
+                  <li key={`${x.found}:${x.what}`} className="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{x.what}</span>
+                      <span className="block truncate text-[13.5px] text-mist">{x.who.join(", ")}</span>
+                    </span>
+                    {!x.found && <Pill tone="coral">Nothing found</Pill>}
+                    <span className="tabular text-mist">{x.hits}×</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="pb-2 text-mist">Nothing yet.</p>
+            )}
           </Card>
           <p className="mt-4 text-[12.5px] text-mist">
             Screens and searches are recorded from 20/12 (each screen at most once every {activitySettings.screenEveryMinutes} minutes). Earlier days come from
-            sign-ins, orders and product changes.
+            when each person had the app open (their sign-in renews about hourly), orders, confirmations and product changes.
           </p>
         </>
       )}

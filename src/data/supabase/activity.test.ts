@@ -15,6 +15,7 @@ describe("activity table", () => {
     await recordActivity(sql, { userId: u, kind: "screen", what: "Shop", device: "phone", now });
     await recordActivity(sql, { userId: u, kind: "screen", what: "Shop", standalone: true, now });
     await recordActivity(sql, { userId: u, kind: "action", what: "confirm", now });
+    await recordActivity(sql, { userId: u, kind: "search", what: "salmon", now }); // migration 0030 allows it
     const [r] = await sql.query<{ hits: number; device: string; standalone: boolean; day: string | Date }>("select hits, device, standalone, day from activity where kind = 'screen'");
     expect(Number(r.hits)).toBe(2);
     expect(r.device).toBe("phone"); // kept when a later visit doesn't say
@@ -25,6 +26,7 @@ describe("activity table", () => {
     expect(p.screens).toEqual([{ what: "Shop", hits: 2 }]);
     expect(p.actions).toEqual([{ what: "Confirmed an order", hits: 1 }]);
     expect(p.homeScreen).toBe(true);
+    expect(v.searches).toEqual([{ what: "salmon", hits: 1, found: true, who: ["Hemraj"] }]);
   });
 
   it("is closed to the public key", async () => {

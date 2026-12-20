@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionText, buildActivity, cleanSearch, screenOf, type ActivityPerson, type ActivityPlace, type ActivityRow } from "./activity";
+import { actionText, buildActivity, cleanSearch, deviceOf, eventAction, screenOf, type ActivityPerson, type ActivityPlace, type ActivityRow } from "./activity";
 
 const mangia: ActivityPlace = { id: "mangia", name: "Mangia", kind: "vendor" };
 const ikigai: ActivityPlace = { id: "ikigai", name: "Ikigai", kind: "kitchen" };
@@ -40,6 +40,7 @@ describe("activity: the screen", () => {
     person("bart", ikigai, "bartender", "2026-12-12T15:00:00Z"),
     person("fresh", ikigai, "purchasing", "2026-12-19T15:00:00Z"),
     person("desk", team, "order_desk", "2026-12-01T15:00:00Z", "2026-12-20T15:00:00Z"),
+    { ...person("founder", team, "admin", "2026-12-01T15:00:00Z"), roles: [{ role: "admin", place: team }, { role: "chef", place: ikigai }] },
   ];
   const rows = [
     row("hemraj", "2026-12-18", "screen", "Today (vendor)", 3),
@@ -72,6 +73,7 @@ describe("activity: the screen", () => {
 
   it("leaves the MarketBVI team out", () => {
     expect(v.people.map((p) => p.userId)).not.toContain("desk");
+    expect(v.people.map((p) => p.userId)).not.toContain("founder"); // a test chef role doesn't count
     expect(v.tiles.withAccess).toBe(5);
     expect(v.screens.map((s) => s.what)).not.toContain("Desk: To do");
   });
@@ -99,5 +101,65 @@ describe("activity: the screen", () => {
     expect(m).toMatchObject({ people: 2, active: 2, received: 3, confirmed: 2, onTime: 1 });
     const k = v.places.find((p) => p.id === "ikigai")!;
     expect(k).toMatchObject({ people: 3, active: 1, ordersPlaced: 1 });
+  });
+});
+
+describe("activity: the days before recording started", () => {
+  const today = "2026-12-20";
+  const people = [
+    person("ayumi", ikigai, "chef", "2026-12-05T22:00:00Z"),
+    { ...person("hemraj", mangia, "vendor_admin", "2026-12-18T15:00:00Z"), name: "Hemraj Harridial" },
+    person("nigel", mangia, "vendor_admin", "2026-12-18T15:00:00Z"),
+  ];
+  const facts = {
+    ...noFacts,
+    productChanges: [
+      { userId: "nigel", vendorId: "mangia", at: "2026-12-18T19:00:00Z", kind: "removed" },
+      { userId: "hemraj", vendorId: "mangia", at: "2026-12-18T19:00:00Z", kind: "changed" },
+    ],
+    appOpens: [
+      { userId: "ayumi", at: "2026-12-16T15:00:00Z", device: "phone" as const },
+      { userId: "ayumi", at: "2026-12-18T15:00:00Z", device: null },
+      { userId: "ayumi", at: "2026-12-20T15:00:00Z", device: null },
+    ],
+    orderEvents: [
+      { who: "Hemraj Harridial", at: "2026-12-18T19:53:00Z", text: "Mangia confirmed with 1 change" },
+      { who: "MarketBVI · alamba14", at: "2026-12-18T19:00:00Z", text: "Sea World confirmed" },
+      { who: "alamba14", at: "2026-12-18T19:00:00Z", text: "Order sent to 2 vendors" },
+    ],
+  };
+  const v = buildActivity({ today, days: 7, people, rows: [row("ayumi", "2026-12-20", "search", "salmon", 2), row("hemraj", "2026-12-20", "search_none", "nobashi")], facts, places: [mangia, ikigai] });
+  const p = (u: string) => v.people.find((x) => x.userId === u)!;
+
+  it("counts the days the app was open from sign-in renewals", () => {
+    expect(p("ayumi").week).toEqual([false, false, true, false, true, false, true]);
+    expect(p("ayumi").opens).toBe(3);
+    expect(p("ayumi").label).toBe("hooked");
+    expect(p("ayumi").device).toBe("Phone");
+  });
+
+  it("matches the order history to people by name, and splits product changes", () => {
+    expect(p("hemraj").actions).toEqual([
+      { what: "Confirmed an order", hits: 1 },
+      { what: "Changed products", hits: 1 },
+    ]);
+    expect(p("nigel").actions).toEqual([{ what: "Removed products", hits: 1 }]);
+    expect(v.tiles.didSomething).toBe(2);
+  });
+
+  it("lists every search with who made it, nothing found marked", () => {
+    expect(v.searches).toEqual([
+      { what: "salmon", hits: 2, found: true, who: ["ayumi"] },
+      { what: "nobashi", hits: 1, found: false, who: ["Hemraj Harridial"] },
+    ]);
+    expect(p("ayumi").searches).toEqual([{ what: "salmon", hits: 2, found: true }]);
+  });
+
+  it("reads devices and order lines", () => {
+    expect(deviceOf("Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)")).toBe("phone");
+    expect(deviceOf("Mozilla/5.0 (X11; Linux x86_64)")).toBe("computer");
+    expect(deviceOf("Vercel Edge Functions")).toBeNull();
+    expect(eventAction("Order sent to 2 vendors")).toBeNull();
+    expect(eventAction("Sea World checked in by John")).toBe("checkIn");
   });
 });

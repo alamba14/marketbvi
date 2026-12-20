@@ -1,4 +1,4 @@
-// Activity. POST { path, device, standalone } or { search, device, standalone } → written down for the signed-in person.
+// Activity. POST { path, device, standalone } or { search, found, device, standalone } → written down for the signed-in person.
 // GET ?days=7 → the Activity screen, MarketBVI admins only.
 import { NextResponse, type NextRequest } from "next/server";
 import { buildActivity, cleanSearch, screenOf } from "@/domain/activity";
@@ -12,13 +12,13 @@ export async function POST(req: NextRequest) {
   return holdConnection(async () => {
     const ctx = await getCtx(serverSql);
     if (!ctx) return NextResponse.json({ ok: false }, { status: 401 });
-    const b = (await req.json().catch(() => ({}))) as { path?: unknown; search?: unknown; device?: unknown; standalone?: unknown };
+    const b = (await req.json().catch(() => ({}))) as { path?: unknown; search?: unknown; found?: unknown; device?: unknown; standalone?: unknown };
     const device = b.device === "phone" || b.device === "computer" ? b.device : null;
     const standalone = b.standalone === true;
     const screen = typeof b.path === "string" ? screenOf(b.path) : null;
     const search = typeof b.search === "string" ? cleanSearch(b.search) : null;
     if (!screen && !search) return NextResponse.json({ ok: false }, { status: 400 });
-    await recordActivity(serverSql(), screen ? { userId: ctx.userId, kind: "screen", what: screen, device, standalone } : { userId: ctx.userId, kind: "search_none", what: search!, device, standalone });
+    await recordActivity(serverSql(), screen ? { userId: ctx.userId, kind: "screen", what: screen, device, standalone } : { userId: ctx.userId, kind: b.found === true ? "search" : "search_none", what: search!, device, standalone });
     return NextResponse.json({ ok: true });
   });
 }

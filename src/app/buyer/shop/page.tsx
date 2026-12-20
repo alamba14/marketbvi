@@ -12,7 +12,7 @@ import { useRepo } from "@/state/useRepo";
 import { queryWords, searchWords, wordsMatch } from "@/domain/search";
 import { formatDay, todayISO } from "@/domain/dates";
 import { activitySettings } from "@/domain/settings";
-import { pingSearchMiss } from "@/lib/activity";
+import { pingSearch } from "@/lib/activity";
 import { usualText, usuals, type Usual } from "@/domain/usuals";
 
 export default function Shop() {
@@ -73,14 +73,15 @@ export default function Shop() {
     return { visible, groups };
   }, [query, wordsOf, showMine, mine, productById, products, vendorFilter, byVendor, vendorById]);
 
-  // Activity: a search of every product that finds nothing is something kitchens want and no vendor lists.
-  // Written down once the words have stayed put for a moment (not every letter typed).
-  const missed = !showMine && vendorFilter === "all" && products.length > 0 && visible.length === 0 ? query : "";
+  // Activity: what people search for, and whether anything came up (nothing found in all products = something
+  // kitchens want that no vendor lists). Written down once the words have stayed put for a moment.
+  const searchAll = !showMine && vendorFilter === "all" && products.length > 0;
+  const found = visible.length > 0;
   useEffect(() => {
-    if (!missed) return;
-    const t = setTimeout(() => pingSearchMiss(missed), activitySettings.searchSettleMs);
+    if (!searchAll || query.trim().length < 3) return;
+    const t = setTimeout(() => pingSearch(query, found), activitySettings.searchSettleMs);
     return () => clearTimeout(t);
-  }, [missed]);
+  }, [query, found, searchAll]);
 
   const lines = cart?.lines ?? [];
   const goods = lines.reduce((n, l) => n + (productById.get(l.productId)?.price ?? 0) * l.qty, 0);

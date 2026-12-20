@@ -49,12 +49,13 @@ export function pingScreen(path: string, now = Date.now()) {
   send({ path: p });
 }
 
-const missed = new Set<string>();
-/** A search that found no product: what kitchens look for that nobody sells (once per words per visit). */
-export function pingSearchMiss(q: string) {
+const searched = new Set<string>();
+/** A Shop search once the words settle: what people look for, and whether any product came up (once per words per visit). */
+export function pingSearch(q: string, found: boolean) {
   if (dataSource !== "supabase" || inTour()) return;
-  const words = q.trim().toLowerCase();
-  if (words.length < 3 || missed.has(words)) return;
-  missed.add(words);
-  send({ search: words });
+  const words = q.trim().toLowerCase().replace(/\s+/g, " ");
+  const key = `${found}:${words}`;
+  if (words.length < 3 || searched.has(key)) return;
+  searched.add(key);
+  send({ search: words, found });
 }
