@@ -235,6 +235,12 @@ export function planSummary(plan: SheetPlan) {
       bigDrop: c.before.price > 0 && c.after.price < c.before.price * 0.8,
     })),
     bigRises: plan.change.filter((c) => c.bigRise).length,
+    // Every price that moved more than 20% either way: the only thing worth the vendor's eye before saving.
+    checkSample: plan.change
+      .filter((c) => c.before.price > 0 && (c.after.price > c.before.price * 1.2 || c.after.price < c.before.price * 0.8))
+      .slice(0, 6)
+      .map((c) => ({ name: c.after.name, before: c.before.price, after: c.after.price })),
+    checkCount: plan.change.filter((c) => c.before.price > 0 && (c.after.price > c.before.price * 1.2 || c.after.price < c.before.price * 0.8)).length,
     // Everything else that changes (stock, pack, name, unit, type), so nothing flips unseen.
     otherSample: plan.change
       .filter(other)

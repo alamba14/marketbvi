@@ -160,9 +160,8 @@ export default function VendorProducts() {
               <Icon name="plus" size={18} /> Add a product
             </Button>
           )}
-          <SectionLabel>Keep in sync with your own system</SectionLabel>
+          <SectionLabel>Keep prices up to date</SectionLabel>
           <ProductSync vendorId={vendorId} onChanged={load} />
-          <SectionLabel>Many changes at once</SectionLabel>
           <Sheet vendorId={vendorId} onDone={async (msg) => { setNote(msg); await load(); }} />
         </>
       )}
@@ -316,22 +315,17 @@ function Sheet({ vendorId, onDone }: { vendorId: string; onDone: (msg: string) =
   const nothing = preview && !preview.add && !preview.change && !(removeMissing && preview.missing);
   const saveCount = preview ? preview.add + preview.change + (removeMissing ? preview.missing : 0) : 0;
   return (
-    <Card>
-      <ol className="list-decimal space-y-1 pl-5 text-[14.5px]">
-        <li>
-          <a href={`/api/vendor/products?vendorId=${encodeURIComponent(vendorId)}&format=csv`} className="font-semibold text-palm underline underline-offset-[3px]">
-            Download your list
-          </a>{" "}
-          and open it in Excel or Numbers.
-        </li>
-        <li>Change prices and stock, add rows (leave the code empty), delete rows you no longer sell. Save it (Excel or CSV).</li>
-        <li>Upload it. You&rsquo;ll see every change before anything is saved.</li>
-      </ol>
-      <p className="mt-2 text-[14px] text-mist">
-        On Shopify? Upload Shopify&rsquo;s product export as it is (Products → Export, CSV or Excel). Draft and archived products are left out.
+    <Card className="mt-3">
+      <p className="font-display text-[19px] font-bold">Upload a price list</p>
+      <p className="mt-0.5 text-[14.5px] text-mist">
+        Your Shopify export as it is, or{" "}
+        <a href={`/api/vendor/products?vendorId=${encodeURIComponent(vendorId)}&format=csv`} className="font-semibold text-palm underline underline-offset-[3px]">
+          your list from here
+        </a>{" "}
+        with your changes. Excel or CSV.
       </p>
-      <label className="mt-3 flex min-h-12 cursor-pointer items-center justify-center rounded-2xl bg-sea px-4 font-semibold text-palm">
-        {busy && !preview ? "Reading the sheet…" : file || "Upload your sheet"}
+      <label className="mt-3 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]">
+        {busy && !preview ? "Reading your list…" : file || "Choose file"}
         <input
           type="file"
           accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
