@@ -7,7 +7,7 @@ import { getRepo, type Actor } from "@/data/repo";
 import {
   changeCount,
   describeChange,
-  draftConfirmation,
+  confirmScreenStart,
   newDayOptions,
   normalizeLine,
   weighedNote,
@@ -53,11 +53,7 @@ export function ConfirmOrder({
   /** Packing staff can short, mark out and swap at the catalog price; only the vendor's office changes prices. */
   canSetPrices?: boolean;
 }) {
-  const [input, setInput] = useState<ConfirmInput>(() => {
-    const d = draftConfirmation(vo);
-    // First confirmation: the vendor counts the boxes (the planner's estimate is shown, not pre-filled).
-    return vo.boxesPacked == null ? { ...d, boxesPacked: 0, heavyBoxesPacked: 0 } : d;
-  });
+  const [input, setInput] = useState<ConfirmInput>(() => confirmScreenStart(vo));
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [offerDay, setOfferDay] = useState(!!vo.newDayOffer);

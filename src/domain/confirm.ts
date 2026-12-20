@@ -48,6 +48,14 @@ export function draftConfirmation(vo: VendorOrder): ConfirmInput {
   };
 }
 
+/** What the confirm screen starts with. First confirmation: the vendor counts the boxes (0, not the planner's
+ *  estimate). Waiting for a second sign-off: exactly what the first person sent, boxes included, so the second person
+ *  can approve it as it is (Sea World, 20/12: the boxes were reset to 0 and "Approve" never showed). */
+export function confirmScreenStart(vo: VendorOrder): ConfirmInput {
+  const d = draftConfirmation(vo);
+  return vo.boxesPacked == null && !vo.confirmDraft ? { ...d, boxesPacked: 0, heavyBoxesPacked: 0 } : d;
+}
+
 /** Fill in the implied change: fewer than ordered = short, none = out. */
 export function normalizeLine(line: OrderLine, c: LineConfirmation, byWeight = false, s = confirmSettings): LineConfirmation {
   // By weight: the real weight (2 decimals) up to ordered + 20%; whole units otherwise, up to what was ordered.

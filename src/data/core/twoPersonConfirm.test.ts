@@ -3,7 +3,7 @@ import { createMarketService } from "./service";
 import { mockProcessor } from "../mock/cardProcessor";
 import { localStore, mockRepo } from "../mock/mockRepo";
 import { products, properties, vendors } from "../mock/seed";
-import { confirmStep, draftConfirmation } from "../../domain/confirm";
+import { confirmScreenStart, confirmStep, draftConfirmation } from "../../domain/confirm";
 import { alertsDue } from "../../domain/alerts";
 import type { Vendor } from "../../domain/types";
 
@@ -51,6 +51,17 @@ describe("two people sign off (Sea World)", () => {
     expect(done.packPhoto).toBe("data:image/jpeg;base64,AAAA"); // the packer's photo stays
     const { order } = (await svc.getOrder("saba-rock", vo.orderId))!;
     expect(order.events.some((e) => /confirmed by Tony, approved by JR/.test(e.text))).toBe(true);
+  });
+
+  it("the second person's screen starts with what the first sent, boxes included, so it approves as it is", async () => {
+    const { svc, vo, c } = await placed(twoStep);
+    expect(confirmScreenStart(vo).boxesPacked).toBe(0); // first confirmation: the vendor counts the boxes
+    const proposed = await svc.confirmVendorOrder(rw.id, vo.id, c, { who: "Tony" });
+    const start = confirmScreenStart(proposed);
+    expect(start.boxesPacked).toBe(2);
+    expect(confirmStep(proposed, start, twoStep, "JR")).toBe("approve");
+    const done = await svc.confirmVendorOrder(rw.id, vo.id, start, { who: "JR" });
+    expect(done.confirmedBy).toBe("Tony, approved by JR");
   });
 
   it("the second person changing something sends it back for the first to approve", async () => {
