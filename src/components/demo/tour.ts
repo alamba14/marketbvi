@@ -206,8 +206,8 @@ async function prepare(i: number, role: Role): Promise<{ session: Session; path:
 export async function goToStep(i: number, role: Role | undefined, open: (path: string) => void) {
   const was = tourState();
   const state: TourState = was
-    ? { ...was, step: i, role: role ?? was.role }
-    : { role: role ?? "chef", step: i, real: useSession.getState().session, carts: useCart.getState().carts };
+    ? { ...was, step: i, role: role ?? was.role, at: Date.now() }
+    : { role: role ?? "chef", step: i, real: useSession.getState().session, carts: useCart.getState().carts, at: Date.now() };
   localStorage.setItem(TOUR_KEY, JSON.stringify(state)); // from here this browser uses example data
   const { session, path } = await prepare(i, state.role);
   useSession.getState().signIn(session);

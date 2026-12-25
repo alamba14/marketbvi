@@ -36,9 +36,10 @@ export default function VendorToday() {
   const vendor = vendors.find((v) => v.id === vendorId);
   const who = (vo: VendorOrder) => (props.find((p) => p.id === vo.propertyId)?.name ?? "").replace("Rosewood ", "");
   const byDate = (a: VendorOrder, b: VendorOrder) => a.shipment.deliveryDate.localeCompare(b.shipment.deliveryDate);
-  const conf = queue.filter((v) => v.status === "sent").sort(byDate);
-  const waiting = queue.filter((v) => (v.status === "confirmed" || v.status === "confirmed_with_changes") && pendingCount(v) > 0).sort(byDate);
-  const drop = queue.filter((v) => (v.status === "confirmed" || v.status === "confirmed_with_changes") && pendingCount(v) === 0 && nextStage(v) === "dropped").sort(byDate);
+  // A change to a confirmed order waiting for the second sign-off (two-sign-off vendors) is to confirm again.
+  const conf = queue.filter((v) => v.status === "sent" || (!!v.confirmDraft && v.status !== "removed")).sort(byDate);
+  const waiting = queue.filter((v) => !v.confirmDraft && (v.status === "confirmed" || v.status === "confirmed_with_changes") && pendingCount(v) > 0).sort(byDate);
+  const drop = queue.filter((v) => !v.confirmDraft && (v.status === "confirmed" || v.status === "confirmed_with_changes") && pendingCount(v) === 0 && nextStage(v) === "dropped").sort(byDate);
   const moving = queue.filter((v) => ["dropped", "in_transit", "handed_over"].includes(v.status));
   const office = useCan("vendorOffice");
   // Credits the office still has to answer (within 48 h) count as things to do.

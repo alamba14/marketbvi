@@ -1,7 +1,8 @@
 "use client";
 // The walkthrough's saved state (see src/components/demo/tour.ts, which builds the example screens).
 import type { Cart, Role, Session } from "@/domain/types";
-import { TOUR_KEY } from "@/lib/supabase";
+import { TOUR_IDLE_MS, TOUR_KEY } from "@/lib/supabase";
+export { TOUR_IDLE_MS };
 import { useCart, useSession } from "./stores";
 
 export interface TourState {
@@ -10,7 +11,12 @@ export interface TourState {
   /** The person's own sign-in and carts, given back on exit. */
   real: Session | null;
   carts: Record<string, Cart>;
+  /** Last time a step was opened (ms). The walkthrough ends by itself after TOUR_IDLE_MS without use. */
+  at?: number;
 }
+
+/** Left unused too long (or saved before the time was kept): give the person their own app back. */
+export const tourExpired = (s: TourState, now = Date.now()) => !s.at || now - s.at > TOUR_IDLE_MS;
 
 export function tourState(): TourState | null {
   try {

@@ -36,7 +36,7 @@ describe("two people sign off (Sea World)", () => {
     expect(after.confirmDraft?.by).toBe("Tony");
     expect(after.packPhoto).toBe("data:image/jpeg;base64,AAAA");
     const { order } = (await svc.getOrder("saba-rock", vo.orderId))!;
-    expect(order.events.at(-1)?.text).toMatch(/Tony packed and confirmed · waiting for a second person/);
+    expect(order.events.at(-1)?.text).toMatch(/is checking the order: Tony counted it, a second person .* approves next/);
   });
 
   it("the same person again is still waiting; a different person approves it", async () => {
@@ -92,5 +92,20 @@ describe("two people sign off (Sea World)", () => {
     expect(a?.kind).toBe("confirm_reminder");
     expect(a?.to).toEqual({ kind: "vendor", vendorId: rw.id, roles: expect.any(Array) });
     expect(a?.text).toMatch(/confirmed by Tony\. A second person at .* needs to approve it/);
+  });
+});
+
+describe("the kitchen says no to everything a vendor changed (QA 25/12)", () => {
+  it("nothing left to send: that vendor drops out of the order, so no empty box and no freight", async () => {
+    const { svc, vo, c } = await placed(rw);
+    const line = vo.lines[0];
+    const change = { kind: "price" as const, newPrice: line.price * 2, reason: "Market price" };
+    const input = { ...c, lines: { [line.id]: { qtyConfirmed: line.qtyOrdered, change } } };
+    const confirmed = await svc.confirmVendorOrder(rw.id, vo.id, input, { who: "Office" });
+    expect(confirmed.status).toBe("confirmed_with_changes");
+    await svc.answerChange("saba-rock", vo.id, { lineId: line.id, choice: "dont_send" }, { who: "Chef" });
+    const { order, vendorOrders } = (await svc.getOrder("saba-rock", vo.orderId))!;
+    expect(vendorOrders.find((v) => v.id === vo.id)!.status).toBe("removed");
+    expect(order.events.at(-1)?.text).toMatch(/nothing left to send, .* removed from this order/);
   });
 });

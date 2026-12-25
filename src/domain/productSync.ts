@@ -108,6 +108,45 @@ export function splitForSync(plan: SheetPlan, s = syncSettings): { apply: Pick<S
   };
 }
 
+/** What the sync remembers between mornings (vendor_syncs.kept_ids / sync_out_ids). */
+export interface SyncMemory {
+  /** Products the vendor kept although they're not in their shop: not asked about again. */
+  kept: string[];
+  /** Products the sync itself marked "Out": only these come back in stock by themselves. */
+  syncOut: string[];
+}
+
+/**
+ * Shopify only says "available" or not, so a shop never overrides what the vendor set by hand here (QA 25/12):
+ * - "Running low" set here stays while the shop says available.
+ * - "Out" set here stays until the vendor changes it; an "Out" that came from the shop goes back in stock with it.
+ * - Products the vendor chose to keep are not listed as missing again.
+ * A spreadsheet has its own stock column (with "Low"), so it is followed as it is; only the kept list applies.
+ */
+export function respectVendorChoices(plan: SheetPlan, mem: SyncMemory, kind: SyncKind): { plan: SheetPlan; mem: SyncMemory } {
+  const kept = new Set(mem.kept);
+  const syncOut = new Set(mem.syncOut);
+  const missing = plan.missing.filter((p) => !kept.has(p.id));
+  if (kind !== "shopify") return { plan: { ...plan, missing }, mem: { kept: [...kept], syncOut: [...syncOut] } };
+  const change: Change[] = [];
+  let unchanged = plan.unchanged;
+  for (const c of plan.change) {
+    let after = c.after;
+    const was = c.before.availability;
+    if (after.availability === "out") {
+      if (was !== "out") syncOut.add(c.id); // the shop says sold out
+    } else if (was === "low" || (was === "out" && !syncOut.has(c.id))) {
+      after = { ...after, availability: was }; // set here by hand: kept
+      if (was === "low") syncOut.delete(c.id);
+    } else if (was === "out") syncOut.delete(c.id); // back in stock in the shop
+    const same = (Object.keys(after) as (keyof typeof after)[]).every((k) => after[k] === c.before[k]);
+    if (same) unchanged++;
+    else change.push(after === c.after ? c : { ...c, after });
+  }
+  for (const p of plan.add) if (p.availability === "out") syncOut.add(p.id);
+  return { plan: { ...plan, change, missing, unchanged }, mem: { kept: [...kept], syncOut: [...syncOut] } };
+}
+
 /** "Every morning from 5 am": due when it hasn't run since this morning's start time (Tortola). */
 export function syncDue(lastRunAt: string | null, now: Date, s = syncSettings): boolean {
   const start = tortolaInstant(todayISO(now), s.runFrom).getTime();

@@ -2,7 +2,7 @@
 // in step every morning. Server only. The rules (what goes live by itself, what waits) are in src/domain/productSync.ts;
 // the matching is the products sheet's (planRows / planSheet), so an upload and the sync always agree.
 import { parseCsvTable } from "@/domain/catalogImport";
-import { fromShopifyFeed, safeUrl, sheetDownloadUrl, shopHost, shopifyPageUrl, splitForSync, syncDue, type ShopifyFeedProduct, type SyncKind, type SyncSource } from "@/domain/productSync";
+import { fromShopifyFeed, respectVendorChoices, safeUrl, sheetDownloadUrl, shopHost, shopifyPageUrl, splitForSync, syncDue, type ShopifyFeedProduct, type SyncKind, type SyncSource } from "@/domain/productSync";
 import { syncSettings } from "@/domain/settings";
 import type { Product } from "@/domain/types";
 import { planRows, planSheet, uploadCsv, type Change, type SheetPlan } from "@/domain/vendorSheet";
@@ -27,6 +27,8 @@ export interface SyncState {
   lastMessage: string | null;
   lastCounts: { added: number; changed: number; held: number; missing: number } | null;
   held: Held | null;
+  kept: string[];
+  syncOut: string[];
 }
 
 type Row = Record<string, unknown>;
@@ -41,6 +43,8 @@ const toState = (r: Row): SyncState => ({
   lastMessage: (r.last_message as string | null) ?? null,
   lastCounts: json(r.last_counts),
   held: json(r.held),
+  kept: (r.kept_ids as string[] | null) ?? [],
+  syncOut: (r.sync_out_ids as string[] | null) ?? [],
 });
 
 export async function getSync(sql: Sql, vendorId: string): Promise<SyncState | null> {
@@ -113,11 +117,12 @@ export async function connectSync(sql: Sql, vendor: { id: string; short: string 
   const r = await applyVendorPlan(sql, vendor.id, { add: plan.add, change: plan.change, remove: removeMissing ? plan.missing : [] }, who);
   const counts = { added: r.added, changed: r.changed, held: 0, missing: removeMissing ? 0 : plan.missing.length };
   await sql.query(
-    `insert into vendor_syncs (vendor_id, kind, url, enabled, last_run_at, last_status, last_message, last_counts, held, created_by)
-     values ($1, $2, $3, true, now(), 'ok', null, $4::jsonb, null, $5)
+    `insert into vendor_syncs (vendor_id, kind, url, enabled, last_run_at, last_status, last_message, last_counts, held, created_by, kept_ids, sync_out_ids)
+     values ($1, $2, $3, true, now(), 'ok', null, $4::jsonb, null, $5, $6::text[], '{}')
      on conflict (vendor_id) do update set kind = excluded.kind, url = excluded.url, enabled = true, last_run_at = now(), last_status = 'ok',
-       last_message = null, last_counts = excluded.last_counts, held = null, updated_at = now()`,
-    [vendor.id, src.kind, src.url, JSON.stringify(counts), who.name],
+       last_message = null, last_counts = excluded.last_counts, held = null, kept_ids = excluded.kept_ids, sync_out_ids = '{}', updated_at = now()`,
+    // Products they kept on connecting (not in their shop): not asked about again every morning.
+    [vendor.id, src.kind, src.url, JSON.stringify(counts), who.name, removeMissing ? [] : plan.missing.map((p) => p.id)],
   );
   return { ...r, problems: plan.problems.length };
 }
@@ -128,15 +133,16 @@ export async function runSync(sql: Sql, vendor: { id: string; short: string }, f
   if (!state) throw new Error("This vendor isn't connected");
   try {
     const live = await vendorProducts(sql, vendor.id);
-    const plan = await readPlan(state, live, vendor, fetcher);
+    const read = await readPlan(state, live, vendor, fetcher);
+    const { plan, mem } = respectVendorChoices(read, { kept: state.kept, syncOut: state.syncOut }, state.kind);
     const { apply, held } = splitForSync(plan);
     const r = apply.add.length || apply.change.length ? await applyVendorPlan(sql, vendor.id, apply, syncWho(state.kind)) : { added: 0, changed: 0 };
     const waiting: Held | null = held.change.length || held.missing.length ? { at: now.toISOString(), ...held } : null;
     const counts = { added: r.added, changed: r.changed, held: held.change.length, missing: held.missing.length };
     const msg = plan.problems.length ? `${plan.problems.length} item${plan.problems.length === 1 ? "" : "s"} skipped: ${plan.problems.slice(0, 3).map((p) => p.text).join("; ")}` : null;
     await sql.query(
-      `update vendor_syncs set last_run_at = $2, last_status = 'ok', last_message = $3, last_counts = $4::jsonb, held = $5::jsonb, updated_at = now() where vendor_id = $1`,
-      [vendor.id, now.toISOString(), msg, JSON.stringify(counts), waiting ? JSON.stringify(waiting) : null],
+      `update vendor_syncs set last_run_at = $2, last_status = 'ok', last_message = $3, last_counts = $4::jsonb, held = $5::jsonb, kept_ids = $6::text[], sync_out_ids = $7::text[], updated_at = now() where vendor_id = $1`,
+      [vendor.id, now.toISOString(), msg, JSON.stringify(counts), waiting ? JSON.stringify(waiting) : null, mem.kept, mem.syncOut],
     );
   } catch (e) {
     // Tried today: the next try is tomorrow morning (or "Sync now"). The vendor and the order desk see why.
@@ -156,13 +162,17 @@ export async function applyHeld(sql: Sql, vendorId: string, who: Who, removeMiss
   const ids = new Set(state.held.missing.map((m) => m.id));
   const remove = removeMissing ? (await vendorProducts(sql, vendorId)).filter((p) => ids.has(p.id)) : [];
   const r = await applyVendorPlan(sql, vendorId, { add: [], change: state.held.change, remove }, who);
-  await sql.query("update vendor_syncs set held = null, updated_at = now() where vendor_id = $1", [vendorId]);
+  // Kept (not removed): not asked about again every morning.
+  const kept = removeMissing ? state.kept : [...new Set([...state.kept, ...ids])];
+  await sql.query("update vendor_syncs set held = null, kept_ids = $2::text[], updated_at = now() where vendor_id = $1", [vendorId, kept]);
   return r;
 }
 
 /** Keep the prices as they are here: the held changes are dropped (the next run brings them back if still different). */
 export async function dismissHeld(sql: Sql, vendorId: string) {
-  await sql.query("update vendor_syncs set held = null, updated_at = now() where vendor_id = $1", [vendorId]);
+  const state = await getSync(sql, vendorId);
+  const kept = [...new Set([...(state?.kept ?? []), ...(state?.held?.missing.map((m) => m.id) ?? [])])];
+  await sql.query("update vendor_syncs set held = null, kept_ids = $2::text[], updated_at = now() where vendor_id = $1", [vendorId, kept]);
 }
 
 export async function disconnectSync(sql: Sql, vendorId: string) {
