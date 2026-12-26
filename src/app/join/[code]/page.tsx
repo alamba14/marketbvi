@@ -166,6 +166,7 @@ export default function Join() {
           {state === "joined" ? (
             <Card className="mt-4">
               <p className="font-semibold text-palm">✓ You&rsquo;re in. Opening MarketBVI…</p>
+              <p className="mt-1 text-[14px] text-mist">You stay signed in on this phone. If it asks to save your password, tap Save.</p>
             </Card>
           ) : state === "joining" ? (
             <p className="mt-6 text-center text-mist">Adding you…</p>
@@ -196,7 +197,7 @@ export default function Join() {
             <form onSubmit={createLogin} className="mt-4 space-y-3">
               <p className="font-semibold">Everything&rsquo;s ready. Just choose a password.</p>
               <EmailLine email={form.email} onChange={() => setChangeEmail(true)} />
-              <PasswordField label="Choose a password" auto="new-password" value={form.password} show={showPw} onShow={() => setShowPw(!showPw)} onChange={(password) => setForm({ ...form, password })} hint="At least 8 characters. Next time you sign in with this email and password." />
+              <PasswordField label="Choose a password" auto="new-password" value={form.password} show={showPw} onShow={() => setShowPw(!showPw)} onChange={(password) => setForm({ ...form, password })} hint="At least 8 characters. You stay signed in on this phone, and it can save the password for you." />
               {error && <p className="font-semibold text-coral">{error}</p>}
               <Button size="big" type="submit">Join MarketBVI</Button>
               <p className="text-center text-[13.5px] text-mist">
@@ -293,8 +294,9 @@ function EmailLine({ email, onChange }: { email: string; onChange?: () => void }
           Change
         </button>
       )}
-      {/* For the phone's password manager: the email goes with the password it saves. */}
-      <input type="email" autoComplete="username" value={email} readOnly hidden />
+      {/* For the phone's password manager (iPhone Keychain, Google): the email saved with the password. Not "hidden":
+          Safari skips hidden fields, so it's in the form but off screen. */}
+      <input type="email" name="email" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden="true" className="sr-only" />
     </div>
   );
 }
@@ -306,6 +308,7 @@ function PasswordField(p: { label: string; auto: string; value: string; show: bo
       <div className="mt-1 flex gap-2">
         <input
           type={p.show ? "text" : "password"}
+          name="password"
           autoComplete={p.auto}
           autoFocus
           required

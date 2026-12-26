@@ -13,6 +13,7 @@
 - People and access → "Invite someone (link or QR)": MarketBVI fills in the place, role, their name, email and WhatsApp, then sends a ready message ("Hi Tony, here's your MarketBVI login for Sea World (Packing). Open this link and choose a password…") by WhatsApp to their number, by email, or copies it; the QR is still there for when you're with them.
 - The link opens "Welcome, Tony": their login (email) is filled in, they only choose a password and tap Join (Gmail: Google first, with their address suggested). If that email already has a MarketBVI login: "Welcome back", password, "Sign in and join". "Change" fixes a typo in the email.
 - An invite with an email is for 1 person. Migration 0034 (invites.email). Tests: invites.test.ts.
+- Staying signed in (founder 26/12): sign-ins last 400 days on the phone and refresh by themselves; after joining, the page says so and the phone offers to save the password (Chrome/Android via the browser, iPhone Keychain from the form, whose email field is now readable by Safari). The sign-in screen remembers the last email.
 
 ## Trial readiness after the QA agents (25/12/2026, branch fix/trial-readiness)
 - Two sign-offs: the approver's screen keeps the boxes the first person counted (was reset to 0, so "Approve" never showed). A changed confirmation waiting for the second person stays in "To confirm" (it vanished). The kitchen's history says "Sea World is checking the order: Tony counted it, a second person approves next" (not "packed and confirmed"). Drivers never receive a pending sign-off.
