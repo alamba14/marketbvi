@@ -56,7 +56,7 @@ export async function saveVendor(sql: Sql, input: VendorSetup, isNew: boolean): 
   const vals = [
     v.id, v.name, v.short, v.dropPoints, v.deliveryDays, v.minimumOrder, v.phone || null, v.bankName || null, v.accountLast4 || null,
     v.lateOrders, v.closedOnHolidays, v.orderEmail || null, v.orderCc, v.ownDeliveryEta || null, v.priceListDay ?? null,
-    JSON.stringify(v.customerNumbers ?? {}), !!v.twoPersonConfirm,
+    v.customerNumbers ?? {}, !!v.twoPersonConfirm,
   ];
   if (isNew) {
     const exists = await sql.query("select 1 from vendors where id = $1", [v.id]);

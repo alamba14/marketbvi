@@ -26,6 +26,7 @@ function OrderDetail() {
   const justSent = useSearchParams().get("sent") === "1";
   const session = useSession((s) => s.session)!;
   const propertyId = session.propertyId!;
+  const byTransfer = paySettings.collectBy === "bank_transfer"; // trial: no card charges (founder 11/12)
   const { data, loading } = useRepo(
     (r) => r.getOrder(propertyId, id),
     [propertyId, id],
@@ -249,16 +250,19 @@ function OrderDetail() {
             .map((c) => (
               <Row
                 key={c.id}
-                label={`Extra run to Gun Creek, ${c.deliveryDate ? formatDay(c.deliveryDate) : ""}${c.status === "failed" ? " (card failed)" : ""}`}
+                label={`Extra run to Gun Creek, ${c.deliveryDate ? formatDay(c.deliveryDate) : ""}${c.status === "failed" ? " (card failed)" : c.status === "owed" ? " (to pay by transfer)" : ""}`}
                 value={usd(c.amount)}
               />
             ))}
           <p className="text-[13.5px] text-mist">
             {charges.some((c) => c.orderId === order.id)
               ? ""
-              : "Charged when the vendors confirm. "}
-            Shorts and approved credits adjust the service charge in one refund
-            or top-up per week. Goods are paid to the vendors from your bank on
+              : byTransfer
+                ? "Recorded when the vendors confirm, to pay MarketBVI by bank transfer. "
+                : "Charged when the vendors confirm. "}
+            {byTransfer
+              ? "Shorts and approved credits come off the next transfer."
+              : "Shorts and approved credits adjust the service charge in one refund or top-up per week."} Goods are paid to the vendors from your bank on
             pay day.
           </p>
         </section>

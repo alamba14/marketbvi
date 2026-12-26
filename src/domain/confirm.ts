@@ -3,7 +3,7 @@
 // swap, change a price or offer another day. Every change is shown to the
 // buyer at once and answered in flow 3 (by 3 pm, or the no-answer rule).
 import { qtyUnit } from "./words";
-import { addDays, formatDay, tortolaInstant, weekdayOf, orderDay } from "./dates";
+import { addDays, formatDay, marketClosedOn, tortolaInstant, weekdayOf, orderDay } from "./dates";
 import { confirmSettings, plannerSettings } from "./settings";
 import { finalGoods } from "./answers";
 import { cents, computeCharges, usd } from "./money";
@@ -46,6 +46,14 @@ export function draftConfirmation(vo: VendorOrder): ConfirmInput {
     newDayOffer: vo.newDayOffer,
     vendorNote: vo.vendorNote,
   };
+}
+
+/** What the confirm screen starts with. First confirmation: the vendor counts the boxes (0, not the planner's
+ *  estimate). Waiting for a second sign-off: exactly what the first person sent, boxes included, so the second person
+ *  can approve it as it is (Sea World, 20/12: the boxes were reset to 0 and "Approve" never showed). */
+export function confirmScreenStart(vo: VendorOrder): ConfirmInput {
+  const d = draftConfirmation(vo);
+  return vo.boxesPacked == null && !vo.confirmDraft ? { ...d, boxesPacked: 0, heavyBoxesPacked: 0 } : d;
 }
 
 /** Fill in the implied change: fewer than ordered = short, none = out. */
@@ -101,17 +109,18 @@ export function validateConfirmation(vo: VendorOrder, input: ConfirmInput, vendo
     const d = input.newDayOffer;
     if (d <= vo.shipment.deliveryDate) errors.push("The new day must be after the original day");
     else if (weekdayOf(d) === 0) errors.push("No deliveries on Sunday");
+    else if (marketClosedOn(d)) errors.push(`No deliveries on ${formatDay(d)} (${marketClosedOn(d)})`);
     else if (!vendor.deliveryDays.includes(weekdayOf(d))) errors.push(`${vendor.name} doesn't deliver on ${formatDay(d)}`);
   }
   return errors;
 }
 
-/** Days a vendor can offer instead: the next 6 days it delivers after the original. */
+/** Days a vendor can offer instead: the next days it delivers after the original (never a day MarketBVI is closed, 25–26/12). */
 export function newDayOptions(vo: VendorOrder, vendor: Vendor, count = 4): string[] {
   const out: string[] = [];
   for (let i = 1; out.length < count && i <= 14; i++) {
     const d = addDays(vo.shipment.deliveryDate, i);
-    if (weekdayOf(d) !== 0 && vendor.deliveryDays.includes(weekdayOf(d))) out.push(d);
+    if (weekdayOf(d) !== 0 && !marketClosedOn(d) && vendor.deliveryDays.includes(weekdayOf(d))) out.push(d);
   }
   return out;
 }

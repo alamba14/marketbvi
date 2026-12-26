@@ -27,4 +27,14 @@ describe("direct database access is read-only", () => {
     );
     expect(open).toEqual([]);
   });
+  it("signed in, direct reads never see bank details, order emails, customer numbers or a pending sign-off (QA 25/12, 0033)", async () => {
+    const { sql } = await freshDb();
+    const col = (t: string, c: string) =>
+      sql.query<{ ok: boolean }>("select has_column_privilege('authenticated', $1, $2, 'select') as ok", [`public.${t}`, c]).then((r) => r[0].ok);
+    for (const c of ["account_encrypted", "bank_name", "account_last4", "order_email", "order_cc", "customer_numbers"]) expect([c, await col("vendors", c)]).toEqual([c, false]);
+    expect(await col("vendor_orders", "confirm_draft")).toBe(false);
+    // Everything else still reads as before.
+    expect(await col("vendors", "name")).toBe(true);
+    expect(await col("vendor_orders", "status")).toBe(true);
+  });
 });

@@ -29,6 +29,8 @@ function redactForDriver(vos: VendorOrder[]): VendorOrder[] {
       vendorNote: "",
       note: "",
       confirmedBy: null,
+      // A first sign-off waiting for approval carries swap and price changes: never to the driver.
+      confirmDraft: null,
       checkIn: v.checkIn ? { ...v.checkIn, lines: [], signedBy: "", by: "", tempF: undefined } : v.checkIn,
     }));
 }

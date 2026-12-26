@@ -7,9 +7,16 @@ export const dataSource = (process.env.NEXT_PUBLIC_DATA_SOURCE ?? "mock") as "mo
 /** "How an order moves" walkthrough on the real screens: while it runs, this browser uses the example data
  *  (the demo store, kept in this browser only) instead of the live database. See src/components/demo/tour.ts. */
 export const TOUR_KEY = "mbvi-tour";
+/** Unused this long, the walkthrough is over (QA 25/12: it never ended, and a chef came back to example data). */
+export const TOUR_IDLE_MS = 2 * 60 * 60 * 1000;
 export function inTour(): boolean {
   try {
-    return typeof window !== "undefined" && !!window.localStorage.getItem(TOUR_KEY);
+    if (typeof window === "undefined") return false;
+    const raw = window.localStorage.getItem(TOUR_KEY);
+    if (!raw) return false;
+    const at = (JSON.parse(raw) as { at?: number }).at;
+    // Too old (or saved before the time was kept): live data again; the walkthrough bar gives back their sign-in.
+    return !!at && Date.now() - at <= TOUR_IDLE_MS;
   } catch {
     return false;
   }

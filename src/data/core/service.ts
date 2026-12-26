@@ -6,7 +6,7 @@ import { answerSettings } from "@/domain/settings";
 import { lastCallFor, minimumShortfalls, planOrder, vendorConfirmBy } from "@/domain/planner";
 import { gunCreekShare, usd } from "@/domain/money";
 import { applyConfirmation, confirmStep, proposeConfirmation, changeCount, weighedLines, weighedNote, chargesForVendorOrders, describeChange } from "@/domain/confirm";
-import { answerDeadline, answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, sameDayVendorOrder, ruleName } from "@/domain/answers";
+import { answerDeadline, answerDay, answerLine, applyNineThirtyRule, describeAnswer, describeDayAnswer, elsewhereMinimumShortfall, missingQty, nineThirtyDue, nothingToSend, sameDayVendorOrder, ruleName } from "@/domain/answers";
 import type { CardCharge, CardOnFile, OrderEvent, Problem } from "@/domain/types";
 import { adjustmentsDue, settled, buildPaymentRun, previewDateFor, chargeDue, monthLabel, orderDayCharge, orderDays } from "@/domain/settle";
 import { paySettings, plannerSettings } from "@/domain/settings";
@@ -77,6 +77,9 @@ function attemptCharge(db: DB, ch: CardCharge, at: string): CardCharge {
   };
 }
 
+/** Who the charge lines in the order history are from. Bank-transfer trial: no card is mentioned (QA 25/12). */
+const CHARGES_WHO = paySettings.collectBy === "bank_transfer" ? "MarketBVI · charges" : "MarketBVI · card";
+
 function chargeText(c: CardCharge): string {
   const parts = [c.kind === "transport" ? "" : `service ${usd(c.service)}`, c.gunCreek ? `transport ${usd(c.gunCreek)}` : "", c.freight ? `freight ${usd(c.freight)}` : "", c.cardFee ? `card fee ${usd(c.cardFee)}` : ""].filter(Boolean).join(", ");
   if (c.status === "failed") return `Card charge of ${usd(c.amount)} failed (${c.failReason}). The order still goes out; we retry tomorrow and tell your approver.`;
@@ -99,7 +102,7 @@ function chargeDueOrderDays(db: DB, now: Date): { db: DB; n: number } {
     db = {
       ...db,
       cardCharges: [ch, ...db.cardCharges],
-      orders: db.orders.map((o) => (o.id === day.orderId ? { ...o, events: [...o.events, { at, who: "MarketBVI · card", text: chargeText(ch) }] } : o)),
+      orders: db.orders.map((o) => (o.id === day.orderId ? { ...o, events: [...o.events, { at, who: CHARGES_WHO, text: chargeText(ch) }] } : o)),
     };
     n++;
   }
@@ -258,7 +261,8 @@ const service: MarketService = {
       // First of two sign-offs (the vendor asked for two): kept aside, nothing changes for the kitchen yet.
       const proposed = proposeConfirmation(vo, input, vendor, actor.who, now, weighedLines(products));
       const vendorOrders = db.vendorOrders.map((v) => (v.id === proposed.id ? proposed : v));
-      const text = `${vendor.name}: ${actor.who} packed and confirmed · waiting for a second person at ${vendor.name} to approve`;
+      // Kitchens see this line too, so it says nothing is confirmed yet (QA 25/12: "packed and confirmed" read as done).
+      const text = `${vendor.name} is checking the order: ${actor.who} counted it, a second person at ${vendor.name} approves next`;
       const updated = { ...order, events: [...order.events, { at: now, who: actor.who, text }] };
       await store.commit(db, { ...db, vendorOrders, orders: db.orders.map((o) => (o.id === order.id ? updated : o)) });
       return proposed;
@@ -357,6 +361,12 @@ const service: MarketService = {
       text = `${vendor.name} · ${describeChange(l)} → ${describeAnswer(l)}`;
     }
 
+    // Every line answered and nothing left to send: this vendor drops out of the order (no empty box, no freight).
+    const after = vendorOrders.find((v) => v.id === vo.id)!;
+    if (nothingToSend(after)) {
+      vendorOrders = vendorOrders.map((v) => (v.id === vo.id ? { ...v, status: "removed" as const } : v));
+      text += ` · nothing left to send, ${vendor.name} removed from this order`;
+    }
     // Answered after 3 pm (allowed until the drop, founder 4/12): said so, so the vendor packs the new answer.
     if (Date.parse(at) > answerDeadline(vo).getTime()) text = `Late (after ${friendlyTime(plannerSettings.changesAnswerBy)}): ${text}`;
     const event: OrderEvent = { at, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text };
@@ -376,8 +386,9 @@ const service: MarketService = {
       const vendor = vendors.find((x) => x.id === v.vendorId)!;
       const lines = next.lines.filter((l, i) => l.answer && !v.lines[i].answer).map((l) => `${describeChange(l)} → ${describeAnswer(l)}`);
       if (next.newDayAnswer && !v.newDayAnswer) lines.push(describeDayAnswer(next)!);
-      events.push({ at, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text: `${ruleName()} for ${vendor.name}: ${lines.join("; ")}` });
-      return next;
+      const empty = nothingToSend(next);
+      events.push({ at, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text: `${ruleName()} for ${vendor.name}: ${lines.join("; ")}${empty ? ` · nothing left to send, ${vendor.name} removed from this order` : ""}` });
+      return empty ? { ...next, status: "removed" as const } : next;
     });
     if (!changed) return 0;
     await store.commit(db, { ...db, vendorOrders, orders: db.orders.map((o) => (o.id === orderId ? refreshOrder(o, vendorOrders, events) : o)) });
@@ -797,7 +808,7 @@ const service: MarketService = {
       }
     }
     const order = db.orders.find((o) => o.id === vo.orderId)!;
-    const events = [{ at, ...actorFields(actor), text }, ...(transportEvent ? [{ at, who: "MarketBVI · card", text: transportEvent }] : [])];
+    const events = [{ at, ...actorFields(actor), text }, ...(transportEvent ? [{ at, who: CHARGES_WHO, text: transportEvent }] : [])];
     const orders = db.orders.map((o) => (o.id === order.id ? refreshOrder(o, vendorOrders, events) : o));
     await store.commit(db, { ...db, vendorOrders, orders, cardCharges });
     return moved;

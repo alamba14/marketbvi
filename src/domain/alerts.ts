@@ -140,7 +140,9 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
 
   // Driver: the day's run, once, in the morning before the boxes are dropped (founder, 4/12).
   const today0 = todayISO(now);
-  const run = live.filter((v) => v.shipment.deliveryDate === today0 && v.shipment.route === "speedys_gun_creek" && v.status !== "sent" && !v.checkIn);
+  // Real drivers never see the rehearsal (test) kitchen's or vendor's boxes in their run (same rule as the driver screen).
+  const isTest = (v: VendorOrder) => !!prop(v.propertyId)?.test || !!vendors.find((x) => x.id === v.vendorId)?.test;
+  const run = live.filter((v) => v.shipment.deliveryDate === today0 && v.shipment.route === "speedys_gun_creek" && v.status !== "sent" && !v.checkIn && !isTest(v));
   if (run.length && now < tortolaInstant(today0, speedys.normal.sails)) {
     const lines = [...new Set(run.map((v) => v.propertyId))].map((pid) => {
       const vos = run.filter((v) => v.propertyId === pid);

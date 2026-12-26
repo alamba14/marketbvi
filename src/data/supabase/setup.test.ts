@@ -34,7 +34,10 @@ describe("kitchens and vendors setup on the real database", () => {
       lateOrders: false, closedOnHolidays: false, orderEmail: "", orderCc: [] as string[], ownDeliveryEta: "" };
     await saveVendor(sql, v, true);
     expect((await loadCatalog(sql)).vendors.find((x) => x.id === "island-fish-co")!.lateOrders).toBeUndefined();
-    await saveVendor(sql, { ...v, id: "island-fish-co", deliveryDays: [2, 4], minimumOrder: 200, lateOrders: true, closedOnHolidays: true, orderEmail: "orders@ifc.vg", orderCc: ["boss@ifc.vg"] }, false);
+    await saveVendor(sql, { ...v, id: "island-fish-co", deliveryDays: [2, 4], minimumOrder: 200, lateOrders: true, closedOnHolidays: true, orderEmail: "orders@ifc.vg", orderCc: ["boss@ifc.vg"], customerNumbers: { ikigai: "B179" } }, false);
+    // Saved as a JSON object, not a string holding JSON (QA 25/12).
+    const [cn] = await sql.query<{ t: string }>("select jsonb_typeof(customer_numbers) as t from vendors where id = 'island-fish-co'");
+    expect(cn.t).toBe("object");
     const got = (await loadCatalog(sql)).vendors.find((x) => x.id === "island-fish-co")!;
     expect(got).toMatchObject({ deliveryDays: [2, 4], minimumOrder: 200, accountMasked: "•••• 1234", lateOrders: true, closedOnHolidays: true, orderEmail: "orders@ifc.vg", orderCc: ["boss@ifc.vg"] });
     const rw = (await listSetup(sql)).vendors.find((x) => x.id === "riteway")!;

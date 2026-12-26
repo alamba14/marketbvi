@@ -112,6 +112,13 @@ export function lineToSend(l: OrderLine): { qty: number; price: number; name: st
   return { qty: l.qtyConfirmed, price: l.price, name: l.name, unit: l.unit };
 }
 
+/** All answered and nothing left to send (QA 25/12: the chef declined every line): the vendor sends no box and
+ *  the kitchen pays no freight, so this vendor's part of the order is removed. */
+export function nothingToSend(vo: VendorOrder): boolean {
+  if (vo.status === "sent" || vo.status === "removed" || pendingCount(vo) > 0) return false;
+  return vo.lines.every((l) => lineToSend(l).qty <= 0);
+}
+
 /** Goods value after answers (removed vendors = 0). */
 export function finalGoods(vo: VendorOrder): number {
   if (vo.status === "removed") return 0;

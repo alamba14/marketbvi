@@ -9,6 +9,7 @@ import { tourFor } from "@/domain/tour";
 import type { Role } from "@/domain/types";
 import { Icon } from "../Icon";
 import { cx } from "../ui";
+import { tourExpired } from "@/state/tour";
 import { exitTour, goToStep, screenOf, tourState, type TourState } from "./tour";
 
 const ROLES: Role[] = ["chef", "bartender", "purchasing", "receiver", "accounts", "owner", "vendor_admin", "vendor_staff", "driver", "order_desk"];
@@ -22,7 +23,12 @@ export function TourBar() {
   const [h, setH] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
   const path = usePathname();
-  useEffect(() => setS(tourState()), [path]);
+  useEffect(() => {
+    const t = tourState();
+    // Unused for two hours (or stuck from before): leave it, with the person's own sign-in and data back.
+    if (t && tourExpired(t)) return exitTour();
+    setS(t);
+  }, [path]);
   useEffect(() => {
     if (!bar.current) return;
     const ro = new ResizeObserver(([e]) => setH(e.target.getBoundingClientRect().height));

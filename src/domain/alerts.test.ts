@@ -101,6 +101,19 @@ describe("driver's morning text (founder, 4/12)", () => {
     expect(d.text).toContain("Saba Rock 3 boxes (RiteWay)");
     expect((await due("2026-12-01T12:00:00Z")).some((a) => a.kind === "driver_run")).toBe(false); // once
   });
+
+  it("leaves the rehearsal (test) kitchen's boxes out of the drivers' text", async () => {
+    const vo = (await mockRepo.getVendorOrder("riteway", voId))!;
+    const input = draftConfirmation(vo);
+    input.boxesPacked = 3;
+    vi.setSystemTime(new Date("2026-11-30T20:00:00Z"));
+    await mockRepo.confirmVendorOrder("riteway", voId, input, { who: "RiteWay" });
+    const at = "2026-12-01T11:00:00Z";
+    vi.setSystemTime(new Date(at));
+    const db = await localStore.load();
+    const testKitchens = properties.map((p) => (p.id === "saba-rock" ? { ...p, test: true } : p));
+    expect(alertsDue({ now: new Date(at), ...db, properties: testKitchens, vendors }, new Set()).some((a) => a.kind === "driver_run")).toBe(false);
+  });
 });
 
 describe("phone numbers", () => {

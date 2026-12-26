@@ -34,7 +34,8 @@ export default function VendorOrderPage() {
   const vendor = vendors.find((v) => v.id === vendorId)!;
   const property = props.find((p) => p.id === vo.propertyId);
   const st = vendorStatusLabel[vo.status];
-  const confirming = (vo.status === "sent" || editing) && vo.status !== "removed";
+  // A change waiting for the second sign-off (two-sign-off vendors) opens straight on the confirm screen.
+  const confirming = (vo.status === "sent" || editing || !!vo.confirmDraft) && vo.status !== "removed";
 
   return (
     <Screen className="pb-44">
