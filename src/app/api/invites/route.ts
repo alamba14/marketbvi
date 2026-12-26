@@ -1,4 +1,4 @@
-// QR invites for MarketBVI admins (two-step code). GET → list; POST {role, propertyId?, vendorId?, label?, days?, maxUses?} → create;
+// QR invites for MarketBVI admins (two-step code). GET → list; POST {role, propertyId?, vendorId?, label? (their name), phone?, email?, days?, maxUses?} → create;
 // DELETE ?code= → cancel.
 import { NextResponse, type NextRequest } from "next/server";
 import { createInvite, listInvites, revokeInvite } from "@/data/supabase/invites";
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   const a = await admin();
   if (a.error) return a.error;
   try {
-    const b = (await req.json()) as { role: Role; propertyId?: string; vendorId?: string; label?: string; phone?: string; days?: number; maxUses?: number };
+    const b = (await req.json()) as { role: Role; propertyId?: string; vendorId?: string; label?: string; phone?: string; email?: string; days?: number; maxUses?: number };
     return NextResponse.json({ invite: await createInvite(serverSql(), { ...b, createdBy: a.ctx!.userId }) });
   } catch (e) {
     return fail(e);

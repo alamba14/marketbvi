@@ -443,7 +443,7 @@ export default function Setup() {
       <Link href="/team" className="mt-3.5 inline-flex min-h-11 items-center gap-1 font-semibold text-palm">
         <Icon name="back" size={20} /> Orders
       </Link>
-      <Title sub="Everything from the setup visit. Then invite their people with a QR code.">Kitchens and vendors</Title>
+      <Title sub="Everything from the setup visit. Then invite their people with a link or QR code.">Kitchens and vendors</Title>
       <div className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-white p-1">
         {(["kitchens", "vendors"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={cx("min-h-11 rounded-xl font-semibold", tab === t ? "bg-palm text-white" : "text-palm")}>

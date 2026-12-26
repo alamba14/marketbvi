@@ -21,7 +21,7 @@ describe("QR invites (founder, 4/12)", () => {
   it("a chef invite gives that role at that place, once", async () => {
     const sql = await db();
     const inv = await createInvite(sql, { role: "chef", propertyId: "saba-rock", label: "Chef Marco", createdBy: ADMIN });
-    expect(await inviteInfo(sql, inv.code)).toEqual({ ok: true, role: "chef", place: "Saba Rock" });
+    expect(await inviteInfo(sql, inv.code)).toEqual({ ok: true, role: "chef", place: "Saba Rock", name: "Chef Marco" });
     expect(await redeemInvite(sql, inv.code.toLowerCase(), MARCO)).toEqual({ role: "chef", propertyId: "saba-rock", vendorId: null });
     const [m] = await sql.query<{ role: string; property_id: string }>("select role, property_id from memberships where user_id = $1", [MARCO]);
     expect(m).toEqual({ role: "chef", property_id: "saba-rock" });
@@ -82,5 +82,15 @@ describe("QR invites (founder, 4/12)", () => {
     await sql.query("update invites set expires_at = now() - interval '1 minute' where code = $1", [inv.code]);
     expect(await inviteInfo(sql, inv.code)).toMatchObject({ ok: false });
     await expect(redeemInvite(sql, inv.code, MARCO)).rejects.toThrow("expired");
+  });
+
+  it("a personal link (26/12): name and email filled in, one person; the join page knows if that email already has a login", async () => {
+    const sql = await db();
+    const inv = await createInvite(sql, { role: "vendor_staff", vendorId: "riteway", label: "Tony", email: " Tony@SeaWorldPR.com ", maxUses: 5, createdBy: ADMIN });
+    expect([inv.email, inv.maxUses]).toEqual(["tony@seaworldpr.com", 1]);
+    expect(await inviteInfo(sql, inv.code)).toEqual({ ok: true, role: "vendor_staff", place: "RiteWay", name: "Tony", email: "tony@seaworldpr.com", hasLogin: false });
+    const again = await createInvite(sql, { role: "chef", propertyId: "saba-rock", label: "Marco", email: "m@x.com", createdBy: ADMIN });
+    expect(await inviteInfo(sql, again.code)).toMatchObject({ name: "Marco", email: "m@x.com", hasLogin: true });
+    await expect(createInvite(sql, { role: "chef", propertyId: "saba-rock", email: "not-an-email", createdBy: ADMIN })).rejects.toThrow("Check the email");
   });
 });
