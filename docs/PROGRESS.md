@@ -17,7 +17,7 @@
 - Bank-transfer trial: the kitchen's order page and history no longer mention a card ("Recorded when the vendors confirm, to pay MarketBVI by bank transfer").
 - Product sync: Shopify never overrides "Running low" or "Out" set by hand; an "Out" that came from the shop comes back in stock with it. Products the vendor kept (on connecting, or "keep") aren't asked about every morning.
 - Migration 0033: signed-in direct reads no longer see vendors' bank details, order emails, customer numbers or a pending sign-off (column grants); customer numbers saved as JSON objects (setup saved a JSON string; data fixed); vendor_syncs.kept_ids / sync_out_ids.
-- Trial orders MB-3024, MB-3025, MB-3026 cleared from the live database at the founder's request (25/12), once approved.
+- Trial orders MB-3024, MB-3025, MB-3026 cleared from the live database at the founder's request (26/12). Migration 0033 applied live 26/12.
 ## Vendor journey + onboarding check before Sea World (18/12/2026)
 - Walkthrough as vendor office, step 10 (Pay day) now opens the vendor's own Payments with the month paid on its pay day, so "tap Received" works (was the kitchen's Pay screen).
 - PO number on "Waiting for the kitchen" (Today) and On the way rows; the remittance advice shows the kitchen's PO beside each invoice when it has its own series (IKG-1042).
