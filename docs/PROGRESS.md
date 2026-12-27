@@ -13,6 +13,7 @@
 - People and access → "Invite someone (link or QR)": MarketBVI fills in the place, role, their name, email and WhatsApp, then sends a ready message ("Hi Tony, here's your MarketBVI login for Sea World (Packing). Open this link and choose a password…") by WhatsApp to their number, by email, or copies it; the QR is still there for when you're with them.
 - The link opens "Welcome, Tony": their login (email) is filled in, they only choose a password and tap Join (Gmail: Google first, with their address suggested). If that email already has a MarketBVI login: "Welcome back", password, "Sign in and join". "Change" fixes a typo in the email.
 - An invite with an email is for 1 person. Migration 0034 (invites.email). Tests: invites.test.ts.
+- Fix 27/12: the "already has a login" check read auth.users, which the live server can't read, so every invite with an email failed (shown as "No signal"; Chris at Gourmet Foods). Now checks people; a failed check never blocks the invite; a server error says so instead of "No signal". Test runs it as a role without auth access.
 - Staying signed in (founder 26/12): sign-ins last 400 days on the phone and refresh by themselves; after joining, the page says so and the phone offers to save the password (Chrome/Android via the browser, iPhone Keychain from the form, whose email field is now readable by Safari). The sign-in screen remembers the last email.
 
 ## Trial readiness after the QA agents (25/12/2026, branch fix/trial-readiness)
