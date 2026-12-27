@@ -93,4 +93,20 @@ describe("QR invites (founder, 4/12)", () => {
     expect(await inviteInfo(sql, again.code)).toMatchObject({ name: "Marco", email: "m@x.com", hasLogin: true });
     await expect(createInvite(sql, { role: "chef", propertyId: "saba-rock", email: "not-an-email", createdBy: ADMIN })).rejects.toThrow("Check the email");
   });
+
+  it("works where the server can't read the auth schema, as on the live database (27/12)", async () => {
+    const sql = await db();
+    const inv = await createInvite(sql, { role: "vendor_admin", vendorId: "riteway", label: "Chris", email: "chris@x.com", createdBy: ADMIN });
+    await sql.query("create role no_auth_reader bypassrls");
+    await sql.query("grant execute on all functions in schema public to no_auth_reader");
+    await sql.query("grant usage on schema public to no_auth_reader");
+    await sql.query("grant select on all tables in schema public to no_auth_reader");
+    await sql.query("revoke all on schema auth from no_auth_reader");
+    await sql.query("set role no_auth_reader");
+    try {
+      expect(await inviteInfo(sql, inv.code)).toMatchObject({ ok: true, name: "Chris", email: "chris@x.com", hasLogin: false });
+    } finally {
+      await sql.query("reset role");
+    }
+  });
 });

@@ -98,7 +98,11 @@ export async function inviteInfo(sql: Sql, code: string): Promise<InviteInfo> {
   if (new Date(r.expires_at) < new Date()) return { ok: false, why: "This invite has expired. Ask MarketBVI for a new one." };
   if (r.uses >= r.max_uses) return { ok: false, why: "This invite has already been used. Ask MarketBVI for a new one." };
   const place = r.place ?? (r.role === "driver" ? "the driver's run" : "MarketBVI");
-  const hasLogin = r.email ? (await sql.query("select 1 from auth.users where lower(email) = $1", [r.email])).length > 0 : false;
+  // From people (everyone who has signed in), not auth.users: the live server may not read the auth schema
+  // (27/12: that broke every invite with an email). A failed check never stops the invite: they create a login.
+  const hasLogin = r.email
+    ? await sql.query("select 1 from people where lower(email) = $1", [r.email]).then((x) => x.length > 0, () => false)
+    : false;
   return {
     ok: true,
     role: r.role,

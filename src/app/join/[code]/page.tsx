@@ -45,7 +45,11 @@ export default function Join() {
   useEffect(() => {
     if (dataSource !== "supabase") return;
     fetch(`/api/invites/${encodeURIComponent(code)}`)
-      .then((r) => r.json())
+      .then((r) => {
+        // Our server failed (not their signal): say so, and keep the invite to try again.
+        if (!r.ok && r.status >= 500) throw new Error("server");
+        return r.json();
+      })
       .then((i: Info) => {
         if (!i.ok) localStorage.removeItem(PENDING_INVITE); // never send them back to a dead invite
         setInfo(i);
@@ -55,7 +59,8 @@ export default function Join() {
           if (i.email && !isGoogleMail(i.email)) setOwn(true);
         }
       })
-      .catch(() => {
+      .catch((e: unknown) => {
+        if (e instanceof Error && e.message === "server") return setInfo({ ok: false, why: "Something went wrong on our side. Try the link again in a few minutes, or message MarketBVI below." });
         localStorage.removeItem(PENDING_INVITE);
         setInfo({ ok: false, why: "No signal. Open the link again when you have signal." });
       });
