@@ -23,7 +23,8 @@ export const feeSettings = {
 export const answerSettings: { findElsewhere: boolean } = { findElsewhere: false };
 
 export const plannerSettings = {
-  boxValue: 175, // est. boxes = goods ÷ this, before the vendor counts
+  boxValue: 175, // est. boxes = goods ÷ this, before the vendor counts (everything but wine and spirits)
+  bottlesPerBox: 12, // wine and spirits by the bottle, like a case (founder 28/12: $3,514 of Clase Azul was 21 boxes); a case is a box
   bargeThresholdBoxes: 8, // whole order above this on a barge day → barge vendors go on the barge
   // One standard day for every vendor (founder, 11/12), Monday to Friday, on the weekday before delivery:
   orderCutoff: "10:00", // chefs send by 10 am; the order desk passes each vendor its combined order at 10:30
