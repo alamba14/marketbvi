@@ -69,6 +69,29 @@ export function estimateBoxes(goods: number, s: Settings = plannerSettings): num
   return goods <= 0 ? 0 : Math.max(1, Math.ceil(goods / s.boxValue));
 }
 
+/** What goes in a vendor's boxes, for the estimate before the vendor counts them. */
+export interface BoxMix {
+  /** Goods value of everything except wine and spirits: one box per boxValue. */
+  goods: number;
+  /** Wine and spirits by the bottle (or each): bottlesPerBox to a box. */
+  bottles: number;
+  /** Wine and spirits sold by the case: a box each. */
+  cases: number;
+}
+
+/** Estimated boxes for one vendor (founder 28/12): bottles by count, not by value; everything else by value. */
+export function estimateMixBoxes(m: BoxMix, s: Settings = plannerSettings): number {
+  const n = (m.goods > 0 ? Math.ceil(m.goods / s.boxValue) : 0) + Math.ceil(m.bottles / s.bottlesPerBox) + m.cases;
+  return m.goods > 0 || m.bottles > 0 || m.cases > 0 ? Math.max(1, n) : 0;
+}
+
+/** Wine and spirits are boxed by the bottle; a case is a box of its own. */
+export function addToMix(m: BoxMix, p: { category: string; unit: string; price: number }, qty: number): BoxMix {
+  if (p.category !== "wine_spirits") return { ...m, goods: cents(m.goods + p.price * qty) };
+  if (/^case/i.test(p.unit)) return { ...m, cases: m.cases + Math.ceil(qty) };
+  return { ...m, bottles: m.bottles + qty };
+}
+
 interface PlanInput {
   property: Property;
   vendors: Vendor[];
@@ -92,17 +115,18 @@ export interface Plan {
 
 export function planOrder({ property, vendors, products, lines, requestedDate, settings = plannerSettings, earlier = [], now }: PlanInput): Plan {
   const productById = new Map(products.map((p) => [p.id, p]));
-  const byVendor = new Map<string, { goods: number; heavyLines: number }>();
+  const byVendor = new Map<string, { goods: number; heavyLines: number; mix: BoxMix }>();
   for (const line of lines) {
     const p = productById.get(line.productId);
     if (!p || line.qty <= 0) continue;
-    const v = byVendor.get(p.vendorId) ?? { goods: 0, heavyLines: 0 };
+    const v = byVendor.get(p.vendorId) ?? { goods: 0, heavyLines: 0, mix: { goods: 0, bottles: 0, cases: 0 } };
     v.goods = cents(v.goods + p.price * line.qty);
+    v.mix = addToMix(v.mix, p, line.qty);
     if (p.heavy) v.heavyLines += 1;
     byVendor.set(p.vendorId, v);
   }
 
-  const totalEstBoxes = [...byVendor.values()].reduce((n, v) => n + estimateBoxes(v.goods, settings), 0);
+  const totalEstBoxes = [...byVendor.values()].reduce((n, v) => n + estimateMixBoxes(v.mix, settings), 0);
   const isBargeDay = (iso: string) => property.bargeDays.includes(weekdayOf(iso));
   const useBarge = isBargeDay(requestedDate) && totalEstBoxes > settings.bargeThresholdBoxes;
 
@@ -110,7 +134,7 @@ export function planOrder({ property, vendors, products, lines, requestedDate, s
   for (const vendor of vendors) {
     const v = byVendor.get(vendor.id);
     if (!v) continue;
-    const estBoxes = estimateBoxes(v.goods, settings);
+    const estBoxes = estimateMixBoxes(v.mix, settings);
     const estHeavyBoxes = Math.min(estBoxes, v.heavyLines);
     const canSpeedys = vendor.dropPoints.includes("speedys_road_town");
     const canBarge = vendor.dropPoints.includes("trellis_bay_barge");
