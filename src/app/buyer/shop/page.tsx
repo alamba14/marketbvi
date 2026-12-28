@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 import { GroupHeading, Screen, Stepper, Title, cx } from "@/components/ui";
 import { categoryLabel } from "@/components/labels";
 import { usd } from "@/domain/money";
-import type { Product } from "@/domain/types";
+import type { Category, Product } from "@/domain/types";
 import { useCart, useSession } from "@/state/stores";
 import { useRepo } from "@/state/useRepo";
 import { queryWords, searchWords, wordsMatch } from "@/domain/search";
@@ -39,6 +39,8 @@ export default function Shop() {
   const [q, setQ] = useState("");
   const [vendorFilter, setVendorFilter] = useState<string | "all">("all");
   const [groupBy, setGroupBy] = useState<"vendor" | "category">("category");
+  // Within a chosen vendor, the type of product (founder 28/12: Gourmet Foods alone has 3,000+ products).
+  const [typeFilter, setTypeFilter] = useState<Category | "all">("all");
   // Big catalogs: 30 per group until "Show all" (a search or a chip narrows it anyway).
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const PER_GROUP = 30;
@@ -56,13 +58,24 @@ export default function Shop() {
   // worked out once per catalog; typing stays smooth while the list catches up (useDeferredValue).
   const wordsOf = useMemo(() => new Map(products.map((p) => [p.id, searchWords(p, vendorById.get(p.vendorId)?.name ?? "")])), [products, vendorById]);
   const query = useDeferredValue(q);
-  const byVendor = showMine || groupBy === "vendor";
+  // One vendor chosen (Sort by Vendor): its products are grouped by type, with a row of type chips to narrow them.
+  const oneVendor = !showMine && groupBy === "vendor" && vendorFilter !== "all" ? vendorById.get(vendorFilter) : undefined;
+  const byVendor = showMine || (groupBy === "vendor" && !oneVendor);
+  const vendorTypes = useMemo(() => {
+    if (!oneVendor) return [];
+    const n = new Map<Category, number>();
+    for (const p of products) if (p.vendorId === oneVendor.id) n.set(p.category, (n.get(p.category) ?? 0) + 1);
+    return (Object.keys(categoryLabel) as Category[]).filter((c) => n.has(c)).map((c) => ({ id: c, name: categoryLabel[c], count: n.get(c)! }));
+  }, [oneVendor, products]);
+  const vendorTotal = vendorTypes.reduce((n, t) => n + t.count, 0);
   const { visible, groups } = useMemo(() => {
     const words = queryWords(query);
     const hit = (p: Product) => wordsMatch(wordsOf.get(p.id) ?? [], words);
     const visible = showMine
       ? mine.map((u) => productById.get(u.productId)).filter((p): p is Product => !!p && hit(p))
-      : products.filter((p) => (vendorFilter === "all" || p.vendorId === vendorFilter || p.category === vendorFilter) && hit(p));
+      : products.filter(
+          (p) => (vendorFilter === "all" || p.vendorId === vendorFilter || p.category === vendorFilter) && (!oneVendor || typeFilter === "all" || p.category === typeFilter) && hit(p),
+        );
     const groups = new Map<string, Product[]>();
     for (const p of visible) {
       const key = byVendor ? vendorById.get(p.vendorId)?.name ?? "" : categoryLabel[p.category];
@@ -71,7 +84,7 @@ export default function Shop() {
       else groups.set(key, [p]);
     }
     return { visible, groups };
-  }, [query, wordsOf, showMine, mine, productById, products, vendorFilter, byVendor, vendorById]);
+  }, [query, wordsOf, showMine, mine, productById, products, vendorFilter, byVendor, vendorById, oneVendor, typeFilter]);
 
   // Activity: what people search for, and whether anything came up (nothing found in all products = something
   // kitchens want that no vendor lists). Written down once the words have stayed put for a moment.
@@ -141,13 +154,38 @@ export default function Shop() {
         {[{ id: "all", name: "All" }, ...keys].map((v) => (
           <button
             key={v.id}
-            onClick={() => setVendorFilter(v.id)}
+            onClick={() => {
+              setVendorFilter(v.id);
+              setTypeFilter("all");
+            }}
             className={cx("min-h-11 shrink-0 rounded-full px-3.5 text-[14.5px] font-medium", vendorFilter === v.id ? "bg-ink text-white" : "bg-white")}
           >
             {v.name}
           </button>
         ))}
       </div>
+      {oneVendor && vendorTypes.length > 1 && (
+        <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pt-1 pb-1.5" aria-label={`Types at ${oneVendor.name}`}>
+          {[{ id: "all" as const, name: "All", count: vendorTotal }, ...vendorTypes].map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTypeFilter(t.id)}
+              aria-pressed={typeFilter === t.id}
+              className={cx(
+                "min-h-11 shrink-0 rounded-full px-3.5 text-[14px] font-semibold",
+                typeFilter === t.id ? "bg-palm text-white" : "text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]",
+              )}
+            >
+              {t.name} <span className={cx("font-normal", typeFilter === t.id ? "text-white/80" : "text-mist")}>{t.count.toLocaleString("en-US")}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {oneVendor && (
+        <p className="mt-0.5 text-[13.5px] text-mist">
+          {oneVendor.name} · {oneVendor.minimumOrder ? `${usd(oneVendor.minimumOrder)} minimum` : "No minimum"}
+        </p>
+      )}
       </>
       )}
 
@@ -163,7 +201,7 @@ export default function Shop() {
                   p={p}
                   qty={qtyOf(p.id)}
                   usual={usualOf.get(p.id)}
-                  vendorName={byVendor ? undefined : (vendorById.get(p.vendorId)?.name ?? "")}
+                  vendorName={byVendor || oneVendor ? undefined : (vendorById.get(p.vendorId)?.name ?? "")}
                   showMine={showMine}
                   propertyId={propertyId}
                   setQty={setQty}
