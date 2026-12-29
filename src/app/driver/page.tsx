@@ -48,7 +48,9 @@ export default function Driver() {
   const byProperty = (a: VendorOrder, b: VendorOrder) => propName(a.propertyId).localeCompare(propName(b.propertyId));
   const todays = gc.filter((v) => v.shipment.deliveryDate === day).sort(byProperty);
   const vendorName = (vo: VendorOrder) => vendors.find((v) => v.id === vo.vendorId)?.name ?? "";
-  const last = (vo: VendorOrder) => [...vo.checkpoints].reverse()[0]?.count ?? vo.boxesPacked ?? 0;
+  // Counted when packing (29/12): until the drop, the planner's estimate ("about"), never "0 boxes".
+  const uncounted = (vo: VendorOrder) => vo.boxesPacked == null && vo.checkpoints.length === 0;
+  const last = (vo: VendorOrder) => [...vo.checkpoints].reverse()[0]?.count ?? vo.boxesPacked ?? vo.shipment.estBoxes;
   const cold = (vo: VendorOrder) => vo.lines.some((l) => deliverySettings.coldCategories.includes(products.find((p: Product) => p.id === l.productId)?.category ?? ""));
   // Collect once the boxes are at Speedy's (the ferry is on its way); collecting also marks the ferry as left.
   const toCollect = todays.filter((v) => (nextStage(v) === "departed" || nextStage(v) === "collected") && !waitingIds.has(v.id));
@@ -68,7 +70,12 @@ export default function Driver() {
       ? plannedSailings.backupTrellisBay
       : speedys.normal;
   const totals = (vos: VendorOrder[]) =>
-    [...new Set(vos.map((v) => v.propertyId))].map((pid) => `${propName(pid)} ${plural(vos.filter((v) => v.propertyId === pid).reduce((n, v) => n + last(v), 0), "box", "boxes")}`).join(" · ");
+    [...new Set(vos.map((v) => v.propertyId))]
+      .map((pid) => {
+        const mine = vos.filter((v) => v.propertyId === pid);
+        return `${propName(pid)} ${mine.some(uncounted) ? "about " : ""}${plural(mine.reduce((n, v) => n + last(v), 0), "box", "boxes")}`;
+      })
+      .join(" · ");
 
   return (
     <Screen className="pb-10">
@@ -100,7 +107,7 @@ export default function Driver() {
           <ul className="mt-1 text-[14.5px]">
             {notDropped.map((v) => (
               <li key={v.id}>
-                {propName(v.propertyId)} · {vendorName(v)} · {plural(v.boxesPacked ?? 0, "box", "boxes")}
+                {propName(v.propertyId)} · {vendorName(v)} · {uncounted(v) ? `about ${plural(v.shipment.estBoxes, "box", "boxes")} (counted at the drop)` : plural(v.boxesPacked ?? 0, "box", "boxes")}
                 {cold(v) ? " · cold" : ""}
                 {v.packPhoto && (
                   <details className="mt-1">

@@ -90,7 +90,7 @@ export default function TeamOrders() {
 
   function facts(o: Order, ovos: VendorOrder[], stg: StageKey): [string, string][] {
     const live = ovos.filter((v) => v.status !== "removed");
-    const boxes = live.reduce((n, v) => n + (v.boxesPacked ?? 0), 0);
+    const boxes = live.reduce((n, v) => n + (v.boxesPacked ?? v.shipment.estBoxes), 0);
     const v0 = live[0];
     const isBarge = v0?.shipment.route === "barge";
     const d = o.requestedDate;
