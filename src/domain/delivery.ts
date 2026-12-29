@@ -74,7 +74,8 @@ function checkpoint(vo: VendorOrder, stage: Stage): BoxCheckpoint | undefined {
  * Its chain is complete — no drop, no ferry, no check-in — so it never waits as a task anywhere.
  */
 export function nothingToDeliver(vo: VendorOrder): boolean {
-  return (vo.status === "confirmed" || vo.status === "confirmed_with_changes") && pendingCount(vo) === 0 && packedCount(vo) === 0 && !vo.checkpoints.length;
+  // Not counted yet ("I'll count when I pack", 29/12) is not "nothing": the boxes are counted at the drop.
+  return (vo.status === "confirmed" || vo.status === "confirmed_with_changes") && pendingCount(vo) === 0 && vo.boxesPacked === 0 && !vo.checkpoints.length;
 }
 
 /** The next stage to record, or null when the chain is complete. */
@@ -90,7 +91,7 @@ export function nextStage(vo: VendorOrder): Stage | null {
 
 /** Ready to drop: confirmed, every change answered, not dropped yet. */
 export function canDrop(vo: VendorOrder): boolean {
-  return (vo.status === "confirmed" || vo.status === "confirmed_with_changes") && pendingCount(vo) === 0 && nextStage(vo) === "dropped" && packedCount(vo) > 0;
+  return (vo.status === "confirmed" || vo.status === "confirmed_with_changes") && pendingCount(vo) === 0 && nextStage(vo) === "dropped" && (vo.boxesPacked == null || packedCount(vo) > 0);
 }
 
 /** A drop can be recorded from the order day (the weekday before delivery), never days early. */

@@ -45,7 +45,7 @@ export default function TeamDay() {
   const etaGroups = [...new Set(departed.map((v) => `${v.propertyId}|${v.shipment.route === "barge" ? "barge" : "speedys"}`))];
   const driverOpen = todays.filter((v) => nextStage(v) === "collected" || nextStage(v) === "handed_over");
   const toCheckIn = todays.filter((v) => nextStage(v) === "checked_in" && arrivedAt(v));
-  const lastCount = (v: VendorOrder) => [...v.checkpoints].reverse()[0]?.count ?? v.boxesPacked ?? 0;
+  const lastCount = (v: VendorOrder) => [...v.checkpoints].reverse()[0]?.count ?? v.boxesPacked ?? v.shipment.estBoxes;
 
   return (
     <Screen>
@@ -75,7 +75,7 @@ export default function TeamDay() {
                         {vendorName(vo)} → {propName(vo)}
                       </p>
                       <p className="text-sm text-mist">
-                        {dropPlace(vo)} · {qtyUnit(vo.boxesPacked ?? 0, "box")} packed
+                        {dropPlace(vo)} · {vo.boxesPacked == null ? `about ${qtyUnit(vo.shipment.estBoxes, "box")}, counted at the drop` : `${qtyUnit(vo.boxesPacked, "box")} packed`}
                       </p>
                     </div>
                     {late(vo.shipment.dropBy) ? <Pill tone="coral">Late, was due {friendlyTime(vo.shipment.dropBy)}</Pill> : <Pill>Waiting</Pill>}

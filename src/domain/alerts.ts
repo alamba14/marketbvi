@@ -146,8 +146,10 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
   if (run.length && now < tortolaInstant(today0, speedys.normal.sails)) {
     const lines = [...new Set(run.map((v) => v.propertyId))].map((pid) => {
       const vos = run.filter((v) => v.propertyId === pid);
-      const boxes = vos.reduce((n, v) => n + (v.boxesPacked ?? 0), 0);
-      return `${pName(pid)} ${plural(boxes, "box", "boxes")} (${names(vos.map((v) => vName(v.vendorId)))})`;
+      // Counted when packing (29/12): the estimate until the drop, said as "about".
+      const boxes = vos.reduce((n, v) => n + (v.boxesPacked ?? v.shipment.estBoxes), 0);
+      const about = vos.some((v) => v.boxesPacked == null) ? "about " : "";
+      return `${pName(pid)} ${about}${plural(boxes, "box", "boxes")} (${names(vos.map((v) => vName(v.vendorId)))})`;
     });
     add("driver_run", [`driver_run:${today0}`], { kind: "drivers" },
       `MarketBVI run today: Speedy's ${friendlyTime(speedys.normal.sails)} → Spanish Town ~${friendlyTime(speedys.normal.spanishTown)} → Gun Creek ~${friendlyTime(speedys.normal.gunCreek)}. ${lines.join("; ")}. ${url}/driver`);

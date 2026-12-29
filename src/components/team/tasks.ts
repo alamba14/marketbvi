@@ -80,7 +80,7 @@ export function buildTasks(d: TeamData): Task[] {
   };
   const orderIds = (xs: VendorOrder[]) => [...new Set(xs.map((v) => v.orderId))];
   const forWho = (xs: VendorOrder[]) => [...new Set(xs.map((v) => pName(v.propertyId)))].join(", ");
-  const boxes = (xs: VendorOrder[]) => xs.reduce((n, v) => n + (v.boxesPacked ?? 0), 0);
+  const boxes = (xs: VendorOrder[]) => xs.reduce((n, v) => n + (v.boxesPacked ?? v.shipment.estBoxes), 0);
 
   // 1. Vendors not confirmed: one task per vendor
   for (const [vid, xs] of group(live.filter((v) => v.status === "sent"), (v) => v.vendorId)) {
