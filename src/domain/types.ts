@@ -359,8 +359,8 @@ export interface Problem {
 export interface ConfirmDraft {
   input: {
     lines: Record<string, { qtyConfirmed: number; change: LineChange | null }>;
-    boxesPacked: number;
-    heavyBoxesPacked: number;
+    boxesPacked: number | null; // null: counted at the drop (29/12)
+    heavyBoxesPacked: number | null;
     newDayOffer: string | null;
     vendorNote: string;
   };

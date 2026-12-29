@@ -27,8 +27,9 @@ export interface LineConfirmation {
 
 export interface ConfirmInput {
   lines: Record<string, LineConfirmation>;
-  boxesPacked: number;
-  heavyBoxesPacked: number;
+  /** null = "I'll count when I pack" (founder 29/12): the count at the drop becomes the packed count. */
+  boxesPacked: number | null;
+  heavyBoxesPacked: number | null;
   newDayOffer: string | null;
   vendorNote: string;
   /** Optional photo of the packed boxes (JPEG data URL). */
@@ -53,7 +54,8 @@ export function draftConfirmation(vo: VendorOrder): ConfirmInput {
  *  can approve it as it is (Sea World, 20/12: the boxes were reset to 0 and "Approve" never showed). */
 export function confirmScreenStart(vo: VendorOrder): ConfirmInput {
   const d = draftConfirmation(vo);
-  return vo.boxesPacked == null && !vo.confirmDraft ? { ...d, boxesPacked: 0, heavyBoxesPacked: 0 } : d;
+  // Not counted yet: "I'll count when I pack" (founder 29/12: Gourmet Foods packs the morning after confirming).
+  return vo.boxesPacked == null && !vo.confirmDraft ? { ...d, boxesPacked: null, heavyBoxesPacked: null } : d;
 }
 
 /** Fill in the implied change: fewer than ordered = short, none = out. */
@@ -96,13 +98,17 @@ export function validateConfirmation(vo: VendorOrder, input: ConfirmInput, vendo
     if (c.qtyConfirmed > 0) shipsSomething = true;
   }
 
-  if (shipsSomething) {
-    if (!Number.isInteger(input.boxesPacked) || input.boxesPacked < 1) errors.push("How many boxes did you pack?");
-  } else if (input.boxesPacked !== 0) {
-    errors.push("Nothing ships, so boxes packed should be 0");
-  }
-  if (!Number.isInteger(input.heavyBoxesPacked) || input.heavyBoxesPacked < 0 || input.heavyBoxesPacked > input.boxesPacked) {
-    errors.push("Heavy boxes can't be more than boxes packed");
+  if (input.boxesPacked == null) {
+    // Counted at the drop. Nothing to send needs no count at all.
+    if (input.heavyBoxesPacked != null) errors.push("Count the heavy boxes with the boxes, when you pack");
+  } else {
+    if (shipsSomething) {
+      if (!Number.isInteger(input.boxesPacked) || input.boxesPacked < 1) errors.push("How many boxes did you pack?");
+    } else if (input.boxesPacked !== 0) {
+      errors.push("Nothing ships, so boxes packed should be 0");
+    }
+    const heavy = input.heavyBoxesPacked ?? 0;
+    if (!Number.isInteger(heavy) || heavy < 0 || heavy > input.boxesPacked) errors.push("Heavy boxes can't be more than boxes packed");
   }
 
   if (input.newDayOffer) {
@@ -175,8 +181,9 @@ export function applyConfirmation(vo: VendorOrder, input: ConfirmInput, vendor: 
     ...base,
     ...(photo ? { packPhoto: photo } : {}),
     lines,
-    boxesPacked: input.boxesPacked,
-    heavyBoxesPacked: input.heavyBoxesPacked,
+    // Nothing to send never waits for a count.
+    boxesPacked: input.boxesPacked ?? (lines.some((l) => (l.qtyConfirmed ?? 0) > 0) ? null : 0),
+    heavyBoxesPacked: input.boxesPacked == null ? (lines.some((l) => (l.qtyConfirmed ?? 0) > 0) ? null : 0) : (input.heavyBoxesPacked ?? 0),
     newDayOffer: input.newDayOffer,
     newDayAnswer: input.newDayOffer === vo.newDayOffer ? vo.newDayAnswer : null,
     vendorNote: input.vendorNote.trim(),

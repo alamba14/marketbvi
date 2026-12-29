@@ -55,7 +55,7 @@ describe("two people sign off (Sea World)", () => {
 
   it("the second person's screen starts with what the first sent, boxes included, so it approves as it is", async () => {
     const { svc, vo, c } = await placed(twoStep);
-    expect(confirmScreenStart(vo).boxesPacked).toBe(0); // first confirmation: the vendor counts the boxes
+    expect(confirmScreenStart(vo).boxesPacked).toBeNull(); // first confirmation: "I'll count when I pack" (29/12)
     const proposed = await svc.confirmVendorOrder(rw.id, vo.id, c, { who: "Tony" });
     const start = confirmScreenStart(proposed);
     expect(start.boxesPacked).toBe(2);
