@@ -5,11 +5,11 @@
 import { poNumber } from "./po";
 import { answerDeadline, pendingCount } from "./answers";
 import { addDays, formatDay, formatTime, friendlyTime, todayISO, tortolaInstant, orderDay } from "./dates";
-import { checkInReminderDue, etaMessage, readyToCheckIn } from "./delivery";
+import { canDrop, checkInReminderDue, etaMessage, readyToCheckIn } from "./delivery";
 import { monthLabel, payDateFor, previewDateFor, statementsFor } from "./settle";
 import { usd } from "./money";
 import { alertSettings, plannerSettings, speedys } from "./settings";
-import type { Order, PaymentRun, Problem, Property, Role, Vendor, VendorOrder } from "./types";
+import type { Order, OrderLine, PaymentRun, Problem, Property, Role, Vendor, VendorOrder } from "./types";
 
 export type Audience =
   | { kind: "vendor"; vendorId: string; roles: Role[] }
@@ -17,7 +17,7 @@ export type Audience =
   | { kind: "team" }
   | { kind: "drivers" };
 
-export type AlertKind = "new_order" | "confirm_reminder" | "changes" | "changes_reminder" | "on_the_way" | "at_gun_creek" | "check_in_reminder" | "credit" | "problem" | "pay_day" | "driver_run" | "price_list" | "test";
+export type AlertKind = "new_order" | "confirm_reminder" | "order_placed" | "order_confirmed" | "vendor_late" | "desk_new_order" | "answers" | "drop_reminder" | "not_dropped" | "changes" | "changes_reminder" | "on_the_way" | "at_gun_creek" | "check_in_reminder" | "credit" | "problem" | "pay_day" | "driver_run" | "price_list" | "test";
 
 export interface AlertIntent {
   kind: AlertKind;
@@ -97,6 +97,45 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
     add("confirm_reminder", g.map((v) => `approve:${v.id}:${v.confirmDraft!.at}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
       `MarketBVI: ${names(g.map((v) => `PO ${poNumber(v)} (${pName(v.propertyId)}) confirmed by ${v.confirmDraft!.by}`))}. A second person at ${vName(g[0].vendorId)} needs to approve it before it goes to the kitchen: ${url}/vendor`);
 
+  // Kitchens follow their order (founder 29/12: "the buyer should get the messages that accompany the order").
+  // Placed: everyone who orders at the place (the chef sees the bar's order too).
+  for (const o of orders.filter((o) => fresh(o.placedAt, s.freshHours))) {
+    const mine = live.filter((v) => v.orderId === o.id);
+    if (!mine.length) continue;
+    const first = mine[0];
+    add("order_placed", [`placed:${o.id}`], { kind: "property", propertyId: o.propertyId, roles: ORDERERS },
+      `MarketBVI: ${o.placedBy} placed ${o.id} for ${formatDay(first.shipment.deliveryDate)} with ${names([...new Set(mine.map((v) => vName(v.vendorId)))])}. Vendors confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} on ${formatDay(orderDay(first.shipment.deliveryDate))}: ${url}/buyer/orders/${o.id}`);
+  }
+  // Order desk: every new order from a client, to keep track (founder 29/12). Rehearsal (test) orders left out.
+  for (const o of orders.filter((o) => fresh(o.placedAt, s.freshHours) && !prop(o.propertyId)?.test)) {
+    const mine = live.filter((v) => v.orderId === o.id);
+    if (!mine.length) continue;
+    const goods = mine.reduce((n, v) => n + v.lines.reduce((m, l) => m + l.price * l.qtyOrdered, 0), 0);
+    add("desk_new_order", [`desk_new_order:${o.id}`], { kind: "team" },
+      `MarketBVI: new order ${o.id} from ${pName(o.propertyId)} (${o.placedBy}) for ${formatDay(mine[0].shipment.deliveryDate)}: ${names(mine.map((v) => `${vName(v.vendorId)} ${usd(v.lines.reduce((m, l) => m + l.price * l.qtyOrdered, 0))}`))} (${usd(goods)} in all): ${url}/team`);
+  }
+  // Confirmed as ordered (with changes, the "changes" message goes instead). Says when every vendor has confirmed.
+  const asOrdered = live.filter((v) => v.status !== "sent" && !v.confirmDraft && pendingCount(v) === 0 && fresh(v.confirmedAt ?? undefined, s.freshHours) && !v.lines.some((l) => l.change));
+  for (const g of groupBy(asOrdered.filter((v) => !sent.has(`confirmed:${v.id}:${v.confirmedAt}`)), (v) => v.orderId)) {
+    const all = live.filter((v) => v.orderId === g[0].orderId);
+    const done = all.filter((v) => v.status !== "sent" && !v.confirmDraft).length;
+    const tail = done === all.length ? (all.length === 1 ? "It's confirmed." : `All ${all.length} vendors have confirmed.`) : `${done} of ${all.length} vendors confirmed so far.`;
+    add("order_confirmed", g.map((v) => `confirmed:${v.id}:${v.confirmedAt}`), { kind: "property", propertyId: g[0].propertyId, roles: ORDERERS },
+      `MarketBVI: ${names(g.map((v) => vName(v.vendorId)))} confirmed ${g[0].orderId} for ${formatDay(g[0].shipment.deliveryDate)} as ordered. ${tail}: ${url}/buyer/orders/${g[0].orderId}`);
+  }
+  // Still not confirmed after 1 pm: the kitchen knows, and the order desk calls.
+  const late = live.filter((v) => {
+    if (v.status !== "sent") return false;
+    const by = tortolaInstant(orderDay(v.shipment.deliveryDate), plannerSettings.vendorConfirmBy).getTime();
+    return t >= by + s.vendorLateAfterMin * 60_000 && t < by + 6 * HOUR;
+  });
+  for (const g of groupBy(late, (v) => v.orderId))
+    add("vendor_late", g.map((v) => `late:${v.id}`), { kind: "property", propertyId: g[0].propertyId, roles: ORDERERS },
+      `MarketBVI: ${names(g.map((v) => vName(v.vendorId)))} hasn't confirmed ${g[0].orderId} for ${formatDay(g[0].shipment.deliveryDate)} yet. The order desk is calling: ${url}/buyer/orders/${g[0].orderId}`);
+  if (late.length)
+    add("vendor_late", late.map((v) => `late_desk:${v.id}`), { kind: "team" },
+      `MarketBVI: not confirmed after ${friendlyTime(plannerSettings.vendorConfirmBy)}: ${names(late.map((v) => `${vName(v.vendorId)} PO ${poNumber(v)} (${pName(v.propertyId)})`))}. Call them: ${url}/team`);
+
   // Kitchens: changes to answer (each confirmation once), then the 9 pm reminder per order.
   const withChanges = live.filter((v) => pendingCount(v) > 0 && t < answerDeadline(v).getTime());
   for (const g of groupBy(withChanges.filter((v) => !sent.has(`changes:${v.id}:${v.confirmedAt}`)), (v) => v.orderId)) {
@@ -108,6 +147,36 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
   for (const g of groupBy(lateAnswers, (v) => v.orderId))
     add("changes_reminder", [`changes_reminder:${g[0].orderId}:${g[0].shipment.deliveryDate}`], { kind: "property", propertyId: g[0].propertyId, roles: ORDERERS },
       `MarketBVI reminder: ${plural(g.reduce((n, v) => n + pendingCount(v), 0), "change")} on ${g[0].orderId} still to answer by ${friendlyTime(plannerSettings.changesAnswerBy)}. After that we decide for you: ${url}/buyer/orders/${g[0].orderId}`);
+
+  // Vendors: the kitchen's answers to their changes (or the 3 pm rule's), once all are answered, so they pack the
+  // right thing (founder 29/12). Sent again only if a later confirmation brings new changes and new answers.
+  const answered = live.filter((v) => v.status !== "sent" && pendingCount(v) === 0 && v.lines.some((l) => l.change && l.answer));
+  for (const v of answered) {
+    const lastAt = v.lines.reduce((m, l) => (l.answer && l.answer.at > m ? l.answer.at : m), "");
+    if (!fresh(lastAt, s.freshHours)) continue;
+    const auto = v.lines.some((l) => l.answer?.auto);
+    const what = v.lines.filter((l) => l.change && l.answer).map((l) => `${l.name}: ${packAnswer(l)}`);
+    add("answers", [`answers:${v.id}:${lastAt}`], { kind: "vendor", vendorId: v.vendorId, roles: VENDORS },
+      `MarketBVI: ${auto ? `no answer from ${pName(v.propertyId)} by ${friendlyTime(plannerSettings.changesAnswerBy)}, so the ${friendlyTime(plannerSettings.changesAnswerBy)} rule decided` : `${pName(v.propertyId)} answered your changes`} on PO ${poNumber(v)} for ${formatDay(v.shipment.deliveryDate)}. ${what.join("; ")}. Pack this: ${url}/vendor/orders/${v.id}`);
+  }
+
+  // Vendors, delivery morning: drop by 10:00 at Speedy's (and count the boxes then, if not counted yet).
+  const toDrop = live.filter((v) => v.shipment.deliveryDate === today0Of(now) && v.shipment.dropPoint === "speedys_road_town" && canDrop(v));
+  if (now >= tortolaInstant(today0Of(now), s.dropReminderAt))
+    for (const g of groupBy(toDrop.filter((v) => now < tortolaInstant(v.shipment.deliveryDate, v.shipment.dropBy)), (v) => v.vendorId))
+      add("drop_reminder", g.map((v) => `drop_reminder:${v.id}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
+        `MarketBVI: today, drop ${plural(g.length, "PO")} at Speedy's Road Town by ${friendlyTime(g[0].shipment.dropBy)} for the ${friendlyTime(g[0].shipment.sailing ?? speedys.normal.sails)}: ${names(g.map((v) => `${poNumber(v)} (${pName(v.propertyId)})`))}. Tap Mark as dropped${g.some((v) => v.boxesPacked == null) ? " and count the boxes as you hand them over" : ""}: ${url}/vendor`);
+  // Not dropped by the drop time: the order desk and the vendor, a few minutes after (the ferry won't wait).
+  const notDropped = toDrop.filter((v) => {
+    const by = tortolaInstant(v.shipment.deliveryDate, v.shipment.dropBy).getTime();
+    return t >= by + s.vendorLateAfterMin * 60_000 && t < by + 4 * HOUR;
+  });
+  for (const g of groupBy(notDropped, (v) => v.vendorId))
+    add("not_dropped", g.map((v) => `not_dropped:${v.id}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
+      `MarketBVI: ${plural(g.length, "PO")} not marked dropped at Speedy's yet (${names(g.map((v) => poNumber(v)))}). The ${friendlyTime(g[0].shipment.sailing ?? speedys.normal.sails)} sails soon: drop now, or call us: ${url}/vendor`);
+  if (notDropped.length)
+    add("not_dropped", notDropped.map((v) => `not_dropped_desk:${v.id}`), { kind: "team" },
+      `MarketBVI: not dropped at Speedy's by ${friendlyTime(notDropped[0].shipment.dropBy)}: ${names(notDropped.map((v) => `${vName(v.vendorId)} PO ${poNumber(v)} (${pName(v.propertyId)})`))}. Call them: ${url}/team`);
 
   // Kitchens: boxes on the way (per sailing), at Gun Creek, and check-in reminder.
   const moving = live.filter((v) => !v.checkIn && fresh(lastAt(v, "departed"), s.movingFreshHours) && !sent.has(`on_the_way:${v.id}`));
@@ -197,3 +266,15 @@ export function normalizePhone(raw: string): string | null {
   if (d.length === 11 && d.startsWith("1")) return `+${d}`;
   return null;
 }
+
+/** What the vendor packs for one answered change, in plain words. */
+function packAnswer(l: OrderLine): string {
+  const c = l.change!, a = l.answer!;
+  if (c.kind === "swap") return a.choice === "accept" ? `send the swap (${c.name})` : "don't send the swap";
+  if (c.kind === "price") return a.choice === "accept" ? `send at the new price (${usd(c.newPrice)})` : "don't send it";
+  if (a.choice === "find_elsewhere") return "they'll get it elsewhere, don't send it";
+  if (a.choice === "dont_send") return "don't send it";
+  return c.kind === "out" ? "noted, none to send" : `send what you have (${l.qtyConfirmed ?? 0} ${l.unit})`;
+}
+
+const today0Of = (now: Date) => todayISO(now);

@@ -36,14 +36,17 @@ describe("text alerts on the real database", () => {
     const texts: { to: string; body: string }[] = [];
     const sender: Sender = { async send(to, _c, body) { texts.push({ to, body }); return { id: `SM${texts.length}` }; } };
     const r1 = await runAlerts(sql, catalog, db, at, sender);
-    expect(r1).toEqual({ texts: 1, off: 0, failed: 0 });
-    expect(texts[0].to).toBe("+12843401234"); // Rita (vendor admin with a phone); staff without a phone gets nothing
-    expect(texts[0].body).toContain("new order");
+    // The vendor's new order, and the kitchen's "placed" receipt (29/12).
+    expect(r1).toEqual({ texts: 2, off: 0, failed: 0 });
+    const toVendor = texts.filter((x) => x.body.includes("new order"));
+    expect(toVendor.map((x) => x.to)).toEqual(["+12843401234"]); // Rita (vendor admin with a phone); staff without a phone gets nothing
+    expect(texts.some((x) => x.body.includes("Chef Marco placed"))).toBe(true);
 
     expect(await runAlerts(sql, catalog, db, at, sender)).toEqual({ texts: 0, off: 0, failed: 0 }); // never twice
 
     const log = await sql.query<{ status: string; name: string }>("select status, name from alerts");
-    expect(log).toEqual([{ status: "sent", name: "Rita" }]);
+    expect(log).toContainEqual({ status: "sent", name: "Rita" });
+    expect(log.length).toBe(2);
   });
 
   it("is off until the Twilio keys are there", () => {

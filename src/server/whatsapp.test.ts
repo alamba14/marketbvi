@@ -3,6 +3,7 @@ import { freshDb } from "@/data/supabase/testDb";
 import { setContact } from "@/data/supabase/people";
 import { sendTest, twilioSender, type Sender } from "./alerts";
 import { approvedTemplates, listTemplates, refreshTemplates, setUpTemplates } from "./whatsapp";
+import { WA_TEMPLATES } from "@/domain/whatsapp";
 
 const ME = "00000000-0000-4000-8000-0000000000aa";
 const env = { TWILIO_ACCOUNT_SID: "AC1", TWILIO_AUTH_TOKEN: "t", TWILIO_FROM: "+15550001111", TWILIO_WHATSAPP_FROM: "+14155238886" };
@@ -66,7 +67,7 @@ describe("WhatsApp alerts (9/12)", () => {
         return new Response(JSON.stringify({ whatsapp: url.includes("/HX1/") ? { status: "approved" } : url.includes("/HX2/") ? { status: "rejected", rejection_reason: "Too generic" } : url.includes("/HX3/") ? { status: "unsubmitted", name: "mbvi_changes" } : { status: "received" } }));
       return new Response("{}", { status: 404 });
     });
-    expect(await setUpTemplates(sql, env)).toEqual({ created: 13, errors: [] });
+    expect(await setUpTemplates(sql, env)).toEqual({ created: Object.keys(WA_TEMPLATES).length, errors: [] });
     expect(await setUpTemplates(sql, env)).toEqual({ created: 0, errors: [] }); // nothing twice
     await refreshTemplates(sql, env);
     const list = await listTemplates(sql);
