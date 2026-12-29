@@ -28,6 +28,10 @@ export const WA_TEMPLATES: Record<AlertKind, WaTemplate> = {
   // Kitchens follow their order (29/12).
   order_placed: { name: "mbvi_order_placed", title: "Your MarketBVI order was placed", action: "You can follow it in the app." },
   order_confirmed: { name: "mbvi_order_confirmed", title: "Your MarketBVI order is confirmed", action: "You can follow it in the app." },
+  desk_new_order: { name: "mbvi_desk_new_order", title: "MarketBVI: a new order came in", action: "Follow it on the order desk." },
+  answers: { name: "mbvi_answers", title: "MarketBVI: the kitchen answered your changes", action: "Pack the order as answered." },
+  drop_reminder: { name: "mbvi_drop_reminder", title: "MarketBVI: drop today at Speedy's", action: "Mark the boxes dropped in the app." },
+  not_dropped: { name: "mbvi_not_dropped", title: "MarketBVI: boxes not dropped yet", action: "Please act now." },
   vendor_late: { name: "mbvi_vendor_late", title: "MarketBVI: a vendor hasn't confirmed yet", action: "We'll keep you posted." },
 };
 

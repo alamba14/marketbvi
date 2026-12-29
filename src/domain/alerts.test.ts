@@ -35,7 +35,7 @@ beforeEach(async () => {
 describe("text alerts", () => {
   it("tells the vendor about a new order once, with the link", async () => {
     const all = await due("2026-11-30T13:05:00Z");
-    expect(kinds(all).sort()).toEqual(["new_order", "order_placed"]); // and the kitchen's receipt (29/12)
+    expect(kinds(all).sort()).toEqual(["desk_new_order", "new_order", "order_placed"]); // and the kitchen's receipt, and the order desk (29/12)
     const a = all.find((x) => x.kind === "new_order")!;
     expect(a).toMatchObject({ kind: "new_order", to: { kind: "vendor", vendorId: "riteway" } });
     expect(a.text).toContain(voId);
@@ -166,5 +166,50 @@ describe("the kitchen follows its order (founder 29/12)", () => {
     expect(late.map((a) => a.to.kind).sort()).toEqual(["property", "team"]);
     expect(late.find((a) => a.to.kind === "property")!.text).toContain("hasn't confirmed");
     expect((await due("2026-11-30T17:10:00Z")).filter((a) => a.kind === "vendor_late")).toEqual([]);
+  });
+});
+
+describe("order desk, vendor answers and the drop (founder 29/12)", () => {
+  it("the order desk hears of every new order from a client", async () => {
+    const d = (await due("2026-11-30T13:05:00Z")).find((a) => a.kind === "desk_new_order")!;
+    expect(d.to).toEqual({ kind: "team" });
+    expect(d.text).toMatch(new RegExp(`new order ${orderId} from Saba Rock \\(Chef Marco\\) for Tuesday 01/12: RiteWay \\$`));
+  });
+
+  it("the vendor gets the kitchen's answers to its changes, once, in plain words", async () => {
+    await due("2026-11-30T13:05:00Z");
+    const vo = (await localStore.load()).vendorOrders.find((v) => v.id === voId)!;
+    vi.setSystemTime(new Date("2026-11-30T15:00:00Z"));
+    const input = draftConfirmation(vo);
+    input.lines[vo.lines[0].id] = { qtyConfirmed: 1, change: { kind: "short", reason: "Only 1" } };
+    input.lines[vo.lines[1].id] = { qtyConfirmed: vo.lines[1].qtyOrdered, change: { kind: "price", newPrice: 99, reason: "Market" } };
+    await mockRepo.confirmVendorOrder(vo.vendorId, vo.id, { ...input, boxesPacked: 1, heavyBoxesPacked: 0 }, { who: "Rita" });
+    expect(kinds(await due("2026-11-30T15:05:00Z"))).toContain("changes");
+    vi.setSystemTime(new Date("2026-11-30T16:00:00Z"));
+    await mockRepo.answerChange("saba-rock", vo.id, { lineId: vo.lines[0].id, choice: "fine" }, { who: "Chef Marco" });
+    expect(kinds(await due("2026-11-30T16:05:00Z"))).not.toContain("answers"); // one still to answer
+    await mockRepo.answerChange("saba-rock", vo.id, { lineId: vo.lines[1].id, choice: "dont_send" }, { who: "Chef Marco" });
+    const [a, ...more] = (await due("2026-11-30T16:10:00Z")).filter((x) => x.kind === "answers");
+    expect(more).toEqual([]);
+    expect(a.to).toEqual({ kind: "vendor", vendorId: "riteway", roles: ["vendor_admin", "vendor_staff"] });
+    expect(a.text).toContain("Saba Rock answered your changes");
+    expect(a.text).toContain("send what you have (1");
+    expect(a.text).toContain("don't send it");
+    expect((await due("2026-11-30T16:15:00Z")).filter((x) => x.kind === "answers")).toEqual([]);
+  });
+
+  it("delivery morning: drop reminder at 8:30, then 'not dropped' at 10:05 to the vendor and the order desk", async () => {
+    await due("2026-11-30T13:05:00Z");
+    const vo = (await localStore.load()).vendorOrders.find((v) => v.id === voId)!;
+    vi.setSystemTime(new Date("2026-11-30T15:00:00Z"));
+    await mockRepo.confirmVendorOrder(vo.vendorId, vo.id, { ...draftConfirmation(vo), boxesPacked: null, heavyBoxesPacked: null }, { who: "Rita" });
+    await due("2026-11-30T15:05:00Z");
+    expect(kinds(await due("2026-12-01T12:00:00Z"))).not.toContain("drop_reminder"); // 8:00, too early
+    const r = (await due("2026-12-01T12:31:00Z")).find((x) => x.kind === "drop_reminder")!;
+    expect(r.text).toContain("drop 1 PO at Speedy's Road Town by 10 am for the 10:40 am");
+    expect(r.text).toContain("count the boxes as you hand them over");
+    const late = (await due("2026-12-01T14:05:00Z")).filter((x) => x.kind === "not_dropped");
+    expect(late.map((x) => x.to.kind).sort()).toEqual(["team", "vendor"]);
+    expect((await due("2026-12-01T14:10:00Z")).filter((x) => x.kind === "not_dropped")).toEqual([]);
   });
 });
