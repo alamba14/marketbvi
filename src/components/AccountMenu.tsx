@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { forgetKept } from "@/data/http/keepOnPhone";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { dataSource, inTour, supabaseBrowser } from "@/lib/supabase";
@@ -98,7 +99,10 @@ export function AccountMenu({ label }: { label?: string }) {
             <button
               onClick={async () => {
                 signOut();
-                if (dataSource === "supabase") await (await supabaseBrowser()).auth.signOut();
+                if (dataSource === "supabase") {
+                  await forgetKept(); // the catalog kept on this phone (29/12)
+                  await (await supabaseBrowser()).auth.signOut();
+                }
                 router.push("/");
               }}
               className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 font-semibold text-palm hover:bg-sea"

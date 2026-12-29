@@ -20,8 +20,8 @@ export async function catalogVersion(sql: Sql): Promise<string> {
 
 /** Every property (paused or still setting up ones too: their deliveries and pay day carry on), vendors and products.
  *  Kept in memory on the server and reloaded only when the fingerprint changes. Only placeOrder checks the property's hold. */
-export async function loadCatalogVersioned(sql: Sql): Promise<{ version: string; catalog: Catalog }> {
-  const version = await catalogVersion(sql);
+export async function loadCatalogVersioned(sql: Sql, knownVersion?: string): Promise<{ version: string; catalog: Catalog }> {
+  const version = knownVersion ?? (await catalogVersion(sql));
   if (cached?.version === version) return cached;
   const [p, v, pr] = await Promise.all([
     sql.query("select * from properties order by name"),
