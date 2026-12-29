@@ -446,6 +446,11 @@ const service: MarketService = {
       if (e.stage === "dropped" && !vendors.find((v) => v.id === vo.vendorId)?.test && Date.parse(at) < earliestDrop(vo).getTime())
         throw new Error(`Too early: drops for ${formatDay(vo.shipment.deliveryDate)} are recorded from the day before`);
       let base = vo;
+      // Counted when packing (confirmed without a box count, founder 29/12): the drop count is the packed count.
+      if (e.stage === "dropped" && vo.boxesPacked == null) {
+        base = { ...vo, boxesPacked: e.count, heavyBoxesPacked: Math.min(vo.shipment.estHeavyBoxes, e.count) };
+        push(vo.orderId, `${vendors.find((v) => v.id === vo.vendorId)?.name} packed ${e.count} box${e.count === 1 ? "" : "es"}`);
+      }
       if (e.stage === "collected" && nextStage(vo) === "departed") {
         base = recordCheckpoint(vo, { stage: "departed", count: lastCount(vo), at, by: `${actor.who} (ferry arrived)` }).vo;
         push(vo.orderId, `${vendors.find((v) => v.id === vo.vendorId)?.name}: ferry arrived at Spanish Town (the driver collected before it was marked as left)`);

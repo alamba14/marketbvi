@@ -41,9 +41,16 @@ export function orderDays(vos: VendorOrder[]): OrderDay[] {
 export function chargeDue(day: OrderDay, now: Date): boolean {
   const confirmed = day.vos.filter((v) => v.status !== "sent");
   if (!confirmed.length) return false;
+  // A vendor counting its boxes when it packs (founder 29/12): wait for the count at the drop, so transport and
+  // freight are charged on real boxes. Still not counted once the delivery day is over: charge on the estimate.
+  const uncounted = confirmed.some((v) => v.status !== "removed" && v.boxesPacked == null);
+  if (uncounted && now.getTime() < endOfDeliveryDay(day.deliveryDate)) return false;
   if (confirmed.length === day.vos.length) return true;
   return day.vos.some((v) => now >= answerDeadline(v));
 }
+
+/** Midnight at the end of the delivery day, Tortola time (UTC−4, no daylight saving). */
+const endOfDeliveryDay = (date: string) => Date.parse(`${date}T23:59:59-04:00`);
 
 /** What to charge for an order-day: service + Gun Creek + Speedy's freight + card fee (0 since 8/12), from confirmed vendors. */
 export function orderDayCharge(day: OrderDay, others: VendorOrder[] = []) {

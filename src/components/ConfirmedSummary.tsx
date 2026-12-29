@@ -47,7 +47,7 @@ export function ConfirmedSummary({ vo }: { vo: VendorOrder }) {
           </li>
         )}
       </ul>
-      <Row label="Boxes packed" value={`${vo.boxesPacked}${vo.heavyBoxesPacked ? ` (${vo.heavyBoxesPacked} heavy)` : ""}`} />
+      <Row label="Boxes packed" value={vo.boxesPacked == null ? `Counted at the drop (estimate ${vo.shipment.estBoxes})` : `${vo.boxesPacked}${vo.heavyBoxesPacked ? ` (${vo.heavyBoxesPacked} heavy)` : ""}`} />
       <Row strong label="Value to send" value={usd(finalGoods(vo))} />
       {vo.vendorNote && <p className="mt-1 rounded-lg bg-sand/60 px-3 py-2 text-sm">Your note: {vo.vendorNote}</p>}
     </Card>

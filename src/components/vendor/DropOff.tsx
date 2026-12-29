@@ -23,6 +23,7 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const packed = vo.boxesPacked ?? 0;
+  const countNow = vo.boxesPacked == null; // confirmed with "I'll count when I pack" (29/12)
   const barge = vo.shipment.route === "barge";
   const own = vo.shipment.route === "vendor_delivers";
   const dropped = vo.checkpoints.some((c) => c.stage === "dropped");
@@ -42,7 +43,7 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
     try {
       if (!receiver.trim()) throw new Error(own ? "Name of the boat captain or receiver who took the boxes" : barge ? "Name of the barge receiver who countersigns" : "Name of the Speedy's clerk");
       if (!photo) throw new Error("Take a photo of the boxes at the drop");
-      if (count === 0) throw new Error(`Count the boxes as you hand them over (you packed ${packed}).`);
+      if (count === 0) throw new Error(countNow ? "How many boxes did you pack? Count them as you hand them over." : `Count the boxes as you hand them over (you packed ${packed}).`);
       await getRepo().recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count, receiver, photo }], actor, { vendorId: vo.vendorId });
       setOpen(false);
     } catch (e) {
@@ -60,9 +61,11 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
         {vo.shipment.sailing && ` · ${friendlyTime(vo.shipment.sailing)} sailing`}
       </p>
       <p className="text-sm text-mist">
-        You packed {packed} box{packed === 1 ? "" : "es"}. Label: {boxLabel(vo, propertyName, 1, packed)}…
+        {countNow
+          ? `Count the boxes as you hand them over: that's the number packed (our estimate was ${vo.shipment.estBoxes}). Label each "${boxLabel(vo, propertyName, 1, Math.max(count, 1))}" and so on.`
+          : `You packed ${packed} box${packed === 1 ? "" : "es"}. Label: ${boxLabel(vo, propertyName, 1, packed)}…`}
       </p>
-      <BoxChain vo={vo} />
+      {!countNow && <BoxChain vo={vo} />}
 
       {vo.checkIn ? (
         <p className="mt-3 text-sm font-semibold text-palm">✓ Delivered and checked in.</p>

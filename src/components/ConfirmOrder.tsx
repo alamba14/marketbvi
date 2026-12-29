@@ -209,8 +209,41 @@ export function ConfirmOrder({
       </Card>
 
       <Card className="mt-3">
-        <h2 className="text-lg font-bold">Boxes packed</h2>
-        <p className="text-sm text-mist">
+        <h2 className="text-lg font-bold">Boxes</h2>
+        {/* Founder 29/12: vendors that pack the next morning don't know the count at 1 pm. They count at the drop. */}
+        <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-sea p-1" role="radiogroup" aria-label="When you count the boxes">
+          {([
+            [true, "I'll count when I pack"],
+            [false, "Count now"],
+          ] as const).map(([later, label]) => {
+            const on = (input.boxesPacked == null) === later;
+            return (
+              <button
+                key={label}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() =>
+                  setInput((s) =>
+                    later
+                      ? { ...s, boxesPacked: null, heavyBoxesPacked: null }
+                      : { ...s, boxesPacked: vo.boxesPacked ?? vo.shipment.estBoxes, heavyBoxesPacked: vo.heavyBoxesPacked ?? vo.shipment.estHeavyBoxes },
+                  )
+                }
+                className={cx("min-h-11 rounded-lg text-[14.5px] font-semibold", on ? "bg-palm text-white" : "text-palm")}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {input.boxesPacked == null ? (
+          <p className="mt-2 text-sm text-mist">
+            Enter the number of boxes when you mark them dropped at Speedy&rsquo;s. Until then {propertyName} sees our estimate: {vo.shipment.estBoxes} box{vo.shipment.estBoxes === 1 ? "" : "es"}.
+          </p>
+        ) : (
+        <>
+        <p className="mt-2 text-sm text-mist">
           Count every box and cooler. This number is checked again at{" "}
           {vo.shipment.route === "barge"
             ? "the barge dock and the kitchen."
@@ -231,7 +264,7 @@ export function ConfirmOrder({
               setInput((s) => ({
                 ...s,
                 boxesPacked: b,
-                heavyBoxesPacked: Math.min(s.heavyBoxesPacked, b),
+                heavyBoxesPacked: Math.min(s.heavyBoxesPacked ?? 0, b),
               }))
             }
           />
@@ -241,12 +274,12 @@ export function ConfirmOrder({
             <span>
               <span className="font-semibold">Of which heavy</span>
               <span className="block text-xs text-mist">
-                Over Speedy&rsquo;s heavy limit
+                Fish boxes and very big boxes (not drinks)
               </span>
             </span>
             <Stepper
               zeroAsAdd={false}
-              value={input.heavyBoxesPacked}
+              value={input.heavyBoxesPacked ?? 0}
               max={input.boxesPacked}
               unit="heavy"
               onChange={(h) => setInput((s) => ({ ...s, heavyBoxesPacked: h }))}
@@ -262,12 +295,14 @@ export function ConfirmOrder({
               {Array.from(
                 { length: Math.min(input.boxesPacked, 12) },
                 (_, i) => (
-                  <li key={i}>{boxLabel(vo, propertyName, i + 1, input.boxesPacked)}</li>
+                  <li key={i}>{boxLabel(vo, propertyName, i + 1, input.boxesPacked!)}</li>
                 ),
               )}
               {input.boxesPacked > 12 && <li>…</li>}
             </ul>
           </details>
+        )}
+        </>
         )}
         <div className="mt-4">
           <PhotoInput
