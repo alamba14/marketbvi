@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createMarketService } from "@/data/core/service";
 import { mockProcessor } from "@/data/mock/cardProcessor";
-import { loadCatalogVersioned } from "@/data/supabase/catalog";
+import { catalogVersion, loadCatalogVersioned } from "@/data/supabase/catalog";
 import { pgStore } from "@/data/supabase/pgStore";
 import { getCtx } from "@/server/context";
 import { holdConnection, serverSql } from "@/server/db";
@@ -25,16 +25,18 @@ async function answer(req: Request, { params }: { params: Promise<{ method: stri
   try {
     const sql = serverSql();
     // Who is calling and the catalog are independent: fetch both at once.
-    const [ctx, body, cat] = await Promise.all([
+    const [ctx, body, catVersion] = await Promise.all([
       getCtx(serverSql),
       req.json().catch(() => ({})) as Promise<{ args?: unknown[]; known?: string }>,
-      loadCatalogVersioned(sql),
+      catalogVersion(sql),
     ]);
     if (!ctx) return NextResponse.json({ error: "Please sign in" }, { status: 401 });
     // Catalog lists depend only on the catalog, the user and the arguments: if the browser already has this
-    // version, don't send ~3 MB of products again (the browser re-asks every 15 s).
-    const version = catalogReads.has(method) ? `${cat.version}|${ctx.userId}` : undefined;
+    // version, don't send ~3 MB of products again (the browser re-asks every 15 s, and keeps it between visits).
+    // Answered from the version alone: a fresh server doesn't load 10,000 products just to say "unchanged" (29/12).
+    const version = catalogReads.has(method) ? `${catVersion}|${ctx.userId}` : undefined;
     if (version && body.known === version) return NextResponse.json({ unchanged: true });
+    const cat = await loadCatalogVersioned(sql, catVersion);
     // Card processor not chosen yet (payment link or US-bank processor): the mock stands in on staging.
     const svc = createMarketService(pgStore(sql), cat.catalog, mockProcessor);
     const result = await handle(svc, ctx, method, Array.isArray(body.args) ? body.args : []);

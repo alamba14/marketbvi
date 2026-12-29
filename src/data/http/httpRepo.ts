@@ -1,7 +1,8 @@
 // Browser MarketRepo for the real database: every call goes to /api/repo/<method>, where the server
 // checks who you are and what you may do. Lists refresh after your own changes and every 15 s.
 import type { MarketRepo } from "../repo";
-import { isRead } from "./cacheable";
+import { catalogReads, isRead } from "./cacheable";
+import { readKept, writeKept } from "./keepOnPhone";
 
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -15,6 +16,12 @@ const kept = new Map<string, { version: string; result: unknown }>();
 const pending = new Map<string, Promise<unknown>>();
 
 async function send(method: string, args: unknown[], key: string): Promise<unknown> {
+  // Catalog lists: first call of this visit, use what the phone kept last time (29/12, speed).
+  const onPhone = catalogReads.has(method) && !key.endsWith("#retry");
+  if (onPhone && !kept.has(key)) {
+    const k = await readKept(key);
+    if (k) kept.set(key, k);
+  }
   const known = kept.get(key)?.version;
   const res = await fetch(`/api/repo/${method}`, {
     method: "POST",
@@ -27,7 +34,10 @@ async function send(method: string, args: unknown[], key: string): Promise<unkno
   if (!res.ok) throw new Error(body.error ?? "Something went wrong");
   if (body.unchanged && kept.has(key)) return kept.get(key)!.result;
   if (body.unchanged) return send(method, args, `${key}#retry`); // nothing kept after all: ask again in full
-  if (body.version) kept.set(key, { version: body.version, result: body.result });
+  if (body.version) {
+    kept.set(key, { version: body.version, result: body.result });
+    if (onPhone) void writeKept(key, { version: body.version, result: body.result });
+  }
   return body.result;
 }
 
