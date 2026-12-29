@@ -34,8 +34,9 @@ beforeEach(async () => {
 
 describe("text alerts", () => {
   it("tells the vendor about a new order once, with the link", async () => {
-    const [a, ...rest] = await due("2026-11-30T13:05:00Z");
-    expect(rest).toEqual([]);
+    const all = await due("2026-11-30T13:05:00Z");
+    expect(kinds(all).sort()).toEqual(["new_order", "order_placed"]); // and the kitchen's receipt (29/12)
+    const a = all.find((x) => x.kind === "new_order")!;
     expect(a).toMatchObject({ kind: "new_order", to: { kind: "vendor", vendorId: "riteway" } });
     expect(a.text).toContain(voId);
     expect(a.text).toContain("marketbvi.vercel.app/vendor");
@@ -141,5 +142,29 @@ describe("weekly price-list reminders (founder, 15/12)", () => {
   it("not on other days, and not for vendors without a weekly list", () => {
     expect(due("2026-12-22T12:05:00Z")).toEqual([]); // Tuesday
     expect(alertsDue({ now: new Date("2026-12-21T12:05:00Z"), orders: [], vendorOrders: [], problems: [], payRuns: [], properties: [], vendors: [{ ...fish, priceListDay: undefined }] }, new Set()).filter((a) => a.kind === "price_list")).toEqual([]);
+  });
+});
+
+describe("the kitchen follows its order (founder 29/12)", () => {
+  it("placed → each vendor confirming as ordered → all confirmed; once each", async () => {
+    const placed = (await due("2026-11-30T13:05:00Z")).find((a) => a.kind === "order_placed")!;
+    expect(placed.to).toEqual({ kind: "property", propertyId: "saba-rock", roles: ["chef", "bartender", "purchasing", "owner"] });
+    expect(placed.text).toContain(`Chef Marco placed ${orderId}`);
+    expect(placed.text).toContain("Vendors confirm by 1 pm");
+    const vo = (await localStore.load()).vendorOrders.find((v) => v.id === voId)!;
+    vi.setSystemTime(new Date("2026-11-30T15:00:00Z"));
+    await mockRepo.confirmVendorOrder(vo.vendorId, vo.id, { ...draftConfirmation(vo), boxesPacked: 1, heavyBoxesPacked: 0 }, { who: "Rita" });
+    const conf = (await due("2026-11-30T15:05:00Z")).filter((a) => a.kind === "order_confirmed");
+    expect(conf.length).toBe(1);
+    expect(conf[0].text).toMatch(/RiteWay confirmed .* as ordered\. (It's confirmed|All \d vendors have confirmed|\d of \d vendors confirmed so far)\./);
+    expect((await due("2026-11-30T15:10:00Z")).filter((a) => a.kind === "order_confirmed")).toEqual([]);
+  });
+
+  it("a vendor still not confirmed at 1:05 pm: the kitchen and the order desk are told, once", async () => {
+    await due("2026-11-30T13:05:00Z");
+    const late = (await due("2026-11-30T17:05:00Z")).filter((a) => a.kind === "vendor_late"); // Mon 1:05 pm, for Tuesday
+    expect(late.map((a) => a.to.kind).sort()).toEqual(["property", "team"]);
+    expect(late.find((a) => a.to.kind === "property")!.text).toContain("hasn't confirmed");
+    expect((await due("2026-11-30T17:10:00Z")).filter((a) => a.kind === "vendor_late")).toEqual([]);
   });
 });

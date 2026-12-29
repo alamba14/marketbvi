@@ -175,6 +175,7 @@ export const alertSettings = {
   awakeFrom: "06:30",
   awakeTo: "21:45",
   vendorReminderBeforeMin: 60, // "confirm by 1 pm" reminder at 12 pm
+  vendorLateAfterMin: 5, // a vendor still not confirmed this long after 1 pm: the kitchen and the order desk are told (29/12)
   chefReminderBeforeMin: 30, // "answer by 3 pm" reminder at 2:30 pm
   freshHours: 24, // a new order / problem / credit older than this is not texted any more
   movingFreshHours: 6, // "on the way" / "at Gun Creek" texts only while it's happening

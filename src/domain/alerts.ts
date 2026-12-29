@@ -17,7 +17,7 @@ export type Audience =
   | { kind: "team" }
   | { kind: "drivers" };
 
-export type AlertKind = "new_order" | "confirm_reminder" | "changes" | "changes_reminder" | "on_the_way" | "at_gun_creek" | "check_in_reminder" | "credit" | "problem" | "pay_day" | "driver_run" | "price_list" | "test";
+export type AlertKind = "new_order" | "confirm_reminder" | "order_placed" | "order_confirmed" | "vendor_late" | "changes" | "changes_reminder" | "on_the_way" | "at_gun_creek" | "check_in_reminder" | "credit" | "problem" | "pay_day" | "driver_run" | "price_list" | "test";
 
 export interface AlertIntent {
   kind: AlertKind;
@@ -96,6 +96,37 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
   for (const g of groupBy(toApprove, (v) => v.vendorId))
     add("confirm_reminder", g.map((v) => `approve:${v.id}:${v.confirmDraft!.at}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
       `MarketBVI: ${names(g.map((v) => `PO ${poNumber(v)} (${pName(v.propertyId)}) confirmed by ${v.confirmDraft!.by}`))}. A second person at ${vName(g[0].vendorId)} needs to approve it before it goes to the kitchen: ${url}/vendor`);
+
+  // Kitchens follow their order (founder 29/12: "the buyer should get the messages that accompany the order").
+  // Placed: everyone who orders at the place (the chef sees the bar's order too).
+  for (const o of orders.filter((o) => fresh(o.placedAt, s.freshHours))) {
+    const mine = live.filter((v) => v.orderId === o.id);
+    if (!mine.length) continue;
+    const first = mine[0];
+    add("order_placed", [`placed:${o.id}`], { kind: "property", propertyId: o.propertyId, roles: ORDERERS },
+      `MarketBVI: ${o.placedBy} placed ${o.id} for ${formatDay(first.shipment.deliveryDate)} with ${names([...new Set(mine.map((v) => vName(v.vendorId)))])}. Vendors confirm by ${friendlyTime(plannerSettings.vendorConfirmBy)} on ${formatDay(orderDay(first.shipment.deliveryDate))}: ${url}/buyer/orders/${o.id}`);
+  }
+  // Confirmed as ordered (with changes, the "changes" message goes instead). Says when every vendor has confirmed.
+  const asOrdered = live.filter((v) => v.status !== "sent" && !v.confirmDraft && pendingCount(v) === 0 && fresh(v.confirmedAt ?? undefined, s.freshHours) && !v.lines.some((l) => l.change));
+  for (const g of groupBy(asOrdered.filter((v) => !sent.has(`confirmed:${v.id}:${v.confirmedAt}`)), (v) => v.orderId)) {
+    const all = live.filter((v) => v.orderId === g[0].orderId);
+    const done = all.filter((v) => v.status !== "sent" && !v.confirmDraft).length;
+    const tail = done === all.length ? (all.length === 1 ? "It's confirmed." : `All ${all.length} vendors have confirmed.`) : `${done} of ${all.length} vendors confirmed so far.`;
+    add("order_confirmed", g.map((v) => `confirmed:${v.id}:${v.confirmedAt}`), { kind: "property", propertyId: g[0].propertyId, roles: ORDERERS },
+      `MarketBVI: ${names(g.map((v) => vName(v.vendorId)))} confirmed ${g[0].orderId} for ${formatDay(g[0].shipment.deliveryDate)} as ordered. ${tail}: ${url}/buyer/orders/${g[0].orderId}`);
+  }
+  // Still not confirmed after 1 pm: the kitchen knows, and the order desk calls.
+  const late = live.filter((v) => {
+    if (v.status !== "sent") return false;
+    const by = tortolaInstant(orderDay(v.shipment.deliveryDate), plannerSettings.vendorConfirmBy).getTime();
+    return t >= by + s.vendorLateAfterMin * 60_000 && t < by + 6 * HOUR;
+  });
+  for (const g of groupBy(late, (v) => v.orderId))
+    add("vendor_late", g.map((v) => `late:${v.id}`), { kind: "property", propertyId: g[0].propertyId, roles: ORDERERS },
+      `MarketBVI: ${names(g.map((v) => vName(v.vendorId)))} hasn't confirmed ${g[0].orderId} for ${formatDay(g[0].shipment.deliveryDate)} yet. The order desk is calling: ${url}/buyer/orders/${g[0].orderId}`);
+  if (late.length)
+    add("vendor_late", late.map((v) => `late_desk:${v.id}`), { kind: "team" },
+      `MarketBVI: not confirmed after ${friendlyTime(plannerSettings.vendorConfirmBy)}: ${names(late.map((v) => `${vName(v.vendorId)} PO ${poNumber(v)} (${pName(v.propertyId)})`))}. Call them: ${url}/team`);
 
   // Kitchens: changes to answer (each confirmation once), then the 9 pm reminder per order.
   const withChanges = live.filter((v) => pendingCount(v) > 0 && t < answerDeadline(v).getTime());

@@ -14,6 +14,9 @@ export interface WaTemplate {
 export const WA_TEMPLATES: Record<AlertKind, WaTemplate> = {
   new_order: { name: "mbvi_new_order", title: "New MarketBVI order", action: "Please open the order and confirm it." },
   confirm_reminder: { name: "mbvi_confirm_reminder", title: "MarketBVI reminder: orders to confirm", action: "Please confirm before the deadline." },
+  order_placed: { name: "mbvi_order_placed", title: "Your MarketBVI order was placed", action: "You can follow it in the app." },
+  order_confirmed: { name: "mbvi_order_confirmed", title: "Your MarketBVI order is confirmed", action: "You can follow it in the app." },
+  vendor_late: { name: "mbvi_vendor_late", title: "MarketBVI: a vendor hasn't confirmed yet", action: "We'll keep you posted." },
   changes: { name: "mbvi_changes", title: "Your vendor changed your MarketBVI order", action: "Please answer the changes." },
   changes_reminder: { name: "mbvi_changes_reminder", title: "MarketBVI reminder: changes to answer", action: "Please answer before the deadline." },
   on_the_way: { name: "mbvi_on_the_way", title: "Your MarketBVI delivery is on the way", action: "You can follow it in the app." },
