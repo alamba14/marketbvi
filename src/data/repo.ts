@@ -24,6 +24,8 @@ export interface CheckpointEntry {
   vendorOrderId: string;
   stage: Exclude<Stage, "packed" | "checked_in">;
   count: number;
+  /** At the drop of an order counted when packing: how many of the boxes are heavy (29/12). */
+  heavy?: number;
   receiver?: string;
   photo?: string;
   tempF?: number;

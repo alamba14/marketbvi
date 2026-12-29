@@ -105,7 +105,7 @@ export default function TeamOrders() {
         return [["To answer", `${n} change${n > 1 ? "s" : ""}`], ["Answer by", `${friendlyTime(plannerSettings.changesAnswerBy)} ${formatDay(orderDay(d))}`], ["No answer", ruleName()]];
       }
       case "pack":
-        return [["Drop at", isBarge ? "Trellis Bay" : "Speedy's RT"], ["Drop by", isBarge ? barge.dropBy : speedys.normal.dropBy], ["Boxes", boxes ? String(boxes) : "Not counted"]];
+        return [["Drop at", isBarge ? "Trellis Bay" : "Speedy's RT"], ["Drop by", isBarge ? barge.dropBy : speedys.normal.dropBy], ["Boxes", live.some((v) => v.boxesPacked == null) ? `About ${boxes} (counted at the drop)` : boxes ? String(boxes) : "Not counted"]];
       case "depart":
         return [["Leaves", isBarge ? `About ${barge.departs}` : speedys.normal.sails], ["Boxes", String(boxes)], ["ETA sent", o.events.some((e) => e.text.startsWith("ETA")) ? "Yes" : "When it leaves"]];
       case "arrive":

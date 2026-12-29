@@ -24,6 +24,7 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
   const [saving, setSaving] = useState(false);
   const packed = vo.boxesPacked ?? 0;
   const countNow = vo.boxesPacked == null; // confirmed with "I'll count when I pack" (29/12)
+  const [heavy, setHeavy] = useState(0);
   const barge = vo.shipment.route === "barge";
   const own = vo.shipment.route === "vendor_delivers";
   const dropped = vo.checkpoints.some((c) => c.stage === "dropped");
@@ -44,7 +45,7 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
       if (!receiver.trim()) throw new Error(own ? "Name of the boat captain or receiver who took the boxes" : barge ? "Name of the barge receiver who countersigns" : "Name of the Speedy's clerk");
       if (!photo) throw new Error("Take a photo of the boxes at the drop");
       if (count === 0) throw new Error(countNow ? "How many boxes did you pack? Count them as you hand them over." : `Count the boxes as you hand them over (you packed ${packed}).`);
-      await getRepo().recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count, receiver, photo }], actor, { vendorId: vo.vendorId });
+      await getRepo().recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count, receiver, photo, ...(countNow ? { heavy: Math.min(heavy, count) } : {}) }], actor, { vendorId: vo.vendorId });
       setOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
@@ -82,9 +83,17 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
       ) : (
         <div className="mt-4 space-y-4">
           <div>
-            <p className="mb-2 font-semibold">Count the boxes again as you hand them over</p>
-            <BigCounter value={count} onChange={setCount} expected={packed} />
-            {count !== packed && count > 0 && <p className="mt-1 text-sm text-coral">That&rsquo;s not {packed}. You can still save — the order desk will check it with you.</p>}
+            <p className="mb-2 font-semibold">{countNow ? "Count the boxes as you hand them over" : "Count the boxes again as you hand them over"}</p>
+            <BigCounter value={count} onChange={setCount} expected={countNow ? undefined : packed} />
+            {!countNow && count !== packed && count > 0 && <p className="mt-1 text-sm text-coral">That&rsquo;s not {packed}. You can still save — the order desk will check it with you.</p>}
+            {countNow && (vo.shipment.route === "speedys_gun_creek" || vo.shipment.route === "speedys_spanish_town") && (
+              <div className="mt-3">
+                <p className="mb-2 font-semibold">
+                  Of which heavy <span className="block text-sm font-normal text-mist">Fish boxes and very big boxes (not drinks)</span>
+                </p>
+                <BigCounter value={Math.min(heavy, count)} onChange={(h) => setHeavy(Math.min(h, count))} label="heavy" />
+              </div>
+            )}
           </div>
           <input
             value={receiver}

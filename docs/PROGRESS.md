@@ -26,6 +26,10 @@
 - Before the vendor counts, wine and spirits are 12 bottles a box (a case = a box); everything else one box per $175 (plannerSettings.bottlesPerBox). 9 bottles of Clase Azul ($3,514) were 21 boxes, $179 transport, $126 freight; now 1 box. Heavy boxes ($15 freight): fish boxes and very big boxes, not drinks. Test: bottleBoxes.test.ts.
 - Not merged yet: PR #27, home screen guide PDF at /home-screen-guide.pdf.
 
+## QA follow-ups to boxes counted when packing and order messages (29/12/2026)
+- QA agent run on 29/12, all fixed: the kitchen's history said "null boxes packed" (now "boxes counted when packing"); the vendor's drop screen said "expected 0" and warned "That's not 0" for an order counted when packing (now just "count the boxes", plus "Of which heavy" for Speedy's routes, counted, not the estimate); the desk's "dropped but didn't tap? Record it" read "Packed · last count 0" and a 0 count is now refused; "Count now" starts at 0 boxes (counted, not the estimate); a vendor whose every change the kitchen declined (removed) now gets "Nothing left to send: don't send this PO"; "It's confirmed.:" punctuation; the desk's late and not-dropped messages leave test kitchens out; the team order card says "About N (counted at the drop)"; the kitchen's order page says charges are recorded when vendors confirm or count the boxes at the drop.
+- Open for the founder: 1 January isn't a closed day, so Saturday 2/1 orders are due on New Year's Day.
+
 ## Personal invite links (26/12/2026, branch feat/invite-links)
 - People and access → "Invite someone (link or QR)": MarketBVI fills in the place, role, their name, email and WhatsApp, then sends a ready message ("Hi Tony, here's your MarketBVI login for Sea World (Packing). Open this link and choose a password…") by WhatsApp to their number, by email, or copies it; the QR is still there for when you're with them.
 - The link opens "Welcome, Tony": their login (email) is filled in, they only choose a password and tap Join (Gmail: Google first, with their address suggested). If that email already has a MarketBVI login: "Welcome back", password, "Sign in and join". "Change" fixes a typo in the email.

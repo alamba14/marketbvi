@@ -279,7 +279,7 @@ const service: MarketService = {
       `${vendor.name} ${vo.confirmedAt ? "changed its confirmation" : "confirmed"}` +
       (n ? ` with ${n} change${n === 1 ? "" : "s"}: ${changes.join("; ")}` : "") +
       (next.lines.map(weighedNote).filter(Boolean).length ? ` · ${next.lines.map(weighedNote).filter(Boolean).join("; ")}` : "") +
-      ` · ${next.boxesPacked} box${next.boxesPacked === 1 ? "" : "es"} packed` +
+      (next.boxesPacked == null ? " · boxes counted when packing" : ` · ${next.boxesPacked} box${next.boxesPacked === 1 ? "" : "es"} packed`) +
       (next.vendorNote ? ` · “${next.vendorNote}”` : "") +
       (step === "approve" ? ` · confirmed by ${vo.confirmDraft!.by}, approved by ${actor.who}` : "");
     const updated = refreshOrder(order, vendorOrders, [{ at: now, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text }]);
@@ -448,7 +448,9 @@ const service: MarketService = {
       let base = vo;
       // Counted when packing (confirmed without a box count, founder 29/12): the drop count is the packed count.
       if (e.stage === "dropped" && vo.boxesPacked == null) {
-        base = { ...vo, boxesPacked: e.count, heavyBoxesPacked: Math.min(vo.shipment.estHeavyBoxes, e.count) };
+        if (!Number.isInteger(e.count) || e.count < 1) throw new Error("Count the boxes as you hand them over");
+        // Heavy boxes as counted at the drop (fish boxes, very big boxes); not counted = none (QA 29/12: not the estimate).
+        base = { ...vo, boxesPacked: e.count, heavyBoxesPacked: Math.min(Math.max(0, Math.round(e.heavy ?? 0)), e.count) };
         push(vo.orderId, `${vendors.find((v) => v.id === vo.vendorId)?.name} packed ${e.count} box${e.count === 1 ? "" : "es"}`);
       }
       if (e.stage === "collected" && nextStage(vo) === "departed") {
