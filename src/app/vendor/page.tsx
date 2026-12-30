@@ -139,6 +139,7 @@ export default function VendorToday() {
                   {vo.shipment.sailing ? ` for the ${friendlyTime(vo.shipment.sailing)} sailing` : ""}
                 </span>
               </div>
+              <SeeOrder vo={vo} />
               <DropOff vo={vo} actor={actor} propertyName={who(vo)} rehearsal={!!vendor?.test} />
             </section>
           ))}
@@ -166,5 +167,16 @@ export default function VendorToday() {
       <TourLink className="mt-6" video="vendors" />
       <ContactUs className="mt-3" context={vendor ? `${vendor.name} here` : ""} />
     </Screen>
+  );
+}
+
+/** What's in it (founder 30/12: Chris couldn't see the items from the drop card). */
+function SeeOrder({ vo }: { vo: VendorOrder }) {
+  const n = vo.lines.filter((l) => (l.qtyConfirmed ?? l.qtyOrdered) > 0).length;
+  return (
+    <Link href={`/vendor/orders/${vo.id}`} className="mt-3 flex min-h-12 items-center justify-between rounded-xl bg-sea px-3.5 font-semibold text-palm">
+      <span>See what&rsquo;s in it ({n} line{n === 1 ? "" : "s"})</span>
+      <span aria-hidden>›</span>
+    </Link>
   );
 }
