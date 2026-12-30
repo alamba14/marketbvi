@@ -63,6 +63,8 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
   const t = now.getTime();
   const url = s.appUrl;
   const prop = (id: string) => properties.find((p) => p.id === id);
+  /** Rehearsal (test) kitchen or vendor: the order desk isn't chased about these (QA 29/12). */
+  const isTestVo = (v: VendorOrder) => !!prop(v.propertyId)?.test || !!vendors.find((x) => x.id === v.vendorId)?.test;
   const pName = (id: string) => prop(id)?.name.replace("Rosewood ", "") ?? id;
   const vName = (id: string) => vendors.find((v) => v.id === id)?.name ?? id;
   const order = (id: string) => orders.find((o) => o.id === id);
@@ -119,7 +121,7 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
   for (const g of groupBy(asOrdered.filter((v) => !sent.has(`confirmed:${v.id}:${v.confirmedAt}`)), (v) => v.orderId)) {
     const all = live.filter((v) => v.orderId === g[0].orderId);
     const done = all.filter((v) => v.status !== "sent" && !v.confirmDraft).length;
-    const tail = done === all.length ? (all.length === 1 ? "It's confirmed." : `All ${all.length} vendors have confirmed.`) : `${done} of ${all.length} vendors confirmed so far.`;
+    const tail = done === all.length ? (all.length === 1 ? "It's confirmed" : `All ${all.length} vendors have confirmed`) : `${done} of ${all.length} vendors confirmed so far`;
     add("order_confirmed", g.map((v) => `confirmed:${v.id}:${v.confirmedAt}`), { kind: "property", propertyId: g[0].propertyId, roles: ORDERERS },
       `MarketBVI: ${names(g.map((v) => vName(v.vendorId)))} confirmed ${g[0].orderId} for ${formatDay(g[0].shipment.deliveryDate)} as ordered. ${tail}: ${url}/buyer/orders/${g[0].orderId}`);
   }
@@ -129,12 +131,13 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
     const by = tortolaInstant(orderDay(v.shipment.deliveryDate), plannerSettings.vendorConfirmBy).getTime();
     return t >= by + s.vendorLateAfterMin * 60_000 && t < by + 6 * HOUR;
   });
+  const lateDesk = late.filter((v) => !isTestVo(v));
   for (const g of groupBy(late, (v) => v.orderId))
     add("vendor_late", g.map((v) => `late:${v.id}`), { kind: "property", propertyId: g[0].propertyId, roles: ORDERERS },
       `MarketBVI: ${names(g.map((v) => vName(v.vendorId)))} hasn't confirmed ${g[0].orderId} for ${formatDay(g[0].shipment.deliveryDate)} yet. The order desk is calling: ${url}/buyer/orders/${g[0].orderId}`);
-  if (late.length)
-    add("vendor_late", late.map((v) => `late_desk:${v.id}`), { kind: "team" },
-      `MarketBVI: not confirmed after ${friendlyTime(plannerSettings.vendorConfirmBy)}: ${names(late.map((v) => `${vName(v.vendorId)} PO ${poNumber(v)} (${pName(v.propertyId)})`))}. Call them: ${url}/team`);
+  if (lateDesk.length)
+    add("vendor_late", lateDesk.map((v) => `late_desk:${v.id}`), { kind: "team" },
+      `MarketBVI: not confirmed after ${friendlyTime(plannerSettings.vendorConfirmBy)}: ${names(lateDesk.map((v) => `${vName(v.vendorId)} PO ${poNumber(v)} (${pName(v.propertyId)})`))}. Call them: ${url}/team`);
 
   // Kitchens: changes to answer (each confirmation once), then the 9 pm reminder per order.
   const withChanges = live.filter((v) => pendingCount(v) > 0 && t < answerDeadline(v).getTime());
@@ -150,14 +153,15 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
 
   // Vendors: the kitchen's answers to their changes (or the 3 pm rule's), once all are answered, so they pack the
   // right thing (founder 29/12). Sent again only if a later confirmation brings new changes and new answers.
-  const answered = live.filter((v) => v.status !== "sent" && pendingCount(v) === 0 && v.lines.some((l) => l.change && l.answer));
+  // Removed ones too: the kitchen said no to everything, so the vendor must hear "send nothing" (QA 29/12).
+  const answered = vendorOrders.filter((v) => v.status !== "sent" && !v.checkIn && pendingCount(v) === 0 && v.lines.some((l) => l.change && l.answer));
   for (const v of answered) {
     const lastAt = v.lines.reduce((m, l) => (l.answer && l.answer.at > m ? l.answer.at : m), "");
     if (!fresh(lastAt, s.freshHours)) continue;
     const auto = v.lines.some((l) => l.answer?.auto);
     const what = v.lines.filter((l) => l.change && l.answer).map((l) => `${l.name}: ${packAnswer(l)}`);
     add("answers", [`answers:${v.id}:${lastAt}`], { kind: "vendor", vendorId: v.vendorId, roles: VENDORS },
-      `MarketBVI: ${auto ? `no answer from ${pName(v.propertyId)} by ${friendlyTime(plannerSettings.changesAnswerBy)}, so the ${friendlyTime(plannerSettings.changesAnswerBy)} rule decided` : `${pName(v.propertyId)} answered your changes`} on PO ${poNumber(v)} for ${formatDay(v.shipment.deliveryDate)}. ${what.join("; ")}. Pack this: ${url}/vendor/orders/${v.id}`);
+      `MarketBVI: ${auto ? `no answer from ${pName(v.propertyId)} by ${friendlyTime(plannerSettings.changesAnswerBy)}, so the ${friendlyTime(plannerSettings.changesAnswerBy)} rule decided` : `${pName(v.propertyId)} answered your changes`} on PO ${poNumber(v)} for ${formatDay(v.shipment.deliveryDate)}. ${what.join("; ")}. ${v.status === "removed" ? "Nothing left to send: don't send this PO" : "Pack this"}: ${url}/vendor/orders/${v.id}`);
   }
 
   // Vendors, delivery morning: drop by 10:00 at Speedy's (and count the boxes then, if not counted yet).
@@ -172,11 +176,12 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
     return t >= by + s.vendorLateAfterMin * 60_000 && t < by + 4 * HOUR;
   });
   for (const g of groupBy(notDropped, (v) => v.vendorId))
-    add("not_dropped", g.map((v) => `not_dropped:${v.id}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
+    add("not_dropped", g.map((v) => `not_dropped:${v.id}:${v.shipment.sailing}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
       `MarketBVI: ${plural(g.length, "PO")} not marked dropped at Speedy's yet (${names(g.map((v) => poNumber(v)))}). The ${friendlyTime(g[0].shipment.sailing ?? speedys.normal.sails)} sails soon: drop now, or call us: ${url}/vendor`);
-  if (notDropped.length)
-    add("not_dropped", notDropped.map((v) => `not_dropped_desk:${v.id}`), { kind: "team" },
-      `MarketBVI: not dropped at Speedy's by ${friendlyTime(notDropped[0].shipment.dropBy)}: ${names(notDropped.map((v) => `${vName(v.vendorId)} PO ${poNumber(v)} (${pName(v.propertyId)})`))}. Call them: ${url}/team`);
+  const notDroppedDesk = notDropped.filter((v) => !isTestVo(v));
+  if (notDroppedDesk.length)
+    add("not_dropped", notDroppedDesk.map((v) => `not_dropped_desk:${v.id}:${v.shipment.sailing}`), { kind: "team" },
+      `MarketBVI: not dropped at Speedy's by ${friendlyTime(notDroppedDesk[0].shipment.dropBy)}: ${names(notDroppedDesk.map((v) => `${vName(v.vendorId)} PO ${poNumber(v)} (${pName(v.propertyId)})`))}. Call them: ${url}/team`);
 
   // Kitchens: boxes on the way (per sailing), at Gun Creek, and check-in reminder.
   const moving = live.filter((v) => !v.checkIn && fresh(lastAt(v, "departed"), s.movingFreshHours) && !sent.has(`on_the_way:${v.id}`));

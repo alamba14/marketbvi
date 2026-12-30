@@ -258,7 +258,7 @@ function OrderDetail() {
             {charges.some((c) => c.orderId === order.id)
               ? ""
               : byTransfer
-                ? "Recorded when the vendors confirm, to pay MarketBVI by bank transfer. "
+                ? "Recorded when the vendors confirm (or count the boxes at the drop), to pay MarketBVI by bank transfer. "
                 : "Charged when the vendors confirm. "}
             {byTransfer
               ? "Shorts and approved credits come off the next transfer."

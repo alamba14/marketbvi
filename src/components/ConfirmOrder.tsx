@@ -227,7 +227,7 @@ export function ConfirmOrder({
                   setInput((s) =>
                     later
                       ? { ...s, boxesPacked: null, heavyBoxesPacked: null }
-                      : { ...s, boxesPacked: vo.boxesPacked ?? vo.shipment.estBoxes, heavyBoxesPacked: vo.heavyBoxesPacked ?? vo.shipment.estHeavyBoxes },
+                      : { ...s, boxesPacked: vo.boxesPacked ?? 0, heavyBoxesPacked: vo.heavyBoxesPacked ?? 0 }, // counted, not the estimate (25/12)
                   )
                 }
                 className={cx("min-h-11 rounded-lg text-[14.5px] font-semibold", on ? "bg-palm text-white" : "text-palm")}

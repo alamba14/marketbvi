@@ -156,7 +156,7 @@ describe("the kitchen follows its order (founder 29/12)", () => {
     await mockRepo.confirmVendorOrder(vo.vendorId, vo.id, { ...draftConfirmation(vo), boxesPacked: 1, heavyBoxesPacked: 0 }, { who: "Rita" });
     const conf = (await due("2026-11-30T15:05:00Z")).filter((a) => a.kind === "order_confirmed");
     expect(conf.length).toBe(1);
-    expect(conf[0].text).toMatch(/RiteWay confirmed .* as ordered\. (It's confirmed|All \d vendors have confirmed|\d of \d vendors confirmed so far)\./);
+    expect(conf[0].text).toMatch(/RiteWay confirmed .* as ordered\. (It's confirmed|All \d vendors have confirmed|\d of \d vendors confirmed so far): https/);
     expect((await due("2026-11-30T15:10:00Z")).filter((a) => a.kind === "order_confirmed")).toEqual([]);
   });
 
@@ -211,5 +211,22 @@ describe("order desk, vendor answers and the drop (founder 29/12)", () => {
     const late = (await due("2026-12-01T14:05:00Z")).filter((x) => x.kind === "not_dropped");
     expect(late.map((x) => x.to.kind).sort()).toEqual(["team", "vendor"]);
     expect((await due("2026-12-01T14:10:00Z")).filter((x) => x.kind === "not_dropped")).toEqual([]);
+  });
+});
+
+describe("QA 29/12 follow-ups", () => {
+  it("the kitchen says no to everything: the vendor hears 'don't send this PO'", async () => {
+    await due("2026-11-30T13:05:00Z");
+    const vo = (await localStore.load()).vendorOrders.find((v) => v.id === voId)!;
+    vi.setSystemTime(new Date("2026-11-30T15:00:00Z"));
+    const input = draftConfirmation(vo);
+    for (const l of vo.lines) input.lines[l.id] = { qtyConfirmed: l.qtyOrdered, change: { kind: "price", newPrice: l.price * 2, reason: "Market" } };
+    await mockRepo.confirmVendorOrder(vo.vendorId, vo.id, { ...input, boxesPacked: 1, heavyBoxesPacked: 0 }, { who: "Rita" });
+    await due("2026-11-30T15:05:00Z");
+    vi.setSystemTime(new Date("2026-11-30T16:00:00Z"));
+    for (const l of vo.lines) await mockRepo.answerChange("saba-rock", vo.id, { lineId: l.id, choice: "dont_send" }, { who: "Chef Marco" });
+    expect((await localStore.load()).vendorOrders.find((v) => v.id === voId)!.status).toBe("removed");
+    const a = (await due("2026-11-30T16:05:00Z")).find((x) => x.kind === "answers")!;
+    expect(a.text).toContain("Nothing left to send: don't send this PO");
   });
 });

@@ -117,8 +117,8 @@ export function CountTask({
               <div className="min-w-0">
                 <p className="font-semibold">{i.title}</p>
                 {i.subtitle && <p className="text-sm text-mist">{i.subtitle}</p>}
-                <p className={cx("text-xs", v !== (i.vo.boxesPacked ?? 0) ? "font-semibold text-coral" : "text-mist")}>
-                  Packed {i.vo.boxesPacked} · last count {i.start}
+                <p className={cx("text-xs", i.vo.boxesPacked != null && v !== i.vo.boxesPacked ? "font-semibold text-coral" : "text-mist")}>
+                  {i.vo.boxesPacked == null ? `Not counted yet (estimate ${i.vo.shipment.estBoxes}): count them now` : `Packed ${i.vo.boxesPacked} · last count ${i.start}`}
                 </p>
               </div>
               <BigCounter value={v} onChange={(n) => setCounts((c) => ({ ...c, [i.vo.id]: n }))} />

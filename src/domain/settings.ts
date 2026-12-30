@@ -103,7 +103,12 @@ export const plannedSailings = {
   // Backups when the 10:40 is missed, full or cancelled. Arrival times are estimates to confirm with Speedy's and the driver.
   backupRoadTown: { from: "Road Town", sails: "13:30", dropBy: "13:00", spanishTown: "14:05", gunCreek: "14:35" },
   backupTrellisBay: { from: "Trellis Bay", sails: "13:00", dropBy: "12:30", spanishTown: "13:30", gunCreek: "14:00" },
+  // Last sailing of the day (founder 30/12: Gourmet Foods missed the 10:40). Times to confirm with Speedy's and the driver.
+  lateRoadTown: { from: "Road Town", sails: "16:30", dropBy: "16:00", spanishTown: "17:05", gunCreek: "17:35" },
 } as const;
+
+/** The later sailings a vendor who missed the 10:40 may choose itself, the same day (30/12). */
+export const vendorLaterSailings = ["backupRoadTown", "lateRoadTown"] as const;
 
 export const barge = { dropBy: "10:00", departs: "11:00", arrives: "14:00" } as const;
 

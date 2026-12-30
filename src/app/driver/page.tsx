@@ -64,11 +64,9 @@ export default function Driver() {
   const late = (hhmm: string) => now >= tortolaInstant(day, hhmm);
   // The sailing today's boxes are actually on (the order desk may have moved them to the 1:30): its times, not always the 10:40's.
   const moved = todays.find((v) => v.shipment.sailing && v.shipment.sailing !== speedys.normal.sails);
-  const run = moved?.shipment.sailing === plannedSailings.backupRoadTown.sails
-    ? plannedSailings.backupRoadTown
-    : moved?.shipment.sailing === plannedSailings.backupTrellisBay.sails
-      ? plannedSailings.backupTrellisBay
-      : speedys.normal;
+  const run =
+    [plannedSailings.backupRoadTown, plannedSailings.backupTrellisBay, plannedSailings.lateRoadTown].find((b) => moved?.shipment.sailing === b.sails) ??
+    speedys.normal;
   const totals = (vos: VendorOrder[]) =>
     [...new Set(vos.map((v) => v.propertyId))]
       .map((pid) => {

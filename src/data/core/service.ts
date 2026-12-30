@@ -13,8 +13,8 @@ import { paySettings, plannerSettings } from "@/domain/settings";
 import { poNumbersFor } from "@/domain/po";
 import type { CardProcessor } from "./cardProcessor";
 import { nextStage, earliestDrop, answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel, nothingToDeliver } from "@/domain/delivery";
-import { deliverySettings } from "@/domain/settings";
-import { formatDay, formatTime, friendlyTime, todayISO, marketClosedOn } from "@/domain/dates";
+import { deliverySettings, plannedSailings, vendorLaterSailings } from "@/domain/settings";
+import { formatDay, formatTime, friendlyTime, todayISO, marketClosedOn, tortolaInstant } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
 import { moveShipment as planMove } from "@/domain/reroute";
 import { productsFor, worldMismatch } from "@/domain/rehearsal";
@@ -279,7 +279,7 @@ const service: MarketService = {
       `${vendor.name} ${vo.confirmedAt ? "changed its confirmation" : "confirmed"}` +
       (n ? ` with ${n} change${n === 1 ? "" : "s"}: ${changes.join("; ")}` : "") +
       (next.lines.map(weighedNote).filter(Boolean).length ? ` · ${next.lines.map(weighedNote).filter(Boolean).join("; ")}` : "") +
-      ` · ${next.boxesPacked} box${next.boxesPacked === 1 ? "" : "es"} packed` +
+      (next.boxesPacked == null ? " · boxes counted when packing" : ` · ${next.boxesPacked} box${next.boxesPacked === 1 ? "" : "es"} packed`) +
       (next.vendorNote ? ` · “${next.vendorNote}”` : "") +
       (step === "approve" ? ` · confirmed by ${vo.confirmDraft!.by}, approved by ${actor.who}` : "");
     const updated = refreshOrder(order, vendorOrders, [{ at: now, who: actor.who, ...(actor.onBehalfOf ? { onBehalfOf: actor.onBehalfOf } : {}), text }]);
@@ -448,7 +448,9 @@ const service: MarketService = {
       let base = vo;
       // Counted when packing (confirmed without a box count, founder 29/12): the drop count is the packed count.
       if (e.stage === "dropped" && vo.boxesPacked == null) {
-        base = { ...vo, boxesPacked: e.count, heavyBoxesPacked: Math.min(vo.shipment.estHeavyBoxes, e.count) };
+        if (!Number.isInteger(e.count) || e.count < 1) throw new Error("Count the boxes as you hand them over");
+        // Heavy boxes as counted at the drop (fish boxes, very big boxes); not counted = none (QA 29/12: not the estimate).
+        base = { ...vo, boxesPacked: e.count, heavyBoxesPacked: Math.min(Math.max(0, Math.round(e.heavy ?? 0)), e.count) };
         push(vo.orderId, `${vendors.find((v) => v.id === vo.vendorId)?.name} packed ${e.count} box${e.count === 1 ? "" : "es"}`);
       }
       if (e.stage === "collected" && nextStage(vo) === "departed") {
@@ -763,6 +765,18 @@ const service: MarketService = {
     const property = properties.find((p) => p.id === order.propertyId)!;
     const at = new Date().toISOString();
     await store.commit(db, { ...db, orders: db.orders.map((o) => (o.id === orderId ? { ...o, events: [...o.events, { at, who: actor.who, text: `Reminder sent to ${property.name} to answer changes` }] } : o)) });
+  },
+
+  async chooseLaterSailing(vendorId, vendorOrderId, to, actor) {
+    const db = await store.load();
+    const vo = db.vendorOrders.find((v) => v.id === vendorOrderId && v.vendorId === vendorId);
+    if (!vo) throw new Error("Order not found");
+    if (!(vendorLaterSailings as readonly string[]).includes(to)) throw new Error("Pick 1:30 pm or 4:30 pm");
+    const b = plannedSailings[to];
+    if (vo.shipment.deliveryDate !== todayISO()) throw new Error("A later sailing can only be chosen on the delivery day");
+    if (vo.checkpoints.some((c) => c.stage === "dropped")) throw new Error("Already dropped");
+    if (new Date() >= tortolaInstant(vo.shipment.deliveryDate, b.dropBy)) throw new Error(`Too late for the ${friendlyTime(b.sails)}: drop by ${friendlyTime(b.dropBy)}`);
+    return this.moveShipment(vendorOrderId, { kind: "sailing", to }, actor);
   },
 
   async moveShipment(vendorOrderId, move, actor) {

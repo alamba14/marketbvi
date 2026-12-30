@@ -1,3 +1,4 @@
+import type { vendorLaterSailings } from "../domain/settings";
 // The ONLY data interface the UI uses. Today it's backed by dummy data in the
 // browser (src/data/mock). When flows 1–5 work, add src/data/supabase and
 // swap the implementation in getRepo() — the UI doesn't change.
@@ -24,6 +25,8 @@ export interface CheckpointEntry {
   vendorOrderId: string;
   stage: Exclude<Stage, "packed" | "checked_in">;
   count: number;
+  /** At the drop of an order counted when packing: how many of the boxes are heavy (29/12). */
+  heavy?: number;
   receiver?: string;
   photo?: string;
   tempF?: number;
@@ -109,6 +112,8 @@ export interface MarketRepo {
   /** Order desk: move one vendor's shipment (the day after, a backup sailing, barge → Speedy's) before it leaves.
    *  The buyer is never charged twice for a move; the weekly adjustment settles the service charge. */
   moveShipment(vendorOrderId: string, move: Move, actor: Actor): Promise<VendorOrder>;
+  /** Vendor missed the 10:40 (30/12): it puts its boxes on a later sailing the same day, before that drop time. */
+  chooseLaterSailing(vendorId: string, vendorOrderId: string, to: (typeof vendorLaterSailings)[number], actor: Actor): Promise<VendorOrder>;
 
   /** Demo only: wipe orders. */
   resetDemo(): Promise<void>;

@@ -93,6 +93,8 @@ export const rules: Record<Method, Rule> = {
   remindBuyer: team,
   remindVendor: team,
   moveShipment: team,
+  // A vendor moves only its own boxes, to a later sailing the same day (30/12).
+  chooseLaterSailing: (c, a) => isTeam(c) || atVendor(c, a[0]),
 };
 
 /**
@@ -131,6 +133,7 @@ export const actorArg: Partial<Record<Method, number>> = {
   remindBuyer: 1,
   remindVendor: 1,
   moveShipment: 2,
+  chooseLaterSailing: 3,
 };
 
 /** The display name in the order thread: the signed-in user, prefixed for MarketBVI staff. */

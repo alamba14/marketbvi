@@ -40,11 +40,19 @@ describe("vendors can count the boxes when they pack", () => {
     expect(run.text).toContain(`about ${confirmed.shipment.estBoxes} box`);
     expect(run.text).not.toMatch(/\b0 boxes/);
 
+    // The history says it, never "null boxes packed" (QA 29/12).
+    const hist = (await svc.getOrder("saba-rock", vo.orderId))!.order.events.map((e) => e.text).join(" | ");
+    expect(hist).toContain("boxes counted when packing");
+    expect(hist).not.toContain("null");
+
     vi.setSystemTime(new Date("2026-12-21T13:30:00Z")); // Monday 9:30, at Speedy's
-    await svc.recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count: 3, receiver: "Speedy's", photo: "data:image/jpeg;base64,AAAA" }], { who: "Chris" }, { vendorId: vo.vendorId });
+    await expect(
+      svc.recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count: 0, receiver: "Speedy's" }], { who: "Chris" }, { vendorId: vo.vendorId }),
+    ).rejects.toThrow("Count the boxes");
+    await svc.recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count: 3, heavy: 1, receiver: "Speedy's", photo: "data:image/jpeg;base64,AAAA" }], { who: "Chris" }, { vendorId: vo.vendorId });
     const { order, vendorOrders: after } = (await svc.getOrder("saba-rock", vo.orderId))!;
     const dropped = after.find((v) => v.id === vo.id)!;
-    expect(dropped.boxesPacked).toBe(3);
+    expect([dropped.boxesPacked, dropped.heavyBoxesPacked]).toEqual([3, 1]); // heavy as the vendor counted it
     expect(order.events.some((e) => / packed 3 boxes$/.test(e.text))).toBe(true);
     expect((await svc.listProblems()).filter((p) => p.vendorOrderId === vo.id)).toEqual([]);
 
