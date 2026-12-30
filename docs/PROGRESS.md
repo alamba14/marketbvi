@@ -26,6 +26,9 @@
 - Before the vendor counts, wine and spirits are 12 bottles a box (a case = a box); everything else one box per $175 (plannerSettings.bottlesPerBox). 9 bottles of Clase Azul ($3,514) were 21 boxes, $179 transport, $126 freight; now 1 box. Heavy boxes ($15 freight): fish boxes and very big boxes, not drinks. Test: bottleBoxes.test.ts.
 - Not merged yet: PR #27, home screen guide PDF at /home-screen-guide.pdf.
 
+## Later sailing open until the boat leaves (30/12/2026)
+- 30/12: Chris reached Speedy's at 1:29 and Speedy's took the boxes for the 1:30, but the app had stopped offering the 1:30 at its 1 pm drop time. A later sailing can now be chosen until it sails ("last minute: Speedy's must accept it" after the drop time).
+
 ## Vendor drop card: "See what's in it" (30/12/2026)
 - Founder 30/12: Chris couldn't see the items from the drop card. Each Drop off card on vendor Today links to the PO's page with every line to send.
 

@@ -34,7 +34,7 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
     today && vo.shipment.dropPoint === "speedys_road_town" && canDrop(vo) && !vo.checkpoints.length
       ? vendorLaterSailings
           .map((k) => [k, plannedSailings[k]] as const)
-          .filter(([, b]) => b.sails > (vo.shipment.sailing ?? "") && now < tortolaInstant(vo.shipment.deliveryDate, b.dropBy))
+          .filter(([, b]) => b.sails > (vo.shipment.sailing ?? "") && now < tortolaInstant(vo.shipment.deliveryDate, b.sails))
       : [];
   const barge = vo.shipment.route === "barge";
   const own = vo.shipment.route === "vendor_delivers";
@@ -103,7 +103,9 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
                 className="min-h-14 rounded-xl bg-white px-2 text-[15px] font-semibold text-palm shadow-[inset_0_0_0_1.5px_var(--color-palm)]"
               >
                 {friendlyTime(b.sails)} sailing
-                <span className="block text-[13px] font-normal text-mist">drop by {friendlyTime(b.dropBy)}</span>
+                <span className="block text-[13px] font-normal text-mist">
+                  {now < tortolaInstant(vo.shipment.deliveryDate, b.dropBy) ? `drop by ${friendlyTime(b.dropBy)}` : "last minute: Speedy's must accept it"}
+                </span>
               </button>
             ))}
           </div>
