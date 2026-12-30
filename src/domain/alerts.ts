@@ -176,11 +176,11 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
     return t >= by + s.vendorLateAfterMin * 60_000 && t < by + 4 * HOUR;
   });
   for (const g of groupBy(notDropped, (v) => v.vendorId))
-    add("not_dropped", g.map((v) => `not_dropped:${v.id}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
+    add("not_dropped", g.map((v) => `not_dropped:${v.id}:${v.shipment.sailing}`), { kind: "vendor", vendorId: g[0].vendorId, roles: VENDORS },
       `MarketBVI: ${plural(g.length, "PO")} not marked dropped at Speedy's yet (${names(g.map((v) => poNumber(v)))}). The ${friendlyTime(g[0].shipment.sailing ?? speedys.normal.sails)} sails soon: drop now, or call us: ${url}/vendor`);
   const notDroppedDesk = notDropped.filter((v) => !isTestVo(v));
   if (notDroppedDesk.length)
-    add("not_dropped", notDroppedDesk.map((v) => `not_dropped_desk:${v.id}`), { kind: "team" },
+    add("not_dropped", notDroppedDesk.map((v) => `not_dropped_desk:${v.id}:${v.shipment.sailing}`), { kind: "team" },
       `MarketBVI: not dropped at Speedy's by ${friendlyTime(notDroppedDesk[0].shipment.dropBy)}: ${names(notDroppedDesk.map((v) => `${vName(v.vendorId)} PO ${poNumber(v)} (${pName(v.propertyId)})`))}. Call them: ${url}/team`);
 
   // Kitchens: boxes on the way (per sailing), at Gun Creek, and check-in reminder.

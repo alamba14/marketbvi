@@ -13,8 +13,8 @@ import { paySettings, plannerSettings } from "@/domain/settings";
 import { poNumbersFor } from "@/domain/po";
 import type { CardProcessor } from "./cardProcessor";
 import { nextStage, earliestDrop, answerCredit, applyCheckIn, checkInTime, autoAcceptDue, autoAcceptInput, etaMessage, lastCount, packedCount, recordCheckpoint, reasonLabel, stageLabel, nothingToDeliver } from "@/domain/delivery";
-import { deliverySettings } from "@/domain/settings";
-import { formatDay, formatTime, friendlyTime, todayISO, marketClosedOn } from "@/domain/dates";
+import { deliverySettings, plannedSailings, vendorLaterSailings } from "@/domain/settings";
+import { formatDay, formatTime, friendlyTime, todayISO, marketClosedOn, tortolaInstant } from "@/domain/dates";
 import type { Order, OrderLine, VendorOrder } from "@/domain/types";
 import { moveShipment as planMove } from "@/domain/reroute";
 import { productsFor, worldMismatch } from "@/domain/rehearsal";
@@ -765,6 +765,18 @@ const service: MarketService = {
     const property = properties.find((p) => p.id === order.propertyId)!;
     const at = new Date().toISOString();
     await store.commit(db, { ...db, orders: db.orders.map((o) => (o.id === orderId ? { ...o, events: [...o.events, { at, who: actor.who, text: `Reminder sent to ${property.name} to answer changes` }] } : o)) });
+  },
+
+  async chooseLaterSailing(vendorId, vendorOrderId, to, actor) {
+    const db = await store.load();
+    const vo = db.vendorOrders.find((v) => v.id === vendorOrderId && v.vendorId === vendorId);
+    if (!vo) throw new Error("Order not found");
+    if (!(vendorLaterSailings as readonly string[]).includes(to)) throw new Error("Pick 1:30 pm or 4:30 pm");
+    const b = plannedSailings[to];
+    if (vo.shipment.deliveryDate !== todayISO()) throw new Error("A later sailing can only be chosen on the delivery day");
+    if (vo.checkpoints.some((c) => c.stage === "dropped")) throw new Error("Already dropped");
+    if (new Date() >= tortolaInstant(vo.shipment.deliveryDate, b.dropBy)) throw new Error(`Too late for the ${friendlyTime(b.sails)}: drop by ${friendlyTime(b.dropBy)}`);
+    return this.moveShipment(vendorOrderId, { kind: "sailing", to }, actor);
   },
 
   async moveShipment(vendorOrderId, move, actor) {

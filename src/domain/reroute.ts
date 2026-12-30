@@ -9,7 +9,7 @@ import type { PlannedShipment, Property, VendorOrder } from "./types";
 
 export type Move =
   | { kind: "next_day" }
-  | { kind: "sailing"; to: "backupRoadTown" | "backupTrellisBay" }
+  | { kind: "sailing"; to: "backupRoadTown" | "backupTrellisBay" | "lateRoadTown" }
   | { kind: "barge_to_speedys" };
 
 const left = (vo: VendorOrder) => vo.checkpoints.some((c) => c.stage === "departed" || c.stage === "collected" || c.stage === "handed_over");
