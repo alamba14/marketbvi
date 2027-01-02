@@ -445,6 +445,12 @@ const service: MarketService = {
       // Rehearsal orders (test vendor) can be dropped any time, so a trial runs end to end in one sitting (17/12).
       if (e.stage === "dropped" && !vendors.find((v) => v.id === vo.vendorId)?.test && Date.parse(at) < earliestDrop(vo).getTime())
         throw new Error(`Too early: drops for ${formatDay(vo.shipment.deliveryDate)} are recorded from the day before`);
+      // A vendor dropping for a sailing that has already left (trial rehearsal 02/01: Gourmet Foods at 12:10 on
+      // the 10:40 → the kitchen was told "at Gun Creek around 11:45"): choose the boat the boxes are on first,
+      // unless the vendor says they did go on it and is only recording late.
+      if (e.stage === "dropped" && scope.vendorId && vo.shipment.sailing && !e.lateRecord && !vendors.find((v) => v.id === vo.vendorId)?.test
+        && Date.parse(at) >= tortolaInstant(vo.shipment.deliveryDate, vo.shipment.sailing).getTime())
+        throw new Error(`The ${friendlyTime(vo.shipment.sailing)} has left. Choose the boat the boxes are going on first`);
       let base = vo;
       // Counted when packing (confirmed without a box count, founder 29/12): the drop count is the packed count.
       if (e.stage === "dropped" && vo.boxesPacked == null) {
@@ -455,7 +461,7 @@ const service: MarketService = {
       }
       if (e.stage === "collected" && nextStage(vo) === "departed") {
         base = recordCheckpoint(vo, { stage: "departed", count: lastCount(vo), at, by: `${actor.who} (ferry arrived)` }).vo;
-        push(vo.orderId, `${vendors.find((v) => v.id === vo.vendorId)?.name}: ferry arrived at Spanish Town (the driver collected before it was marked as left)`);
+        push(vo.orderId, `${vendors.find((v) => v.id === vo.vendorId)?.name}: left on Speedy's ${friendlyTime(vo.shipment.sailing ?? "10:40")} sailing (recorded when the driver collected)`);
       }
       const { vo: next, mismatch } = recordCheckpoint(base, { stage: e.stage, count: e.count, at, by: actor.who, receiver: e.receiver?.trim() || undefined, photo: e.photo, tempF: e.tempF });
       vendorOrders = vendorOrders.map((v) => (v.id === next.id ? next : v));
@@ -478,11 +484,13 @@ const service: MarketService = {
       if (mismatch) {
         mismatches++;
         const expected = lastCount(vo);
+        // "at Speedy's", "on the ferry", "at Spanish Town" (not "at spanish Town", rehearsal 02/01).
+        const where = /^At /.test(label) ? `at ${label.slice(3)}` : /^(On|Barge|Delivered|Packed) /.test(label) ? label[0].toLowerCase() + label.slice(1) : `at ${label}`;
         problems.unshift({
           id: `P-${Date.now().toString(36)}-${problems.length}`,
           kind: "count_off", orderId: vo.orderId, vendorOrderId: vo.id, propertyId: vo.propertyId, stage: e.stage,
           expected, got: e.count,
-          text: `${vendor.name} → ${property.name}: ${e.count} counted, ${expected} expected at ${label.charAt(0).toLowerCase()}${label.slice(1)} (packed ${packedCount(vo)})`,
+          text: `${vendor.name} → ${property.name}: ${e.count} counted, ${expected} expected ${where} (packed ${packedCount(vo)})`,
           createdAt: at, dueBy: new Date(Date.parse(at) + deliverySettings.problemFixHours * 3600_000).toISOString(), status: "open",
         });
         push(vo.orderId, `Box count off at ${label}: ${e.count} counted, ${expected} expected. The order desk is on it.`);
@@ -778,7 +786,8 @@ const service: MarketService = {
     // Open until the boat leaves, not only until the drop time (30/12: Chris was at Speedy's at 1:29 for the 1:30
     // and Speedy's took the boxes, but the app no longer offered it).
     if (new Date() >= tortolaInstant(vo.shipment.deliveryDate, b.sails)) throw new Error(`Too late: the ${friendlyTime(b.sails)} has left`);
-    return this.moveShipment(vendorOrderId, { kind: "sailing", to }, actor);
+    // Not `this`: the server calls each method unbound (handler.ts), so `this` is undefined there.
+    return service.moveShipment(vendorOrderId, { kind: "sailing", to }, actor);
   },
 
   async moveShipment(vendorOrderId, move, actor) {
@@ -803,9 +812,9 @@ const service: MarketService = {
     const tripOf = (s: VendorOrder["shipment"]) => `${s.deliveryDate}|${s.sailing ?? ""}`;
     const onTrip = (trip: string) =>
       vendorOrders.filter((v) => v.id !== vo.id && v.propertyId === vo.propertyId && v.status !== "removed" && v.shipment.route === "speedys_gun_creek" && tripOf(v.shipment) === trip);
-    const alreadyCharged = db.cardCharges.some((c) => c.kind === "order" && c.orderId === vo.orderId && c.deliveryDate === vo.shipment.deliveryDate && settled(c));
+    // Recorded whenever the move makes an extra run (not only once charged), so the founder sees the cost.
     const extraRun =
-      alreadyCharged && shipment.route === "speedys_gun_creek" && tripOf(shipment) !== tripOf(vo.shipment) && onTrip(tripOf(vo.shipment)).length > 0;
+      shipment.route === "speedys_gun_creek" && tripOf(shipment) !== tripOf(vo.shipment) && onTrip(tripOf(vo.shipment)).length > 0;
     let transportEvent: string | null = null;
     if (extraRun) {
       const boxes = vo.boxesPacked ?? vo.shipment.estBoxes;

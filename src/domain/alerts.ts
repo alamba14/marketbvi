@@ -8,7 +8,7 @@ import { addDays, formatDay, formatTime, friendlyTime, todayISO, tortolaInstant,
 import { canDrop, checkInReminderDue, etaMessage, readyToCheckIn } from "./delivery";
 import { monthLabel, payDateFor, previewDateFor, statementsFor } from "./settle";
 import { usd } from "./money";
-import { alertSettings, plannerSettings, speedys } from "./settings";
+import { alertSettings, plannedSailings, plannerSettings, speedys } from "./settings";
 import type { Order, OrderLine, PaymentRun, Problem, Property, Role, Vendor, VendorOrder } from "./types";
 
 export type Audience =
@@ -17,7 +17,7 @@ export type Audience =
   | { kind: "team" }
   | { kind: "drivers" };
 
-export type AlertKind = "new_order" | "confirm_reminder" | "order_placed" | "order_confirmed" | "vendor_late" | "desk_new_order" | "answers" | "drop_reminder" | "not_dropped" | "changes" | "changes_reminder" | "on_the_way" | "at_gun_creek" | "check_in_reminder" | "credit" | "problem" | "pay_day" | "driver_run" | "price_list" | "test";
+export type AlertKind = "new_order" | "confirm_reminder" | "order_placed" | "order_confirmed" | "vendor_late" | "desk_new_order" | "answers" | "drop_reminder" | "not_dropped" | "changes" | "changes_reminder" | "on_the_way" | "at_gun_creek" | "check_in_reminder" | "credit" | "problem" | "pay_day" | "driver_run" | "price_list" | "test" | "sailing_changed";
 
 export interface AlertIntent {
   kind: AlertKind;
@@ -49,7 +49,11 @@ export function awake(now: Date, s = alertSettings): boolean {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const names = (xs: string[]) => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+// Each name once ("Gourmet Foods and Gourmet Foods" when one vendor had two orders, rehearsal 02/01).
+const names = (all: string[]) => {
+  const xs = [...new Set(all)];
+  return xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
+};
 function groupBy<T>(xs: T[], key: (x: T) => string): T[][] {
   const m = new Map<string, T[]>();
   for (const x of xs) m.set(key(x), [...(m.get(key(x)) ?? []), x]);
@@ -182,6 +186,26 @@ export function alertsDue(input: AlertInput, sent: ReadonlySet<string>, s = aler
   if (notDroppedDesk.length)
     add("not_dropped", notDroppedDesk.map((v) => `not_dropped_desk:${v.id}:${v.shipment.sailing}`), { kind: "team" },
       `MarketBVI: not dropped at Speedy's by ${friendlyTime(notDroppedDesk[0].shipment.dropBy)}: ${names(notDroppedDesk.map((v) => `${vName(v.vendorId)} PO ${poNumber(v)} (${pName(v.propertyId)})`))}. Call them: ${url}/team`);
+
+  // A vendor (or the desk) moved boxes to a later sailing today (rehearsal 02/01: the driver was never told about
+  // his second run, the kitchen only learned the new time when the boxes were collected). Once per sailing.
+  const later = Object.values(plannedSailings).filter((b) => "gunCreek" in b);
+  const moved = live.filter(
+    (v) =>
+      v.shipment.deliveryDate === todayISO(now) && v.shipment.route === "speedys_gun_creek" && v.shipment.sailing && v.shipment.sailing !== speedys.normal.sails &&
+      !v.checkpoints.some((c) => c.stage === "handed_over") && !isTestVo(v) && !sent.has(`sailing_changed:${v.id}:${v.shipment.sailing}`),
+  );
+  for (const g of groupBy(moved, (v) => v.shipment.sailing!)) {
+    const b = later.find((x) => x.sails === g[0].shipment.sailing) as { sails: string; spanishTown: string; gunCreek: string } | undefined;
+    const when = `Speedy's ${friendlyTime(g[0].shipment.sailing!)}${b ? ` → Spanish Town ~${friendlyTime(b.spanishTown)} → Gun Creek ~${friendlyTime(b.gunCreek)}` : ""}`;
+    add("sailing_changed", g.map((v) => `sailing_changed_driver:${v.id}:${v.shipment.sailing}`), { kind: "drivers" },
+      `MarketBVI: change to today's run. ${names(g.map((v) => vName(v.vendorId)))} for ${names(g.map((v) => pName(v.propertyId)))} now on ${when}: ${url}/driver`);
+    add("sailing_changed", g.map((v) => `sailing_changed_desk:${v.id}:${v.shipment.sailing}`), { kind: "team" },
+      `MarketBVI: moved to the ${friendlyTime(g[0].shipment.sailing!)} today: ${names(g.map((v) => `${vName(v.vendorId)} PO ${poNumber(v)} (${pName(v.propertyId)})`))}. The driver and kitchen were told: ${url}/team`);
+    for (const k of groupBy(g, (v) => v.propertyId))
+      add("sailing_changed", k.map((v) => `sailing_changed:${v.id}:${v.shipment.sailing}`), { kind: "property", propertyId: k[0].propertyId, roles: KITCHEN },
+        `MarketBVI: ${names(k.map((v) => vName(v.vendorId)))} missed the ${friendlyTime(speedys.normal.sails)}. Those boxes now come on Speedy's ${friendlyTime(k[0].shipment.sailing!)}${b ? `, at Gun Creek around ${friendlyTime(b.gunCreek)}` : ""} (${names(k.map((v) => v.orderId))}): ${url}/buyer/orders`);
+  }
 
   // Kitchens: boxes on the way (per sailing), at Gun Creek, and check-in reminder.
   const moving = live.filter((v) => !v.checkIn && fresh(lastAt(v, "departed"), s.movingFreshHours) && !sent.has(`on_the_way:${v.id}`));

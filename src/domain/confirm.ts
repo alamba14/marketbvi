@@ -250,10 +250,15 @@ const orderNo = (orderId: string) => Number(orderId.replace(/\D/g, "")) || 0;
  *  already put on each trip. `others` = the property's other vendor orders (any order; only earlier ones count). */
 export function gunCreekTrips(sh: VendorOrder[], others: VendorOrder[], boxes: (v: VendorOrder) => number) {
   const gc = sh.filter((v) => v.shipment.route === "speedys_gun_creek");
-  const sailings = [...new Set(gc.map((v) => v.shipment.sailing ?? ""))];
+  // The planner only ever plans the normal sailing: a later one is a move (the vendor missed the boat, or the
+  // desk moved it). The kitchen is never charged for that extra run (founder 13/12), so for the charge every
+  // Gun Creek shipment of the day counts on its planned trip. MarketBVI's cost of the extra run is written in
+  // the order's history when it is moved.
+  const trip = (v: VendorOrder) => (v.shipment.sailing ? "planned" : "");
+  const sailings = [...new Set(gc.map(trip))];
   const me = orderNo(sh[0]?.orderId ?? "");
   return sailings.map((sailing) => ({
-    boxes: gc.filter((v) => (v.shipment.sailing ?? "") === sailing).reduce((n, v) => n + boxes(v), 0),
+    boxes: gc.filter((v) => trip(v) === sailing).reduce((n, v) => n + boxes(v), 0),
     before: others
       .filter(
         (v) =>
@@ -262,7 +267,7 @@ export function gunCreekTrips(sh: VendorOrder[], others: VendorOrder[], boxes: (
           orderNo(v.orderId) < me &&
           v.shipment.route === "speedys_gun_creek" &&
           v.shipment.deliveryDate === sh[0]?.shipment.deliveryDate &&
-          (v.shipment.sailing ?? "") === sailing,
+          trip(v) === sailing,
       )
       .reduce((n, v) => n + boxes(v), 0),
   }));

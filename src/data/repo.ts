@@ -30,6 +30,9 @@ export interface CheckpointEntry {
   receiver?: string;
   photo?: string;
   tempF?: number;
+  /** A drop on a sailing that has already left: the vendor confirms the boxes did go on it and is recording late
+   *  (otherwise it must choose the later sailing first; trial rehearsal 02/01). */
+  lateRecord?: boolean;
 }
 
 /** Who is acting. The order desk acting for a vendor or kitchen sets onBehalfOf. */

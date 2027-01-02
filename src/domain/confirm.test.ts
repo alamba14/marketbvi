@@ -3,7 +3,7 @@ import { paySettings } from "./settings";
 import { mockRepo } from "../data/mock/mockRepo";
 import { vendors } from "../data/mock/seed";
 import { applyConfirmation, confirmUrgency, changeCount, chargesForVendorOrders, confirmedGoods, describeChange, draftConfirmation, newDayOptions, validateConfirmation, weighed } from "./confirm";
-import { gunCreekFee, gunCreekShare } from "./money";
+import { gunCreekShare } from "./money";
 import type { VendorOrder } from "./types";
 
 // These tests cover card charging; the trial records charges for bank transfer instead (bankTransfer.test.ts).
@@ -184,8 +184,9 @@ describe("Gun Creek: one fee per trip across a kitchen's orders (founder, 5/12)"
     expect(order.estimatedCharges[0].charges.gunCreek).toBe(shared); // what the kitchen sees = what is charged
     // the first order never pays more because a later one joined
     expect(chargesForVendorOrders([first], second)[0].charges.gunCreek).toBe(35);
-    // moved to the 1:30 pm sailing: its own trip, its own fee
+    // moved to the 1:30 pm sailing (vendor missed the 10:40): still the planned trip for the kitchen, which is
+    // never charged for the extra run (founder 13/12; trial rehearsal 02/01 charged Ikigai $70 instead of $43)
     const moved = second.map((v) => ({ ...v, shipment: { ...v.shipment, sailing: "13:30" } }));
-    expect(chargesForVendorOrders(moved, [first])[0].charges.gunCreek).toBe(gunCreekFee(b2));
+    expect(chargesForVendorOrders(moved, [first])[0].charges.gunCreek).toBe(shared);
   });
 });
