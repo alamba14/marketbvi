@@ -775,7 +775,9 @@ const service: MarketService = {
     const b = plannedSailings[to];
     if (vo.shipment.deliveryDate !== todayISO()) throw new Error("A later sailing can only be chosen on the delivery day");
     if (vo.checkpoints.some((c) => c.stage === "dropped")) throw new Error("Already dropped");
-    if (new Date() >= tortolaInstant(vo.shipment.deliveryDate, b.dropBy)) throw new Error(`Too late for the ${friendlyTime(b.sails)}: drop by ${friendlyTime(b.dropBy)}`);
+    // Open until the boat leaves, not only until the drop time (30/12: Chris was at Speedy's at 1:29 for the 1:30
+    // and Speedy's took the boxes, but the app no longer offered it).
+    if (new Date() >= tortolaInstant(vo.shipment.deliveryDate, b.sails)) throw new Error(`Too late: the ${friendlyTime(b.sails)} has left`);
     return this.moveShipment(vendorOrderId, { kind: "sailing", to }, actor);
   },
 

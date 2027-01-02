@@ -37,13 +37,15 @@ describe("a vendor that missed the 10:40 chooses a later sailing", () => {
     expect(late.length).toBeGreaterThan(0); // 1:05 pm, the new drop time passed
   });
 
-  it("after 1 pm only the 4:30; after 4 pm neither; never another day or once dropped", async () => {
+  it("the 1:30 until it sails, then the 4:30 until it sails; never another day", async () => {
     const { svc, vo } = await confirmed();
-    vi.setSystemTime(new Date("2026-12-21T17:10:00Z")); // 1:10 pm
-    await expect(svc.chooseLaterSailing(vo.vendorId, vo.id, "backupRoadTown", { who: "Chris" })).rejects.toThrow("Too late for the 1:30 pm");
+    vi.setSystemTime(new Date("2026-12-21T17:29:00Z")); // 1:29 pm: Speedy's still takes the boxes for the 1:30 (30/12)
+    await svc.chooseLaterSailing(vo.vendorId, vo.id, "backupRoadTown", { who: "Chris" });
+    vi.setSystemTime(new Date("2026-12-21T17:31:00Z")); // 1:31 pm: the 1:30 has left
+    await expect(svc.chooseLaterSailing(vo.vendorId, vo.id, "backupRoadTown", { who: "Chris" })).rejects.toThrow();
     const m = await svc.chooseLaterSailing(vo.vendorId, vo.id, "lateRoadTown", { who: "Chris" });
     expect([m.shipment.sailing, m.shipment.dropBy, m.shipment.eta]).toEqual(["16:30", "16:00", "17:35"]);
-    vi.setSystemTime(new Date("2026-12-21T20:05:00Z")); // 4:05 pm
+    vi.setSystemTime(new Date("2026-12-21T20:31:00Z")); // 4:31 pm: the 4:30 has left
     await expect(svc.chooseLaterSailing(vo.vendorId, vo.id, "lateRoadTown", { who: "Chris" })).rejects.toThrow();
     vi.setSystemTime(new Date("2026-12-20T15:00:00Z")); // the day before
     await expect(svc.chooseLaterSailing(vo.vendorId, vo.id, "lateRoadTown", { who: "Chris" })).rejects.toThrow("delivery day");

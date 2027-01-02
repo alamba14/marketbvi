@@ -26,6 +26,14 @@
 - Before the vendor counts, wine and spirits are 12 bottles a box (a case = a box); everything else one box per $175 (plannerSettings.bottlesPerBox). 9 bottles of Clase Azul ($3,514) were 21 boxes, $179 transport, $126 freight; now 1 box. Heavy boxes ($15 freight): fish boxes and very big boxes, not drinks. Test: bottleBoxes.test.ts.
 - Not merged yet: PR #27, home screen guide PDF at /home-screen-guide.pdf.
 
+## Later sailing open until the boat leaves (30/12/2026)
+- 30/12: Chris reached Speedy's at 1:29 and Speedy's took the boxes for the 1:30, but the app had stopped offering the 1:30 at its 1 pm drop time. A later sailing can now be chosen until it sails ("last minute: Speedy's must accept it" after the drop time).
+- Speedy's clerk's name is now optional at the drop (founder 02/01); the photo of the boxes is still required. Barge and own-delivery receivers are still required.
+- MB-3027-GF corrected in the live database on 02/01 (approved): 1:30 sailing, dropped 1:29 pm with 3 boxes (0 heavy), recorded by the order desk for Chris; the owed charge's freight went from the 2-box estimate ($12) to 3 boxes ($18), total $580.10.
+
+## Vendor drop card: "See what's in it" (30/12/2026)
+- Founder 30/12: Chris couldn't see the items from the drop card. Each Drop off card on vendor Today links to the PO's page with every line to send.
+
 ## Missed the 10:40: the vendor chooses a later sailing (30/12/2026)
 - Founder 30/12: Gourmet Foods missed the morning ferry with The Mangrove's order. On the delivery day, before the boxes are dropped, the vendor's drop card offers "Missed the 10:40 am? Choose a later one": 1:30 pm (drop by 1 pm) or 4:30 pm (drop by 4 pm), each only while its drop time is ahead. New repo method chooseLaterSailing (vendor's own orders only; same logic as the desk's move: the kitchen's history gets the new arrival time; MarketBVI covers any extra run). New sailing plannedSailings.lateRoadTown 4:30 pm (Spanish Town ~5:05, Gun Creek ~5:35, to confirm with Speedy's and the driver). The driver's run follows the moved sailing; "not dropped" checks the new drop time. Test: laterSailing.test.ts.
 
