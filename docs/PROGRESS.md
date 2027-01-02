@@ -28,6 +28,8 @@
 
 ## Later sailing open until the boat leaves (30/12/2026)
 - 30/12: Chris reached Speedy's at 1:29 and Speedy's took the boxes for the 1:30, but the app had stopped offering the 1:30 at its 1 pm drop time. A later sailing can now be chosen until it sails ("last minute: Speedy's must accept it" after the drop time).
+- Speedy's clerk's name is now optional at the drop (founder 02/01); the photo of the boxes is still required. Barge and own-delivery receivers are still required.
+- MB-3027-GF corrected in the live database on 02/01 (approved): 1:30 sailing, dropped 1:29 pm with 3 boxes (0 heavy), recorded by the order desk for Chris; the owed charge's freight went from the 2-box estimate ($12) to 3 boxes ($18), total $580.10.
 
 ## Vendor drop card: "See what's in it" (30/12/2026)
 - Founder 30/12: Chris couldn't see the items from the drop card. Each Drop off card on vendor Today links to the PO's page with every line to send.

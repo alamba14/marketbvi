@@ -53,10 +53,11 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
     setSaving(true);
     setError(null);
     try {
-      if (!receiver.trim()) throw new Error(own ? "Name of the boat captain or receiver who took the boxes" : barge ? "Name of the barge receiver who countersigns" : "Name of the Speedy's clerk");
+      // Speedy's clerk's name is optional (founder 02/01); the photo at the drop is the proof.
+      if (!receiver.trim() && (own || barge)) throw new Error(own ? "Name of the boat captain or receiver who took the boxes" : "Name of the barge receiver who countersigns");
       if (!photo) throw new Error("Take a photo of the boxes at the drop");
       if (count === 0) throw new Error(countNow ? "How many boxes did you pack? Count them as you hand them over." : `Count the boxes as you hand them over (you packed ${packed}).`);
-      await getRepo().recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count, receiver, photo, ...(countNow ? { heavy: Math.min(heavy, count) } : {}) }], actor, { vendorId: vo.vendorId });
+      await getRepo().recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count, ...(receiver.trim() ? { receiver: receiver.trim() } : {}), photo, ...(countNow ? { heavy: Math.min(heavy, count) } : {}) }], actor, { vendorId: vo.vendorId });
       setOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
@@ -143,7 +144,7 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
           <input
             value={receiver}
             onChange={(e) => setReceiver(e.target.value)}
-            placeholder={own ? "Boat captain or receiver's name" : barge ? "Barge receiver's name" : "Speedy's clerk's name"}
+            placeholder={own ? "Boat captain or receiver's name" : barge ? "Barge receiver's name" : "Speedy's clerk's name (optional)"}
             className="h-12 w-full rounded-[14px] bg-sea px-3.5 outline-mango text-[16px] outline-none outline-mango"
           />
           <PhotoInput value={photo} onChange={setPhoto} label="Photo of the boxes" />
