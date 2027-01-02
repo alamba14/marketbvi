@@ -102,7 +102,7 @@ export async function handle(svc: MarketService, ctx: Ctx, method: string, rawAr
   if (method === "confirmVendorOrder" && !isTeam(ctx)) await packersKeepPrices(svc, ctx, args);
   const fn = (svc as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[method];
   if (typeof fn !== "function") throw new HttpError(404, "Unknown action");
-  let result = await fn(...args);
+  let result = await fn.apply(svc, args); // bound: a method may call another one of the service
 
   if (!isTeam(ctx) && (method === "listProperties" || method === "listVendors" || method === "listProducts")) {
     const { testIds, rehearsing } = await testWorld(svc, ctx);

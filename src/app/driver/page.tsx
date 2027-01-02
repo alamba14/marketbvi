@@ -52,21 +52,13 @@ export default function Driver() {
   const uncounted = (vo: VendorOrder) => vo.boxesPacked == null && vo.checkpoints.length === 0;
   const last = (vo: VendorOrder) => [...vo.checkpoints].reverse()[0]?.count ?? vo.boxesPacked ?? vo.shipment.estBoxes;
   const cold = (vo: VendorOrder) => vo.lines.some((l) => deliverySettings.coldCategories.includes(products.find((p: Product) => p.id === l.productId)?.category ?? ""));
-  // Collect once the boxes are at Speedy's (the ferry is on its way); collecting also marks the ferry as left.
-  const toCollect = todays.filter((v) => (nextStage(v) === "departed" || nextStage(v) === "collected") && !waitingIds.has(v.id));
-  const notDropped = todays.filter((v) => nextStage(v) === "dropped");
-  const toHand = todays.filter((v) => nextStage(v) === "handed_over" && !waitingIds.has(v.id));
-  const handProps = [...new Set(toHand.map((v) => v.propertyId))];
-  const handed = todays.filter((v) => !["dropped", "departed", "collected", "handed_over"].includes(nextStage(v) ?? ""));
-  // Valley properties collect their own boxes at Spanish Town: leave them on the dock. Only while the driver
-  // still has Gun Creek boxes to collect there (once collected, they've left Spanish Town).
-  const leave = toCollect.length ? live.filter((v) => v.shipment.deliveryDate === day && v.shipment.route === "speedys_spanish_town" && !v.checkIn) : [];
   const late = (hhmm: string) => now >= tortolaInstant(day, hhmm);
-  // The sailing today's boxes are actually on (the order desk may have moved them to the 1:30): its times, not always the 10:40's.
-  const moved = todays.find((v) => v.shipment.sailing && v.shipment.sailing !== speedys.normal.sails);
-  const run =
-    [plannedSailings.backupRoadTown, plannedSailings.backupTrellisBay, plannedSailings.lateRoadTown].find((b) => moved?.shipment.sailing === b.sails) ??
-    speedys.normal;
+  // One run per sailing (rehearsal 02/01): when a vendor missed the 10:40 and chose the 1:30, the 10:40 boxes
+  // still have their own run; before, the whole day's screen switched to the 1:30's times.
+  const runOf = (sailing: string | null) =>
+    [plannedSailings.backupRoadTown, plannedSailings.backupTrellisBay, plannedSailings.lateRoadTown].find((b) => sailing === b.sails) ?? speedys.normal;
+  const sailings = [...new Set(todays.map((v) => runOf(v.shipment.sailing).sails))].sort();
+  const handed = todays.filter((v) => !["dropped", "departed", "collected", "handed_over"].includes(nextStage(v) ?? ""));
   const totals = (vos: VendorOrder[]) =>
     [...new Set(vos.map((v) => v.propertyId))]
       .map((pid) => {
@@ -82,12 +74,29 @@ export default function Driver() {
       {todays.length === 0 && <Card className="text-mist">No Gun Creek deliveries planned.</Card>}
       {todays.length > 0 && (
         <p className="-mt-1 mb-1 text-[14.5px] text-mist">
-          Speedy&rsquo;s {friendlyTime(run.sails)} sailing · {totals(todays)}
+          Speedy&rsquo;s {sailings.map((x) => friendlyTime(x)).join(" and ")} sailing{sailings.length > 1 ? "s" : ""} · {totals(todays)}
         </p>
       )}
 
-      {todays.length > 0 && (
-      <>
+      {todays.length > 0 &&
+        sailings.map((sails, ri) => {
+          const run = runOf(sails);
+          const mine = todays.filter((v) => runOf(v.shipment.sailing).sails === sails);
+          // Collect once the boxes are at Speedy's (the ferry is on its way); collecting also marks the ferry as left.
+          const toCollect = mine.filter((v) => (nextStage(v) === "departed" || nextStage(v) === "collected") && !waitingIds.has(v.id));
+          const notDropped = mine.filter((v) => nextStage(v) === "dropped");
+          const toHand = mine.filter((v) => nextStage(v) === "handed_over" && !waitingIds.has(v.id));
+          const handProps = [...new Set(toHand.map((v) => v.propertyId))];
+          const handedHere = mine.filter((v) => !["dropped", "departed", "collected", "handed_over"].includes(nextStage(v) ?? ""));
+          // Valley properties collect their own boxes at Spanish Town: leave them on the dock. Only while the driver
+          // still has Gun Creek boxes to collect there (once collected, they've left Spanish Town).
+          const leave = toCollect.length
+            ? live.filter((v) => v.shipment.deliveryDate === day && v.shipment.route === "speedys_spanish_town" && !v.checkIn && runOf(v.shipment.sailing).sails === sails)
+            : [];
+          if (sailings.length > 1 && handedHere.length === mine.length) return null; // this run is done: only in "Done" below
+          return (
+      <section key={sails}>
+      {sailings.length > 1 && <h2 className={`${ri ? "mt-8" : "mt-2"} text-[22px] font-bold`}>{friendlyTime(sails)} run</h2>}
       <h2 className="mt-2 text-xl font-bold">1 · Spanish Town ferry dock</h2>
       <CountTask
         heading={`Collect from Speedy's ${friendlyTime(run.sails)} sailing`}
@@ -96,7 +105,7 @@ export default function Driver() {
         stage="collected"
         actor={actor}
         button="Collected — save counts"
-        done={toHand.length || handed.length ? <p className="text-mist">Nothing left to collect.</p> : undefined}
+        done={toHand.length || handedHere.length ? <p className="text-mist">Nothing left to collect.</p> : undefined}
       />
       {notDropped.length > 0 && (
         <Card className="mt-3">
@@ -118,7 +127,7 @@ export default function Driver() {
           </ul>
         </Card>
       )}
-      {leave.length > 0 && handed.length < todays.length && (
+      {leave.length > 0 && handedHere.length < mine.length && (
         <Card className="mt-3 shadow-[inset_4px_0_0_var(--color-mango)]">
           <p className="font-semibold">Leave at Spanish Town</p>
           <p className="text-[14.5px] text-mist">These properties collect their own boxes at the dock — don&rsquo;t take them: {totals(leave)}.</p>
@@ -135,7 +144,7 @@ export default function Driver() {
         const property: { name: string; phone?: string } = props.find((p) => p.id === pid) ?? { name: propName(pid) };
         return (
           <CountTask
-            key={pid}
+            key={`${sails}-${pid}`}
             heading={`${property.name} · ${totals(toHand.filter((v) => v.propertyId === pid)).replace(`${property.name} `, "")}`}
             when={late(run.gunCreek) ? "Now" : `~${friendlyTime(run.gunCreek)}`}
             items={toHand.filter((v) => v.propertyId === pid).map((vo) => ({ vo, title: `${vendorName(vo)}${cold(vo) ? " · cold" : ""}`, subtitle: vo.orderId, start: last(vo) }))}
@@ -174,11 +183,14 @@ export default function Driver() {
           />
         );
       })}
+      </section>
+          );
+        })}
 
       {handed.length > 0 && (
         <Card className="mt-6">
           <p className="font-semibold text-palm">
-            <Pill tone="palm">Done</Pill> {handProps.length === 0 && toCollect.length === 0 && notDropped.length === 0 ? "All handed over. " : ""}
+            <Pill tone="palm">Done</Pill> {handed.length === todays.length ? "All handed over. " : ""}
             {totals(handed)}
           </p>
           {Object.entries(off)
@@ -189,8 +201,6 @@ export default function Driver() {
               </p>
             ))}
         </Card>
-      )}
-      </>
       )}
       <TourLink className="mt-6" />
       <ContactUs className="mt-3" context={`${session.userName} here, the driver`} />

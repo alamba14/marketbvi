@@ -26,6 +26,7 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
   const countNow = vo.boxesPacked == null; // confirmed with "I'll count when I pack" (29/12)
   const [heavy, setHeavy] = useState(0);
   const [moving, setMoving] = useState(false);
+  const [lateRecord, setLateRecord] = useState(false);
   // Later sailings today whose drop time hasn't passed (only Speedy's Road Town, before the boxes are dropped).
   const now = new Date();
   const today = vo.shipment.deliveryDate === todayISO();
@@ -39,6 +40,8 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
   const barge = vo.shipment.route === "barge";
   const own = vo.shipment.route === "vendor_delivers";
   const dropped = vo.checkpoints.some((c) => c.stage === "dropped");
+  // Its boat has already left (rehearsal 02/01): choose a later sailing first, or say the boxes did make it.
+  const sailed = today && !!vo.shipment.sailing && !dropped && !rehearsal && now >= tortolaInstant(vo.shipment.deliveryDate, vo.shipment.sailing);
 
   if (vo.status === "removed" || vo.status === "sent") return null;
   if (pendingCount(vo) > 0) {
@@ -57,7 +60,7 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
       if (!receiver.trim() && (own || barge)) throw new Error(own ? "Name of the boat captain or receiver who took the boxes" : "Name of the barge receiver who countersigns");
       if (!photo) throw new Error("Take a photo of the boxes at the drop");
       if (count === 0) throw new Error(countNow ? "How many boxes did you pack? Count them as you hand them over." : `Count the boxes as you hand them over (you packed ${packed}).`);
-      await getRepo().recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count, ...(receiver.trim() ? { receiver: receiver.trim() } : {}), photo, ...(countNow ? { heavy: Math.min(heavy, count) } : {}) }], actor, { vendorId: vo.vendorId });
+      await getRepo().recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count, ...(receiver.trim() ? { receiver: receiver.trim() } : {}), photo, ...(countNow ? { heavy: Math.min(heavy, count) } : {}), ...(sailed ? { lateRecord: true } : {}) }], actor, { vendorId: vo.vendorId });
       setOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
@@ -82,7 +85,9 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
       {laterChoices.length > 0 && (
         // Missed the drop time (founder 30/12, Gourmet Foods): put the boxes on a later sailing today.
         <div className="mt-3 rounded-xl bg-sand p-3">
-          <p className="font-semibold">{missed ? `Missed the ${friendlyTime(vo.shipment.sailing ?? "10:40")}?` : "Need a later sailing today?"} Choose a later one</p>
+          <p className="font-semibold">
+            {sailed ? `The ${friendlyTime(vo.shipment.sailing!)} has left. Which boat are the boxes going on?` : missed ? `Missed the ${friendlyTime(vo.shipment.sailing ?? "10:40")}? Choose a later one` : "Need a later sailing today? Choose a later one"}
+          </p>
           <p className="text-sm text-mist">{propertyName} gets the new arrival time.</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {laterChoices.map(([key, b]) => (
@@ -122,6 +127,10 @@ export function DropOff({ vo, actor, propertyName = "", rehearsal = false }: { v
         <p className="mt-3 text-sm text-mist">
           Drop-off opens {formatDay(orderDay(vo.shipment.deliveryDate))} at {friendlyTime(plannerSettings.orderCutoff)}, for {formatDay(vo.shipment.deliveryDate)}.
         </p>
+      ) : sailed && !lateRecord ? (
+        <button type="button" onClick={() => { setLateRecord(true); setOpen(true); }} className="mt-3 min-h-11 w-full text-[15px] font-semibold text-palm underline">
+          They went on the {friendlyTime(vo.shipment.sailing!)}: I&rsquo;m recording late
+        </button>
       ) : !open ? (
         <Button full className="mt-4" disabled={!canDrop(vo)} onClick={() => setOpen(true)}>
           {own ? "Mark as delivered" : "Mark as dropped"}

@@ -51,3 +51,33 @@ describe("a vendor that missed the 10:40 chooses a later sailing", () => {
     await expect(svc.chooseLaterSailing(vo.vendorId, vo.id, "lateRoadTown", { who: "Chris" })).rejects.toThrow("delivery day");
   });
 });
+
+describe("trial rehearsal 02/01: later sailing end to end", () => {
+  it("works through the server handler (called unbound: no `this`)", async () => {
+    const { svc, vo } = await confirmed();
+    const { handle } = await import("../../server/handler");
+    vi.setSystemTime(new Date("2026-12-21T15:00:00Z"));
+    const ctx = { userId: "u1", name: "Chris", memberships: [{ role: "vendor_admin", vendorId: vo.vendorId, propertyId: null }] } as never;
+    const moved = (await handle(svc, ctx, "chooseLaterSailing", [vo.vendorId, vo.id, "backupRoadTown", { who: "x" }])) as { shipment: { sailing: string } };
+    expect(moved.shipment.sailing).toBe("13:30");
+  });
+
+  it("a vendor can't drop on a sailing that has left, unless recording late; driver, kitchen and desk are told of the move", async () => {
+    const { svc, vo } = await confirmed();
+    vi.setSystemTime(new Date("2026-12-21T16:10:00Z")); // 12:10: the 10:40 has left
+    const drop = (late?: boolean) => svc.recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count: 1, ...(late ? { lateRecord: true } : {}) }], { who: "Chris" }, { vendorId: vo.vendorId });
+    await expect(drop()).rejects.toThrow("has left");
+    await svc.chooseLaterSailing(vo.vendorId, vo.id, "backupRoadTown", { who: "Chris" });
+    const db = await localStore.load();
+    const a = alertsDue({ now: new Date(), ...db, properties, vendors }, new Set()).filter((x) => x.kind === "sailing_changed");
+    expect(a.map((x) => x.to.kind).sort()).toEqual(["drivers", "property", "team"]);
+    expect(a.find((x) => x.to.kind === "drivers")!.text).toContain("1:30 pm → Spanish Town ~2:05 pm → Gun Creek ~2:35 pm");
+    await expect(drop()).resolves.toBeDefined(); // now on the 1:30, which hasn't left
+  });
+
+  it("recording late on the left sailing is allowed when the vendor says so", async () => {
+    const { svc, vo } = await confirmed();
+    vi.setSystemTime(new Date("2026-12-21T15:10:00Z")); // 11:10, boxes went on the 10:40
+    await expect(svc.recordCheckpoints([{ vendorOrderId: vo.id, stage: "dropped", count: 1, lateRecord: true }], { who: "Chris" }, { vendorId: vo.vendorId })).resolves.toBeDefined();
+  });
+});

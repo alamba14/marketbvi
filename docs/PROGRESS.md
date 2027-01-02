@@ -26,6 +26,16 @@
 - Before the vendor counts, wine and spirits are 12 bottles a box (a case = a box); everything else one box per $175 (plannerSettings.bottlesPerBox). 9 bottles of Clase Azul ($3,514) were 21 boxes, $179 transport, $126 freight; now 1 box. Heavy boxes ($15 freight): fish boxes and very big boxes, not drinks. Test: bottleBoxes.test.ts.
 - Not merged yet: PR #27, home screen guide PDF at /home-screen-guide.pdf.
 
+## Trial rehearsal on a copy of the live setup (02/01/2027, branch fix/trial-e2e)
+Full day run (3 kitchens' orders from bartender + chef + Ikigai, Gourmet Foods misses the 10:40, count at the drop, no clerk name, two runs for the driver, check-in with a shortage, charges, every message). Fixed:
+- **Vendor's "choose a later sailing" crashed on the real server** (`this` undefined: the handler calls methods unbound). Now `service.moveShipment`, and the handler binds the service. Test through the handler.
+- **Dropping on a sailing that already left** was accepted (kitchen told "Gun Creek ~11:45" at 2 pm). A vendor must choose the boat first, or tap "They went on the 10:40: I'm recording late".
+- **Driver screen: one run per sailing.** Before, one moved vendor switched the whole day's screen to the 1:30 times, hiding the 10:40 run.
+- **New message `sailing_changed`** (WhatsApp template mbvi_sailing_changed: send to Meta from Team → Alerts): driver ("change to today's run … 1:30 → Spanish Town ~2:05 → Gun Creek ~2:35"), kitchen ("missed the 10:40, now at Gun Creek ~2:35") and order desk.
+- **Kitchens were charged a second Gun Creek trip** when a vendor moved to a later sailing (Ikigai $70 instead of $43). The charge now counts the planned trip (founder 13/12: the kitchen never pays for the extra run); the cost is written in the order history as covered by MarketBVI.
+- Small: vendor names once in messages ("Gourmet Foods and Gourmet Foods"), driver-run list, "at Spanish Town" in count problems, history line "left on Speedy's 10:40 (recorded when the driver collected)".
+- Live setup gaps found (not code): JR not signed up (Sea World needs two sign-offs, only Anthony can confirm; JR's invite carries Anthony's phone); no Mangrove chef account; Ayumi, Sol, Santiago, Guillermo have no phone numbers (no WhatsApp); "Ninjatuna Gaming" (Mangia) shares Hemraj's phone; MB-3029 (Ikigai → OneMart, Monday 04/01) still unconfirmed; MB-3028 stale test order.
+
 ## Later sailing open until the boat leaves (30/12/2026)
 - 30/12: Chris reached Speedy's at 1:29 and Speedy's took the boxes for the 1:30, but the app had stopped offering the 1:30 at its 1 pm drop time. A later sailing can now be chosen until it sails ("last minute: Speedy's must accept it" after the drop time).
 - Speedy's clerk's name is now optional at the drop (founder 02/01); the photo of the boxes is still required. Barge and own-delivery receivers are still required.

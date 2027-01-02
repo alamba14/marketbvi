@@ -33,6 +33,7 @@ export const WA_TEMPLATES: Record<AlertKind, WaTemplate> = {
   drop_reminder: { name: "mbvi_drop_reminder", title: "MarketBVI: drop today at Speedy's", action: "Mark the boxes dropped in the app." },
   not_dropped: { name: "mbvi_not_dropped", title: "MarketBVI: boxes not dropped yet", action: "Please act now." },
   vendor_late: { name: "mbvi_vendor_late", title: "MarketBVI: a vendor hasn't confirmed yet", action: "We'll keep you posted." },
+  sailing_changed: { name: "mbvi_sailing_changed", title: "MarketBVI: boxes moved to a later sailing", action: "Plan for the new time." },
 };
 
 /** The template's text at Twilio/Meta. Fixed words at both ends (Meta refuses a template that starts or ends with a variable). */
